@@ -874,3 +874,43 @@ the compiler bails on the whole component and its lint rules go silent — causi
 `useEffect` / `useLayoutEffect` calls stay after all `useMemo` calls** in
 `AcquisitionsGlobe.tsx`. The boundary is marked at line 464:
 `// ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──`.
+
+## 2026-11-30 — Chat widget proportional sizing (DEVOCS-219)
+
+Commit 865eca7 (branch `bugfix/DEVOCS-219-frontend-bugs`), file
+`sentiboard-frontend/src/features/chat/chat-widget.module.css` only.
+
+**1. Floating card on all sizes; no full-width bottom sheet.** A full-width bottom sheet
+capped at 60% of the viewport height was tried first (never committed) and rejected after
+checking in the browser — it still looked like it covered the page. The panel stays in the
+`.root` fixed flex column at all widths; border-radius is uniform (all corners) on phones too.
+
+**2. Desktop (>640px) size.** Width `min(360px, calc(100vw - 40px))` (was 400 px).
+Height `min(480px, 60dvh, calc(100dvh - var(--nav-h) - 110px))` (was 560 px fixed).
+Expected: 1920×1080 and 1280×800 → 360×480; 1024×768 → 360×461; 844×390 landscape →
+360×212 (nav guard keeps the panel clear of the navbar).
+
+**3. Phones (≤640px) size.** Width `min(360px, calc(100vw - 24px))`.
+Height `min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px))`.
+Expected: 540×700 → 360×350; 375×667 → 351×333; 320×568 → 296×284.
+Checked in the browser at 540×700 and 320×667.
+
+**4. dvh written after vh (progressive enhancement).** Every height rule is two
+declarations: `vh` first (fallback), then `dvh` (overrides in modern browsers, avoids
+iOS URL-bar shrink).
+
+**5. Nav guard kept on desktop.** `calc(100dvh - var(--nav-h) - 110px)` protects short
+wide screens such as 844×390 landscape phones (the formula wins over the 60dvh cap there,
+giving 212 px, keeping the panel clear of the navbar).
+
+**6. 640px breakpoint kept.** Matches `page-header.css`, `home.module.css` and
+`processors.module.css`; no measured reason to change it.
+
+**7. Launcher hidden while panel is open on phones.** `.panel:not([hidden]) + .launcher
+{ display: none }` is intentional: the panel has its own close button. Not a bug.
+
+**8. Textarea font-size 16px on phones.** Prevents iOS Safari from zooming the viewport
+on focus (`@media (max-width: 640px) .input { font-size: 16px }`).
+
+**9. Launcher icon unchanged.** The existing thin-outline speech-bubble (teal on dark)
+already matches the app style. An "AI spark" variant is optional and was not done.

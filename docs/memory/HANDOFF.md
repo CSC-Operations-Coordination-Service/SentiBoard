@@ -622,7 +622,7 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News + Acquisitions bugs (updated 2026-11-30)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-11-30)
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
@@ -686,6 +686,15 @@ Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → f
 - Earth band at the bottom and space above the footer (9166faa).
 - Responsive KPI row and filter toolbar (0f9dc15).
 - Fly-to zoom fits the footprint for short and full-orbit datatakes (fca9920).
+Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
+- Tester bug: chat window covered most of the page on small screens.
+- Desktop (>640px): width min(360px, calc(100vw - 40px)); height min(480px, 60dvh,
+  calc(100dvh - var(--nav-h) - 110px)), with a vh fallback line before it. Was 400×560 fixed.
+- Phones (≤640px): full-width bottom sheet removed; floating card in the .root flex
+  column, all-corner radius: width min(360px, calc(100vw - 24px));
+  height min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px)), with a vh fallback line before it.
+- Textarea font-size 16px on phones (prevents iOS Safari zoom on focus).
+- File: sentiboard-frontend/src/features/chat/chat-widget.module.css only.
 Acquisitions known limits (not fixed in this branch):
 - Footprint always drawn on the descending branch (`uc = π − asin(…)`, `acqGeometry.ts:35,95`);
   ascending datatakes are placed on the wrong track.
@@ -721,6 +730,7 @@ Backend fetches 3 months, client discards most (perf).
 Legacy reference: old datatakes.js: window includes planned datatakes
 up to tomorrow 23:59:59.
 Large screens (≥1280px): toolbar/label text is fixed px (11/13/14px, ticks 10px), matching the prototype exactly and identical on DA, Processors, Acquisitions (Events labels 10px). If it should scale: a separate ticket with shared font-size tokens in tokens.css using clamp() (e.g. labels clamp(11px, 0.7vw, 13px)), applied to all pages together. Not DA-only. Needs design OK.
+No chat bugs left. Next on this branch: push.
 
 ## Processors — known issues (2026-11-18)
 
