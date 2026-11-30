@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
 import type { AcquisitionsData } from "./types";
-import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake } from "./acqGeometry";
+import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
@@ -28,7 +28,7 @@ const ThreeEarth = dynamic(() => import("./ThreeEarth"), { ssr: false });
 export type GlobeLook = "imagery" | "stylized";
 
 const D = Math.PI / 180;
-const HOME_VIEW = { lon: 4, lat: 34, zoom: 1 };
+const HOME_VIEW = { lon: 4, lat: 34, zoom: HOME_ZOOM };
 const ATMOS_INNER = 0.98;
 const ATMOS_OUTER = 1.15;
 
@@ -166,28 +166,6 @@ function longDay(d: string): string {
 
 // ── Slice 5 module-level helpers ──────────────────────────────────────────────
 
-function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const φ1 = lat1 * D;
-  const φ2 = lat2 * D;
-  const dφ = (lat2 - lat1) * D;
-  const dλ = (lon2 - lon1) * D;
-  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
-  return 2 * Math.asin(Math.sqrt(Math.min(1, a)));
-}
-
-// Camera target zoom so the footprint ring fills ~30% of the smaller canvas dimension.
-// Uses the same 0.39×min(W,H) globe-radius formula as applyView.
-function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
-  const { ring } = buildFootprint(prep);
-  const far = ring.reduce(
-    (mx, [lo, la]) => Math.max(mx, geoDistRad(prep.lat, prep.lon, la, lo)),
-    0,
-  );
-  const baseR = 0.39 * Math.min(W, H);
-  const want = 0.3 * Math.min(W, H);
-  const z = want / (baseR * Math.max(0.02, Math.sin(far)));
-  return Math.max(1.4, Math.min(5, z));
-}
 
 function Chevron() {
   return (
@@ -634,7 +612,7 @@ export default function AcquisitionsGlobe({
   // Only reads refs (stable), so [] deps is correct and the function reference is stable.
   const applyView = useCallback((cam: THREE.PerspectiveCamera, W: number, H: number) => {
     const view = viewRef.current;
-    const radiusPx = 0.39 * Math.min(W, H) * view.zoom;
+    const radiusPx = GLOBE_RADIUS_FRAC * Math.min(W, H) * view.zoom;
     const tanHalf = Math.tan((cam.fov * D) / 2);
     const dist = Math.sqrt(1 + Math.pow(H / (2 * radiusPx * tanHalf), 2));
     const clampedLat = Math.max(-89.9, Math.min(89.9, view.lat));

@@ -6,8 +6,30 @@
 
 import type { AcqDatatake } from "./types";
 
+/**
+ * Globe zoom at which the whole globe is visible (HOME_VIEW / ⌖ reset).
+ * Used as the lower clamp in fitZoom so that full-orbit footprints fly to
+ * exactly the whole-globe view rather than to a fixed magic number.
+ */
+export const HOME_ZOOM = 1;
+
+/**
+ * Vertical FOV (degrees) of the Three.js PerspectiveCamera in ThreeEarth.tsx.
+ * ThreeEarth imports this constant so the two files stay in sync.
+ */
+export const GLOBE_FOV_DEG = 45;
+
+/**
+ * Globe radius as a fraction of min(W, H) at zoom=1.
+ * applyView in AcquisitionsGlobe.tsx imports this constant.
+ */
+export const GLOBE_RADIUS_FRAC = 0.39;
+
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
+
+const TAN_HALF_FOV = Math.tan((GLOBE_FOV_DEG / 2) * D2R);
+const GLOBE_FIT_FRAC = 0.3;
 
 /** All Sentinel missions are near-polar; prototype uses one shared inclination. */
 const INC = 98.6 * D2R;
@@ -249,4 +271,65 @@ export function pointerToNdc(
     x: ((clientX - rect.left) / rect.width) * 2 - 1,
     y: -((clientY - rect.top) / rect.height) * 2 + 1,
   };
+}
+
+/** Camera distance (globe-radii) for a candidate zoom, using the same formula as applyView. */
+function cameraDistForZoom(zoom: number, W: number, H: number): number {
+  const radiusPx = GLOBE_RADIUS_FRAC * Math.min(W, H) * zoom;
+  return Math.sqrt(1 + (H / (2 * radiusPx * TAN_HALF_FOV)) ** 2);
+}
+
+/**
+ * True when every visible ring point projects within want pixels of centre.
+ * Points at or past the horizon (cos θ ≤ 1/d) are treated as "doesn't fit".
+ */
+function footprintFits(thetas: number[], want: number, d: number, H: number): boolean {
+  const cosHorizon = 1 / d;
+  return thetas.every((θ) => {
+    if (Math.cos(θ) <= cosHorizon) return false;
+    return (Math.sin(θ) / (d - Math.cos(θ)) / TAN_HALF_FOV) * (H / 2) <= want;
+  });
+}
+
+/** Haversine great-circle distance in radians. Arguments: (lat1, lon1, lat2, lon2) in degrees. */
+function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const φ1 = lat1 * D2R;
+  const φ2 = lat2 * D2R;
+  const dφ = (lat2 - lat1) * D2R;
+  const dλ = (lon2 - lon1) * D2R;
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+/**
+ * Camera zoom so the footprint fills ≤30% of the smaller canvas dimension.
+ *
+ * Uses the same camera-distance formula as applyView (perspective projection,
+ * not the orthographic sin(far) approximation) and bisects in [HOME_ZOOM, 5]
+ * for the largest zoom where every visible ring point projects within
+ * GLOBE_FIT_FRAC × min(W, H) pixels of the globe centre.
+ *
+ * Full-orbit footprints extend to or past the visible horizon at HOME_ZOOM,
+ * so footprintFits returns false → HOME_ZOOM (same view as the ⌖ reset button).
+ *
+ * Pure function: no Three.js or DOM imports.
+ */
+export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
+  const { ring } = buildFootprint(prep);
+  const thetas = ring.map(([lo, la]) => geoDistRad(prep.lat, prep.lon, la, lo));
+  const want = GLOBE_FIT_FRAC * Math.min(W, H);
+
+  if (!footprintFits(thetas, want, cameraDistForZoom(HOME_ZOOM, W, H), H)) {
+    return HOME_ZOOM;
+  }
+  if (footprintFits(thetas, want, cameraDistForZoom(5, W, H), H)) {
+    return 5;
+  }
+  let lo = HOME_ZOOM, hi = 5;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (footprintFits(thetas, want, cameraDistForZoom(mid, W, H), H)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }

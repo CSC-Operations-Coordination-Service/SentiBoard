@@ -11,6 +11,10 @@ import {
   FILL_R,
   pointerToNdc,
   simSecondsForDatatake,
+  fitZoom,
+  HOME_ZOOM,
+  GLOBE_FOV_DEG,
+  GLOBE_RADIUS_FRAC,
 } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 
@@ -488,5 +492,93 @@ describe("simSecondsForDatatake", () => {
     const [lon, lat] = subPoint(p, tcMin);
     expect(lat).toBeCloseTo(DT_BASE.lat, 0);
     expect(lon).toBeCloseTo(DT_BASE.lon, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// fitZoom
+// ---------------------------------------------------------------------------
+
+// Test helpers that mirror cameraDistForZoom / footprintFits from acqGeometry.ts.
+// Duplicated here rather than exported to keep the production surface minimal.
+const _D2R = Math.PI / 180;
+const _TAN_HALF = Math.tan((GLOBE_FOV_DEG / 2) * _D2R);
+
+function _camDist(zoom: number, W: number, H: number): number {
+  const rPx = GLOBE_RADIUS_FRAC * Math.min(W, H) * zoom;
+  return Math.sqrt(1 + (H / (2 * rPx * _TAN_HALF)) ** 2);
+}
+
+function _projPx(theta: number, d: number, H: number): number {
+  if (Math.cos(theta) <= 1 / d) return Infinity;
+  return (Math.sin(theta) / (d - Math.cos(theta)) / _TAN_HALF) * (H / 2);
+}
+
+function _haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const φ1 = lat1 * _D2R, φ2 = lat2 * _D2R;
+  const dφ = (lat2 - lat1) * _D2R, dλ = (lon2 - lon1) * _D2R;
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+describe("fitZoom", () => {
+  // Short S2 (126 s, 290 km swath): old orthographic formula gave zoom=5 (too close;
+  // footprint overflowed the stage). New perspective formula bisects to a zoom < 5
+  // at which the projected footprint actually fits within 0.3×min(W,H) pixels.
+  it("short S2 (126 s): zoom < 5 and perspective-projected footprint ≤ 0.3×min(W,H)", () => {
+    const W = 1290, H = 768;
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 126, swathKm: 290, periodMin: 98.6 }, TODAY_MS);
+    const z = fitZoom(prep, W, H);
+    expect(z).toBeLessThan(5);
+    const d = _camDist(z, W, H);
+    const want = 0.3 * Math.min(W, H);
+    const { ring } = buildFootprint(prep);
+    for (const [lo, la] of ring) {
+      const θ = _haversine(prep.lat, prep.lon, la, lo);
+      expect(_projPx(θ, d, H)).toBeLessThanOrEqual(want + 1e-6);
+    }
+  });
+
+  // Full-orbit S5P (5820 s, 2600 km swath): footprint ring extends past the visible
+  // horizon at HOME_ZOOM → footprintFits(HOME_ZOOM) = false → lower clamp.
+  // Regression guard: the old orthographic formula also returned HOME_ZOOM via the
+  // π/2 cap; the new formula must keep this behaviour.
+  it("returns HOME_ZOOM (lower clamp) for a full-orbit S5P datatake (5820 s, 2600 km)", () => {
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 5820, swathKm: 2600, periodMin: 101.46 }, TODAY_MS);
+    expect(fitZoom(prep, 1920, 1080)).toBe(HOME_ZOOM);
+  });
+
+  // Full-orbit S3 (5820 s, 1270 km swath): same lower-clamp behaviour.
+  it("returns HOME_ZOOM (lower clamp) for a full-orbit S3 datatake (5820 s, 1270 km)", () => {
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 5820, swathKm: 1270, periodMin: 100.98 }, TODAY_MS);
+    expect(fitZoom(prep, 1920, 1080)).toBe(HOME_ZOOM);
+  });
+
+  // Medium datatake (600 s, far ≈ 18°): footprint fits at HOME_ZOOM but not at zoom=5
+  // → bisection yields a value strictly between the two clamps.
+  it("returns a value strictly between HOME_ZOOM and 5 for a medium datatake (600 s)", () => {
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 600, swathKm: 290, periodMin: 98.6 }, TODAY_MS);
+    const z = fitZoom(prep, 1920, 1080);
+    expect(z).toBeGreaterThan(HOME_ZOOM);
+    expect(z).toBeLessThan(5);
+  });
+
+  // Monotonic: a longer datatake has a larger footprint and must not zoom in more.
+  it("zoom is non-increasing as sensing duration grows (126 s ≥ 600 s ≥ 5820 s)", () => {
+    const W = 1920, H = 1080;
+    const z126  = fitZoom(prepDatatake({ ...DT_BASE, sensingS: 126,  swathKm: 290,  periodMin: 98.6   }, TODAY_MS), W, H);
+    const z600  = fitZoom(prepDatatake({ ...DT_BASE, sensingS: 600,  swathKm: 290,  periodMin: 98.6   }, TODAY_MS), W, H);
+    const z5820 = fitZoom(prepDatatake({ ...DT_BASE, sensingS: 5820, swathKm: 2600, periodMin: 101.46 }, TODAY_MS), W, H);
+    expect(z126).toBeGreaterThanOrEqual(z600);
+    expect(z600).toBeGreaterThanOrEqual(z5820);
+  });
+
+  // Viewport independence for landscape screens: when W > H, min(W,H) = H, and H
+  // cancels throughout cameraDistForZoom and the projection formula, so any two
+  // landscape screens with the same aspect ratio give the same result.
+  // (Portrait screens with a different aspect ratio would not necessarily match.)
+  it("same zoom for two landscape viewports with the same 16:9 aspect ratio", () => {
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 300, swathKm: 290, periodMin: 98.6 }, TODAY_MS);
+    expect(fitZoom(prep, 1920, 1080)).toBeCloseTo(fitZoom(prep, 2560, 1440), 10);
   });
 });
