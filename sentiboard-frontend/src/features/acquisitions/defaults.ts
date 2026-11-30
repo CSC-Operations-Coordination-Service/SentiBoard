@@ -1,13 +1,19 @@
-import { ALL_SATELLITES } from "@/lib/missions";
 import type { AcqDatatake } from "./types";
+import { ALL_SATELLITES } from "@/lib/missions";
 import type { AcqView } from "./url-state";
 
-/** Comparator used in the Datatake dropdown, [ ] key cycle, and default-pick. */
+const CLS_TIER: Record<AcqDatatake["cls"], number> = { ok: 0, warn: 1, crit: 2, none: 3 };
+
+/** Comparator used in the Datatake dropdown, [ ] key cycle, and default-pick.
+ *  Primary: colour group (green < orange < red < grey).
+ *  Secondary: observation start ascending (oldest first).
+ *  Tertiary: id ascending (stable tie-break).
+ *  The list is always per-satellite+day at every call site, so no satellite key is needed. */
 export function compareDatatakes(a: AcqDatatake, b: AcqDatatake): number {
-  const ga = a.sat.replace(/-[A-Z]$/, "");
-  const gb = b.sat.replace(/-[A-Z]$/, "");
-  if (ga < gb) return -1;
-  if (ga > gb) return 1;
+  const ta = CLS_TIER[a.cls], tb = CLS_TIER[b.cls];
+  if (ta !== tb) return ta - tb;
+  if (a.startIso < b.startIso) return -1;
+  if (a.startIso > b.startIso) return 1;
   if (a.id < b.id) return -1;
   if (a.id > b.id) return 1;
   return 0;

@@ -93,6 +93,7 @@ function mkRaw(over: Partial<RawAcqDatatake> = {}): RawAcqDatatake {
     relOrbit: "",
     levels: [{ level: "L1", products: [{ type: "MSI_L1C_TC", pct: 100 }] }],
     pubPct: 100,
+    pubStatus: "PUBLISHED",
     ...over,
   };
 }
@@ -368,11 +369,18 @@ describe("page mappings", () => {
     expect(groupLevels([])).toEqual([]);
   });
 
-  it("tones footprints by status, then completeness", () => {
-    expect(toneOf("Failed", 9)).toBe("crit");
-    expect(toneOf("Published", 95)).toBe("ok");
-    expect(toneOf("Partial", 60)).toBe("warn");
-    expect(toneOf("Processing", 0)).toBe("warn");
+  it("tones footprints by raw backend publication status word", () => {
+    expect(toneOf("PUBLISHED")).toBe("ok");
+    expect(toneOf("PUBLISHED")).toBe("ok"); // ok even at 93% (PUBLISHED is PUBLISHED)
+    expect(toneOf("PARTIAL")).toBe("warn");
+    expect(toneOf("DELAYED")).toBe("warn");
+    expect(toneOf("UNAVAILABLE")).toBe("crit");
+    expect(toneOf("LOST")).toBe("crit");
+    expect(toneOf("PROCESSING")).toBe("none");
+    expect(toneOf("PLANNED")).toBe("none");
+    expect(toneOf(null)).toBe("none");
+    expect(toneOf(undefined)).toBe("none");
+    expect(toneOf("SOME_UNKNOWN")).toBe("none");
   });
 });
 
@@ -387,7 +395,7 @@ describe("adaptAcquisitions", () => {
       NOW,
     );
     expect(datatakes[0].comp).toBe(93.3);
-    expect(datatakes[0].cls).toBe("warn");
+    expect(datatakes[0].cls).toBe("ok");
     expect(datatakes[0]).not.toHaveProperty("pubPct");
   });
 

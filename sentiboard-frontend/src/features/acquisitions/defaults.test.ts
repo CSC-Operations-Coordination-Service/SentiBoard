@@ -49,36 +49,61 @@ const ONLY_YESTERDAY: AcqDatatake[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// compareDatatakes
+// compareDatatakes — 4-group colour sort
 // ---------------------------------------------------------------------------
 
 describe("compareDatatakes", () => {
-  it("orders by satellite group then id", () => {
+  it("within same colour group: orders by startIso then id", () => {
     const a = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
     const b = mkDtk({ id: "S2A-00001", unit: "S2A", startIso: `${TODAY}T10:00:00Z` });
+    // same cls (ok), same startIso → id tiebreak
     expect(compareDatatakes(a, b)).toBeLessThan(0);
     expect(compareDatatakes(b, a)).toBeGreaterThan(0);
   });
 
-  it("orders by id when same satellite group", () => {
-    const a = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
-    const b = mkDtk({ id: "S1A-00002", unit: "S1A", startIso: `${TODAY}T12:00:00Z` });
+  it("within same colour group: earlier startIso sorts first regardless of id", () => {
+    // b has a lower id but later start
+    const a = mkDtk({ id: "S1A-00002", unit: "S1A", startIso: `${TODAY}T09:00:00Z` });
+    const b = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T12:00:00Z` });
     expect(compareDatatakes(a, b)).toBeLessThan(0);
     expect(compareDatatakes(b, a)).toBeGreaterThan(0);
   });
 
-  it("returns 0 for identical id and sat", () => {
+  it("returns 0 for identical cls, startIso and id", () => {
     const a = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
     const b = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
     expect(compareDatatakes(a, b)).toBe(0);
   });
 
-  it("sorts S1 before S2 before S3 before S5P group", () => {
-    const s3 = mkDtk({ id: "S3A-00001", unit: "S3A", startIso: `${TODAY}T10:00:00Z` });
+  it("within same colour group: id tiebreak when startIso equal", () => {
     const s1 = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
     const s2 = mkDtk({ id: "S2A-00001", unit: "S2A", startIso: `${TODAY}T10:00:00Z` });
+    const s3 = mkDtk({ id: "S3A-00001", unit: "S3A", startIso: `${TODAY}T10:00:00Z` });
     const sorted = [s3, s1, s2].sort(compareDatatakes);
-    expect(sorted.map((d) => d.unit)).toEqual(["S1A", "S2A", "S3A"]);
+    expect(sorted.map((d) => d.id)).toEqual(["S1A-00001", "S2A-00001", "S3A-00001"]);
+  });
+
+  it("4 groups: green(ok) < orange(warn) < red(crit) < grey(none)", () => {
+    const green  = mkDtk({ id: "S1A-010", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "ok",   status: "Published" });
+    const orange = mkDtk({ id: "S1A-020", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "warn", status: "Partial" });
+    const red    = mkDtk({ id: "S1A-030", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "crit", status: "Failed" });
+    const grey   = mkDtk({ id: "S1A-040", unit: "S1A", startIso: `${TODAY}T07:00:00Z`, cls: "none", status: "Processing" });
+    // Input shuffled; note grey has the earliest startIso but should still sort last
+    const sorted = [grey, red, orange, green].sort(compareDatatakes);
+    expect(sorted.map((d) => d.cls)).toEqual(["ok", "warn", "crit", "none"]);
+  });
+
+  it("time order within a group: earlier startIso first (later id)", () => {
+    // S1A-002 has earlier start than S1A-001 → should sort first within same group
+    const early = mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "warn", status: "Partial" });
+    const late  = mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" });
+    expect(compareDatatakes(early, late)).toBeLessThan(0);
+  });
+
+  it("id tiebreak with equal startIso within same group", () => {
+    const a = mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" });
+    const b = mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" });
+    expect(compareDatatakes(a, b)).toBeLessThan(0);
   });
 });
 
@@ -95,7 +120,7 @@ describe("pickArrivalView — empty data", () => {
 describe("pickArrivalView — blank URL", () => {
   it("fills satellite, day, datatake when all params are absent", () => {
     const result = pickArrivalView(MIXED, TODAY, { satellite: null, day: null, datatake: null });
-    // S1A is first in ALL_SATELLITES; has data on TODAY; S1A-00001 < S1A-00002
+    // S1A is first in ALL_SATELLITES; has data on TODAY; S1A-00001 starts at 10:00, S1A-00002 at 12:00
     expect(result).toEqual({ satellite: "S1A", day: TODAY, datatake: "S1A-00001" });
   });
 
@@ -107,7 +132,7 @@ describe("pickArrivalView — blank URL", () => {
   it("picks latest day when satellite has no data today", () => {
     const result = pickArrivalView(ONLY_YESTERDAY, TODAY, { satellite: null, day: null, datatake: null });
     expect(result?.day).toBe(YESTERDAY);
-    expect(result?.datatake).toBe("S1A-00010"); // S1A-00010 < S1A-00011
+    expect(result?.datatake).toBe("S1A-00010"); // 05:00 < 18:00 → S1A-00010 first
   });
 });
 
@@ -163,37 +188,66 @@ describe("pickArrivalView — datatake deep link", () => {
     expect(result?.satellite).toBe("S1A");
     expect(result?.datatake).toBe("S1A-00001");
   });
+
+  it("deep link red (crit) datatake is kept, not replaced by first green", () => {
+    const green = mkDtk({ id: "S1A-GREEN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published" });
+    const red   = mkDtk({ id: "S1A-RED",   unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "crit", status: "Failed" });
+    const result = pickArrivalView([green, red], TODAY, {
+      satellite: "S1A", day: TODAY, datatake: "S1A-RED",
+    });
+    // datatake found by id → returned as-is, no defaultDatatake called
+    expect(result).toBeNull(); // satellite/day/datatake all already match → null
+  });
+
+  it("deep link grey (none) datatake is kept, not replaced by first green", () => {
+    const green = mkDtk({ id: "S1A-GREEN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published" });
+    const grey  = mkDtk({ id: "S1A-GREY",  unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" });
+    const result = pickArrivalView([green, grey], TODAY, {
+      satellite: null, day: null, datatake: "S1A-GREY",
+    });
+    // deep link found: satellite+day derived from grey datatake → returned with S1A-GREY id
+    expect(result?.datatake).toBe("S1A-GREY");
+  });
 });
 
-// ---------------------------------------------------------------------------
-// pickViewForSatellite
-// ---------------------------------------------------------------------------
-
-describe("pickViewForSatellite", () => {
-  it("keeps currentDay if the new satellite has data that day", () => {
-    const result = pickViewForSatellite(MIXED, TODAY, "S2A", TODAY);
-    expect(result.satellite).toBe("S2A");
-    expect(result.day).toBe(TODAY);
-    expect(result.datatake).toBe("S2A-00001");
+describe("pickArrivalView — default pick colour priority", () => {
+  it("default datatake = earliest green when greens exist", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-003", unit: "S1A", startIso: `${TODAY}T11:00:00Z`, cls: "none", status: "Processing" }),
+      mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+      mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "ok",   status: "Published" }),
+      mkDtk({ id: "S1A-000", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "crit", status: "Failed" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-001"); // only green, earliest start
   });
 
-  it("falls back to default day when satellite has no data on currentDay", () => {
-    // S2A has no data on YESTERDAY
-    const result = pickViewForSatellite(MIXED, TODAY, "S2A", YESTERDAY);
-    expect(result.day).toBe(TODAY);
-    expect(result.datatake).toBe("S2A-00001");
+  it("no green → default = earliest orange", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+      mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "warn", status: "Partial" }),
+      mkDtk({ id: "S1A-000", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "none", status: "Processing" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-001"); // earliest orange
   });
 
-  it("currentDay null → uses default day", () => {
-    const result = pickViewForSatellite(MIXED, TODAY, "S1A", null);
-    expect(result.day).toBe(TODAY);
-    expect(result.datatake).toBe("S1A-00001");
+  it("no green, no orange → default = earliest red", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "crit", status: "Failed" }),
+      mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "crit", status: "Failed" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-001"); // earliest red
   });
 
-  it("picks first datatake by compareDatatakes order", () => {
-    const result = pickViewForSatellite(MIXED, TODAY, "S1A", TODAY);
-    // S1A has S1A-00001 and S1A-00002 on TODAY; S1A-00001 sorts first
-    expect(result.datatake).toBe("S1A-00001");
+  it("all processing (grey) → default = earliest grey", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T11:00:00Z`, cls: "none", status: "Processing" }),
+      mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-001"); // earliest grey
   });
 });
 
@@ -252,5 +306,37 @@ describe("pickArrivalView — day wins (current.day set)", () => {
     expect(result?.satellite).toBe("S1A");
     expect(result?.day).toBe(TODAY);
     expect(result?.datatake).toBe("S1A-00001");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// pickViewForSatellite
+// ---------------------------------------------------------------------------
+
+describe("pickViewForSatellite", () => {
+  it("keeps currentDay if the new satellite has data that day", () => {
+    const result = pickViewForSatellite(MIXED, TODAY, "S2A", TODAY);
+    expect(result.satellite).toBe("S2A");
+    expect(result.day).toBe(TODAY);
+    expect(result.datatake).toBe("S2A-00001");
+  });
+
+  it("falls back to default day when satellite has no data on currentDay", () => {
+    // S2A has no data on YESTERDAY
+    const result = pickViewForSatellite(MIXED, TODAY, "S2A", YESTERDAY);
+    expect(result.day).toBe(TODAY);
+    expect(result.datatake).toBe("S2A-00001");
+  });
+
+  it("currentDay null → uses default day", () => {
+    const result = pickViewForSatellite(MIXED, TODAY, "S1A", null);
+    expect(result.day).toBe(TODAY);
+    expect(result.datatake).toBe("S1A-00001");
+  });
+
+  it("picks first datatake by colour group then startIso then id", () => {
+    const result = pickViewForSatellite(MIXED, TODAY, "S1A", TODAY);
+    // S1A has S1A-00001 (10:00) and S1A-00002 (12:00); both ok; 10:00 < 12:00 → S1A-00001
+    expect(result.datatake).toBe("S1A-00001");
   });
 });

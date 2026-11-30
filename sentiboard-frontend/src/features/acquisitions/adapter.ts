@@ -20,6 +20,8 @@ export type RawAcqDatatake = Omit<AcqDatatake, "comp" | "cls"> & {
   levels: AcqLevel[];
   /** Publication completeness (legacy PUB %, mean of the level values); null when unknown. */
   pubPct: number | null;
+  /** Raw backend publication status word; null when completeness_status is absent. */
+  pubStatus: string | null;
 };
 
 // ── page-specific constants ───────────────────────────────────────────────────────────────────
@@ -209,6 +211,7 @@ export function buildDatatakes(
       relOrbit: r.relative_orbit ?? "",
       levels: groupLevels(r.products),
       pubPct: r.completeness_status?.publication.percentage ?? null,
+      pubStatus: r.completeness_status?.publication.status ?? null,
     });
   }
   return { datatakes, skipped };
@@ -216,11 +219,14 @@ export function buildDatatakes(
 
 // ── step 2: per request ───────────────────────────────────────────────────────────────────────
 
-/** Footprint tone: red only for a failed datatake, green from 95 %, amber otherwise (including
- *  datatakes still being processed, which have little or nothing published yet). */
-export function toneOf(status: string, comp: number): AcqDatatake["cls"] {
-  if (status === "Failed") return "crit";
-  return comp >= 95 ? "ok" : "warn";
+/** Dot colour / sort group derived from the raw backend publication status word.
+ *  Mirrors the legacy decodeDatatakeCompletenessStatus: PUBLISHED→ok, PARTIAL/DELAYED→warn,
+ *  UNAVAILABLE/LOST→crit, everything else (PROCESSING, PLANNED, null, unknown)→none. */
+export function toneOf(pubStatus: string | null | undefined): AcqDatatake["cls"] {
+  if (pubStatus === "PUBLISHED") return "ok";
+  if (pubStatus === "PARTIAL" || pubStatus === "DELAYED") return "warn";
+  if (pubStatus === "UNAVAILABLE" || pubStatus === "LOST") return "crit";
+  return "none";
 }
 
 export function adaptAcquisitions(
@@ -231,9 +237,9 @@ export function adaptAcquisitions(
     datatakes: raw.datatakes
       // Not started yet: planned, not acquired. The page shows acquisitions only.
       .filter((d) => Date.parse(d.startIso) <= nowMs)
-      .map(({ pubPct, ...d }) => {
+      .map(({ pubPct, pubStatus, ...d }) => {
         const comp = Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
-        return { ...d, comp, cls: toneOf(d.status, comp) };
+        return { ...d, comp, cls: toneOf(pubStatus) };
       }),
     stations: raw.stations,
   };

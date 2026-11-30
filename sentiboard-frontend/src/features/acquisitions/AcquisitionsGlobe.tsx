@@ -76,6 +76,7 @@ const STATUS_HEX: Record<string, number> = {
   ok: 0x34d399,
   warn: 0xf5b544,
   crit: 0xff5c5c,
+  none: 0x6b7280,
 };
 
 // Dish SVG path for station icons (documented literal from mock-up)
@@ -1462,7 +1463,7 @@ export default function AcquisitionsGlobe({
                     .sort(compareDatatakes)
                     .map((dt) => {
                       const dotColor =
-                        dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : "#ff5c5c";
+                        dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : dt.cls === "crit" ? "#ff5c5c" : "#6b7280";
                       return (
                         <button
                           key={dt.id}
