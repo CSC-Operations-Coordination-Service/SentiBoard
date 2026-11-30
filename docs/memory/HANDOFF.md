@@ -215,6 +215,12 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean 
 - **`calMonth` initial value** from `nowMs` prop, not `new Date()` (approval item 4).
 - **`react-hooks/immutability`** suppressed with `/* eslint-disable/enable react-hooks/immutability */` around the Three.js `.visible` mutations in the visibility effect — same pattern as the geometry effect's `exhaustive-deps` disable.
 
+> **Reversed by DEVOCS-219 (2026-11-30, bugfix/DEVOCS-219-frontend-bugs):** "Search query is
+> never auto-cleared" and "the URL is never replaced" (the two bullet points above) were
+> superseded. Arrival defaults now replace stale URL params via `replaceState`
+> (`pickArrivalView`, `defaults.ts`), and changing the day clears the search text. See
+> DECISIONS.md 2026-11-30 decisions 1 and 4.
+
 **What is NOT in Slice 5:**
 - Datatake detail panel (open on pick, close on deselect, fly-to on open)
 - Deselect with Escape (Slice 5; `0` already resets the view)
@@ -616,7 +622,7 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News (status 2026-11-26)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions bugs (updated 2026-11-30)
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
@@ -664,6 +670,28 @@ Home + News done on bugfix/DEVOCS-219-frontend-bugs (commits 0e70128, 6a7ae47, 9
   (small duplication accepted); CSS `composes` across modules rejected — see DECISIONS.md 2026-11-26.
 - Events `events.module.css` `.headArt + .page` rules (~2670–2693) are inert (noscript between
   them in page.tsx) and left in place on purpose — see DECISIONS.md 2026-11-26.
+Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → fca9920):
+- Default selection on arrival: first satellite (ALL_SATELLITES order), today or latest
+  day with data, first datatake auto-selected; replaceState (no Back trap) (f432e7b).
+- Filters like production: no "All" option, closing panel keeps the selection (c30087d).
+- Dropdown options readable, selected option in cyan (80a7014).
+- Datatake list scrolls within 8 rows, focus returns to the trigger (f134f53).
+- Changing satellite or day clears the datatake search (4dbdb9f).
+- Immediate feedback when picking a day (d512865).
+- Solid footprint fill for long, wide datatakes — row count by distance (9b2b2b5).
+- Loading skeleton while the data loads (8b179c3).
+- Day of acquisition offers the last 15 days (bbe13a6).
+- Simulation clock follows the selected day and datatake (f7859ae).
+- Picking another day resets the filters (7ee957f).
+- Earth band at the bottom and space above the footer (9166faa).
+- Responsive KPI row and filter toolbar (0f9dc15).
+- Fly-to zoom fits the footprint for short and full-orbit datatakes (fca9920).
+Acquisitions known limits (not fixed in this branch):
+- Footprint always drawn on the descending branch (`uc = π − asin(…)`, `acqGeometry.ts:35,95`);
+  ascending datatakes are placed on the wrong track.
+- S3 swath fixed at 1270 km for all modes (SRA is a narrow altimeter, not 1270 km wide).
+- "Missing time" in the datatake panel is summed across all product types and can exceed the
+  sensing time.
 DA known issues:
 - **DA skeleton missing prefers-reduced-motion.** `AvailabilitySkeleton` has no
   `prefers-reduced-motion` rule; Events' skeleton has one. DA should follow suit.
@@ -672,13 +700,18 @@ DA known issues:
   The abort surfaces as `ApiError "parse"`. Staging OK today (frontend next to
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
 Open follow-ups (not yet done):
-- **Acquisitions:** needs the Earth band at the bottom and space between the simulation-time
-  bar and the footer (same treatment as other pages).
+- **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.
+  Needs a lookup table (mode → swathKm) in the adapter.
+- **"Missing time" display.** Currently summed across product types; can exceed sensing time.
+  Needs either a per-level breakdown or a cap at sensing duration.
+- **Large-screen font scaling.** Toolbar/label text is fixed px (11/13/14 px), matching the
+  prototype. If it should scale: shared `clamp()` tokens in `tokens.css` for all pages
+  together. Needs design OK; separate ticket.
 - **Terms & Conditions and Cookie Notice:** pages still to build, both need the Earth band.
 - **Earth band on Home:** check the mock-up first; may be optional.
-Staging data (checked 2026-11-26): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
-events and news stop ~10 Oct 2026. A full refresh will be requested from Anthony/Conor when
-all bugs are fixed.
+Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
+events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
+ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.
 Decisions: DA only (Processors/Events have their own periods). Datatake
 ID search stays within the selected period (no widening to 3M).
 3M = calendar months (setUTCMonth −3), id 90. The backend fetch

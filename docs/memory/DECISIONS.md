@@ -802,3 +802,75 @@ no effect. The Events layout was verified without them.
 markup ever changes. They are not dead globally (the selector is valid CSS); the noscript placement
 is the reason they are inert today.
 **Consequences.** No visual change. Document here so future agents do not spend time re-investigating.
+
+## 2026-11-30 — Acquisitions bugs (DEVOCS-219): ten decisions on bugfix/DEVOCS-219-frontend-bugs
+
+Commits f432e7b → fca9920 (branch `bugfix/DEVOCS-219-frontend-bugs`).
+
+**1. Arrival defaults.** On load, the globe picks the first satellite in `ALL_SATELLITES`
+order that has at least one datatake (`defaults.ts:17-19`), that satellite's today (or its
+latest day with data, `defaults.ts:22-27`), and the first datatake by `compareDatatakes`
+for that sat+day pair (`defaults.ts:31-34`). The resolved view is written with
+`history.replaceState` (no Back entry). A URL satellite that is not in `ALL_SATELLITES`
+is filtered to `null` by `parseAcqView` (`url-state.ts:37`) and then replaced. A valid unit
+that has no data for the loaded day is switched to the default satellite by `pickArrivalView`
+(`defaults.ts:79-82`). **Reverses** the Session 5 HANDOFF note "the URL is never replaced"
+(see `AcquisitionsGlobe.tsx:423-443` and `defaults.ts`).
+
+**2. Production-like filters.** No "All Satellites" option in the satellite dropdown. Closing
+the datatake panel keeps the satellite + day + datatake selection on the globe (no reset on
+close). Footprints rendered only for the selected datatake, not for all visible datatakes.
+
+**3. Day range.** `ACQ_DAY_COUNT = 15` (`acq-day-range.ts:5`): the calendar offers today and
+the 15 preceding days (16 total). Every day in the range is enabled; no data dots shown. Data
+is fetched as a 2-day window: the day before and the chosen day itself, with `to` set to
+midnight of `dayKey + 1` (`data.ts:30-39`, `acqWindow`). Future/planned days are deferred
+to the KML work.
+
+**4. Day change resets filters.** Picking a different day resets the satellite to the arrival
+default for that day and clears the datatake search text. The legacy app keeps the satellite
+on day change; the reset was a deliberate product decision. **Reverses** the Session 5 HANDOFF
+note "Search query is never auto-cleared" (commits `7ee957f` and `4dbdb9f`).
+
+**5. Simulation clock follows the selected datatake.** When a datatake is selected the clock
+jumps to mid-sensing (`simSecondsForDatatake`: `prep.tc × 60`, the sub-satellite crossing at
+the mid-sensing instant, clamped to `[0, 86399]`, `acqGeometry.ts:255-256`), and `simDayMs`
+is pinned to that datatake's calendar day. Commit `f7859ae`.
+
+**6. Footprint fill rows computed by distance.** Row count = `ceil(trackKm / 100)`, clamped
+to `[MIN_ROWS=12, MAX_ROWS=500]` (`acqGeometry.ts:41-47`). The 100 km per-row limit was needed
+to close visible gaps on S3/S5P full-orbit tracks (~38 000 km at max sensing duration). Commit
+`9b2b2b5`.
+
+**7. Fly-to zoom: perspective fit, falls back to HOME_ZOOM for full-orbit tracks.**
+`fitZoom` (`acqGeometry.ts:317-336`) uses the same perspective camera-distance formula as
+`applyView` (`GLOBE_FOV_DEG = 45°`, `GLOBE_RADIUS_FRAC = 0.39`, `HOME_ZOOM = 1`). Logic:
+if the footprint does not fit at `HOME_ZOOM` (full-orbit tracks that reach the horizon),
+return `HOME_ZOOM`; if it fits at zoom 5, return 5; otherwise bisect in `[HOME_ZOOM, 5]` for
+the largest zoom at which `footprintFits` returns true, and return `lo`. Commit `fca9920`.
+
+**8. Loading skeleton + Earth band.** `AcquisitionsSkeleton` (`8b179c3`) reuses the real
+layout's `.stageRow` / `.globeStage` classes so the skeleton height matches the loaded page;
+it also renders `<SpaceBackdrop page={-1} />` so the transition is seamless. `SpaceBackdrop`
+is now at page level (in both `page.tsx` files and in the skeleton); the in-stage backdrop
+that existed in `AcquisitionsGlobe` was removed. Commit `9166faa` adds the Earth band at the
+bottom of both acquisitions routes, matching the other pages.
+
+**9. Responsive toolbar from measured widths.**
+- `≥ 1280 px`: heading + 4 controls on one row (1130 px content in 1169 px available).
+- `≤ 1279 px`: date heading on its own row above the 4 controls.
+- `≤ 979 px`: 2 × 2 control grid.
+- `≤ 599 px`: single-column controls.
+- KPIs: 4 columns; `≤ 680 px`: 2 × 2.
+Filter-box widths are fixed (not `min-content`) so the toolbar does not reflow when the
+selected datatake label changes length. Breakpoints and pixel arithmetic documented in
+`acq-globe.module.css:851-885`. Commit `0f9dc15`.
+
+**10. Effects must come after useMemos in AcquisitionsGlobe.tsx (React Compiler rule).**
+The React Compiler lint plugin requires that a value be declared before it is used by an
+effect. If any effect appears before the `useMemo` that produces a value the effect reads,
+the compiler bails on the whole component and its lint rules go silent — causing the existing
+`eslint-disable` comments to appear "unused" and triggering a spurious warning. Rule: **all
+`useEffect` / `useLayoutEffect` calls stay after all `useMemo` calls** in
+`AcquisitionsGlobe.tsx`. The boundary is marked at line 464:
+`// ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──`.
