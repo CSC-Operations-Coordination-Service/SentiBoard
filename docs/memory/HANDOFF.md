@@ -686,6 +686,8 @@ Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → f
 - Earth band at the bottom and space above the footer (9166faa).
 - Responsive KPI row and filter toolbar (0f9dc15).
 - Fly-to zoom fits the footprint for short and full-orbit datatakes (fca9920).
+- Relative orbit and downlink stations/time in the datatake panel (48b1db3).
+- Datatake list ordered by status colour group, then observation start, then id (9597d7f).
 Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
 - Tester bug: chat window covered most of the page on small screens.
 - Desktop (>640px): width min(360px, calc(100vw - 40px)); height min(480px, 60dvh,
@@ -709,6 +711,12 @@ DA known issues:
   The abort surfaces as `ApiError "parse"`. Staging OK today (frontend next to
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
 Open follow-ups (not yet done):
+- **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
+  whether a real value will be added; drop the Swath row if no data exists.
+- **Downlink volume row in datatake panel.** No volume field in the pass index. Confirm whether
+  a volume field will be added; drop the row if no data exists.
+- **Dropdown dot colours duplicated.** Status dot colours in the datatake dropdown are
+  hard-coded hex strings that duplicate `STATUS_HEX`; replace with a reference.
 - **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.
   Needs a lookup table (mode → swathKm) in the adapter.
 - **"Missing time" display.** Currently summed across product types; can exceed sensing time.

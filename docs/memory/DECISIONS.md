@@ -875,6 +875,25 @@ the compiler bails on the whole component and its lint rules go silent — causi
 `AcquisitionsGlobe.tsx`. The boundary is marked at line 464:
 `// ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──`.
 
+**11. Datatake panel: relative orbit and downlink stations.** Commit `48b1db3`.
+Relative orbit = `relative_orbit` field from the backend. Downlink stations = all passes in
+`cds-cadip-acquisition-pass-status-static` for the same `satellite_id` where
+`downlink_orbit == absolute_orbit` (numeric compare) and the pass ends after sensing starts;
+fallback to the time-overlap rule when no pass matches by orbit. All matched stations are
+listed in downlink order; the displayed time range is first-pass start → last-pass stop (UTC).
+`station` (single value used by the globe for the contact-link) = the first matched pass's
+ground station. Swath and Downlink volume are shown as NA: `instrument_swath` carries `'0'`
+and no volume field exists in the index. These two rows are pending backend answers (see
+HANDOFF.md). Note: production's datatake panel currently has no downlink rows at all.
+
+**12. Datatake list order: product decision, not legacy parity.** Commit `9597d7f`.
+Production lists datatakes in KML time order; the legacy `datatake_sort_key` was never wired
+in. Order = status colour group (green → orange → red → grey), then observation start, then
+id. Colour group derives from the backend publication status, mirroring the legacy decoder:
+`PUBLISHED` → green; `PARTIAL` / `DELAYED` → orange; `UNAVAILABLE` / `LOST` → red;
+`PROCESSING` / `PLANNED` / unknown → grey (a new `"none"` cls value). Visible change:
+processing datatakes are grey (were orange); 90–95 % published is green (text and dot agree).
+
 ## 2026-11-30 — Chat widget proportional sizing (DEVOCS-219)
 
 Commit 865eca7 (branch `bugfix/DEVOCS-219-frontend-bugs`), file
