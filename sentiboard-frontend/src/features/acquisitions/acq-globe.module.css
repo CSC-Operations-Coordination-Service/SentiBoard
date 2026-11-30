@@ -438,8 +438,8 @@
 .kpis {
   position: relative;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 220px));
   justify-content: center;
   gap: 10px 0;
   margin-top: calc(16px - var(--hero-after-pad, 72px));
@@ -447,7 +447,6 @@
 }
 
 .kpi {
-  width: clamp(140px, 16vw, 220px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -498,6 +497,7 @@
 }
 
 .tbHeading {
+  position: relative;
   height: 49px;
   display: flex;
   align-items: center;
@@ -514,9 +514,12 @@
 }
 
 .acqLoadingText {
-  flex: 0 0 auto;
-  align-self: center;
-  margin-left: 10px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  text-align: center;
+  white-space: nowrap;
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
@@ -541,16 +544,17 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.3);
 }
 
-.fdropSat { min-width: 190px; }
-.fdropDay { min-width: 230px; width: 230px; }
-.fdropDtk { min-width: 260px; width: 260px; }
+.fdropSat { min-width: 170px; }
+/* 260px: Day label(154) + value(45) + chevron(12) + gaps(24) + padding(4) = 239px measured; 260 adds breathing room */
+.fdropDay { min-width: 260px; }
+/* 210px: padding(2+2) + label(70) + gap(12) + value-cap(96) + gap(12) + chevron(12) = 206, +4 margin */
+.fdropDtk { min-width: 210px; }
 
 .fdropHead {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  width: 100%;
   min-height: 48px;
   padding: 0 2px;
   border: 0;
@@ -567,6 +571,9 @@
 
 .fdropLabel {
   flex: 1 1 auto;
+  min-width: 0;           /* allow shrinking; overflow becomes ellipsis below */
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
@@ -578,6 +585,11 @@
 
 .fdropVal {
   flex: 0 0 auto;
+  /* cap at 96px so a long datatake ID ("S1C-10486000" ≈ 90px) never shifts layout */
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
@@ -595,10 +607,12 @@
   transform: rotate(180deg);
 }
 
-/* in-flow body: grid rows animate 0fr → 1fr (420 ms) */
+/* in-flow body: grid rows animate 0fr → 1fr (420 ms); width: 100% excludes it from
+   fdrop's intrinsic-size contribution so only fdropHead content sets the box width */
 .fdropBody {
   display: grid;
   grid-template-rows: 0fr;
+  width: 100%;
   transition: grid-template-rows 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -819,31 +833,66 @@ button.calDay.calOn {
   opacity: 1;
 }
 
-@media (max-width: 900px) {
-  .kpi {
-    width: clamp(130px, 44vw, 200px);
+/* KPI: 2×2 when viewport < 4 × 170px minimum useful cell = 680px */
+@media (max-width: 680px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 220px));
   }
 }
 
-@media (max-width: 760px) {
+/* Toolbar column-gap: switches from 26px to 18px below 1366px. */
+@media (max-width: 1365px) {
   .toolbar {
-    justify-content: flex-start;
-    gap: 6px 18px;
+    row-gap: 6px;
+    column-gap: 18px;
   }
+}
 
+/* Toolbar heading on its own row below 1280px.
+   At 1280px: heading(228)+Sat(170)+Day(260)+Dtk(210)+Search(190)+4×18 = 1130px;
+   available = 1280−15−96 = 1169px (39px spare for longer dates). */
+@media (max-width: 1279px) {
   .tbHeading {
     width: 100%;
     height: auto;
-    margin: 0 0 6px;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* Toolbar tablet: 2×2 controls below 979px.
+   medium controls = Sat(170)+Day(260)+Dtk(210)+Search(190)+3×18 = 884px;
+   available = 0.92w − 15px scrollbar ≥ 884 → w ≥ 977px; 979px adds margin. */
+@media (max-width: 979px) {
+  .toolbar {
+    column-gap: 18px;
   }
 
   .fdropSat,
   .fdropDay,
   .fdropDtk,
   .fsearch {
-    flex: 1 1 160px;
+    /* 2 columns with column-gap 18px: flex-basis = 50% − 18/2 = 50% − 9px */
+    flex: 1 1 calc(50% - 9px);
     width: auto;
     min-width: 0;
+  }
+}
+
+/* Toolbar + KPI phone: 1-column controls below 600px.
+   Day box needs 260px (label 154 + value 45 + gaps/chevron/padding);
+   2 columns only when (0.92w − 18) / 2 ≥ 259 → w ≥ 583px; 599px adds margin. */
+@media (max-width: 599px) {
+  .fdropSat,
+  .fdropDay,
+  .fdropDtk,
+  .fsearch {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .kpiK {
+    text-wrap: balance;
   }
 }
 
