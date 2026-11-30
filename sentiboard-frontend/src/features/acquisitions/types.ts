@@ -14,6 +14,7 @@ export interface AcqDatatake {
   sat: string;
   unit: string;
   station: string;
+  matchedPasses: { station: string; start: number; stop: number }[];
   lat: number;
   lon: number;
   swathKm: number;
@@ -25,6 +26,7 @@ export interface AcqDatatake {
   status: string;
   mode: string;
   absOrbit: string;
+  relOrbit: string;
   levels: AcqLevel[];
   kmlLink?: { url: string; filename: string };
 }

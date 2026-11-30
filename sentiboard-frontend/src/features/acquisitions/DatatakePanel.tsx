@@ -28,6 +28,17 @@ function isoPlus(start: string, addSec: number): string {
   return new Date(Date.parse(start + "Z") + Math.round(addSec) * 1000).toISOString().slice(0, 19);
 }
 
+/** "YYYY-MM-DDTHH:MM:SS → HH:MM:SS" when both timestamps share the same UTC date;
+ *  "YYYY-MM-DDTHH:MM:SS → YYYY-MM-DDTHH:MM:SS" when they span midnight. */
+export function downlinkTimeRange(startMs: number, stopMs: number): string {
+  const startFull = new Date(startMs).toISOString().slice(0, 19);
+  const stopFull = new Date(stopMs).toISOString().slice(0, 19);
+  if (startFull.slice(0, 10) === stopFull.slice(0, 10)) {
+    return `${startFull} → ${stopFull.slice(11)}`;
+  }
+  return `${startFull} → ${stopFull}`;
+}
+
 const STATION_CODE: Record<string, string> = {
   Svalbard: "SGS",
   Matera: "MTI",
@@ -57,13 +68,26 @@ export default function DatatakePanel({
   const mode = (isS1 ? modeParts[0] : (modeParts[1] ?? modeParts[0])) ?? "NA";
   const pol = isS1 ? (modeParts[1] ?? "NA") : "NA";
   const orbit = dt.absOrbit ? String(Number(dt.absOrbit)) : "NA";
+  const relOrbit = dt.relOrbit ? String(Number(dt.relOrbit)) : "NA";
   const failed = dt.status === "Failed";
   const acqStatus = `${failed ? "Failed" : "Acquired"} (${(failed ? 0 : 100).toFixed(2)}%)`;
   const pubStatus = `${failed ? "Not published" : dt.status} (${dt.comp.toFixed(2)}%)`;
-  const stCode = dt.station ? (STATION_CODE[dt.station] ?? "") : "";
-  const stationLabel = dt.station
-    ? `${dt.station}${stCode ? ` (${stCode})` : ""}`
-    : "NA";
+  const stationLabel =
+    dt.matchedPasses.length > 0
+      ? dt.matchedPasses
+          .map((p) => {
+            const code = STATION_CODE[p.station] ?? "";
+            return p.station + (code ? ` (${code})` : "");
+          })
+          .join(", ")
+      : "NA";
+  const downlinkTime =
+    dt.matchedPasses.length > 0
+      ? downlinkTimeRange(
+          dt.matchedPasses[0].start,
+          Math.max(...dt.matchedPasses.map((p) => p.stop)),
+        )
+      : "NA";
 
   const rows: [string, string][] = [
     ["Satellite ID", dt.unit || "NA"],
@@ -75,11 +99,11 @@ export default function DatatakePanel({
     ["Observation time stop", isoPlus(start, dt.sensingS)],
     ["Observation duration", `${Math.round(dt.sensingS)} s`],
     ["Orbit absolute", orbit],
-    ["Orbit relative", "NA"],
+    ["Orbit relative", relOrbit],
     ["Acquisition status", acqStatus],
     ["Publication status", pubStatus],
     ["Downlink station", stationLabel],
-    ["Downlink time", "NA"],
+    ["Downlink time", downlinkTime],
     ["Downlink volume", "NA"],
   ];
 

@@ -14,6 +14,7 @@ function mkDtk(overrides: Partial<AcqDatatake> & { id: string; unit: string; sta
   return {
     sat: `Sentinel-${overrides.unit.slice(1)}`,
     station: "SGS",
+    matchedPasses: [],
     lat: 0,
     lon: 0,
     swathKm: 290,
@@ -24,6 +25,7 @@ function mkDtk(overrides: Partial<AcqDatatake> & { id: string; unit: string; sta
     status: "Published",
     mode: "IW · DV",
     absOrbit: "00001",
+    relOrbit: "",
     levels: [],
     ...overrides,
   };

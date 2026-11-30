@@ -79,16 +79,18 @@ export interface PassSpan {
   station: string;
   start: number;
   stop: number;
+  downlinkOrbit: string | null;
 }
 
 export function passesByUnit(passes: ApiAcquisitionPass[]): Map<string, PassSpan[]> {
   const out = new Map<string, PassSpan[]>();
   for (const p of passes) {
     if (!p.satellite_id || !p.ground_station || !p.downlink_start || !p.downlink_stop) continue;
-    const span = {
+    const span: PassSpan = {
       station: stationName(p.ground_station),
       start: Date.parse(p.downlink_start),
       stop: Date.parse(p.downlink_stop),
+      downlinkOrbit: p.downlink_orbit ?? null,
     };
     if (!Number.isFinite(span.start) || !Number.isFinite(span.stop)) continue;
     const list = out.get(p.satellite_id) ?? [];
@@ -97,6 +99,29 @@ export function passesByUnit(passes: ApiAcquisitionPass[]): Map<string, PassSpan
   }
   for (const list of out.values()) list.sort((a, b) => a.start - b.start);
   return out;
+}
+
+/** Returns passes for the same satellite whose orbit number matches the datatake's absolute orbit
+ *  AND whose stop is at or after sensing start (a same-orbit pass that ended before sensing began
+ *  carried different data). Falls back to the time-window heuristic (at most one pass) when no
+ *  orbit match exists. The CDS indices hold no explicit datatake → pass link. */
+export function matchedPasses(
+  passes: PassSpan[] | undefined,
+  absoluteOrbit: string,
+  sensingStart: number,
+  sensingStop: number,
+): PassSpan[] {
+  if (!passes) return [];
+  const absNum = Number(absoluteOrbit);
+  const byOrbit = passes.filter(
+    (p) => p.downlinkOrbit != null && Number(p.downlinkOrbit) === absNum && p.stop >= sensingStart,
+  );
+  if (byOrbit.length > 0) return byOrbit;
+  // fallback: original time heuristic — first pass within 12 h of sensing stop
+  const single = passes.find(
+    (p) => p.stop >= sensingStart && p.start <= sensingStop + DOWNLINK_WITHIN_MS,
+  );
+  return single ? [single] : [];
 }
 
 /** Heuristic: the first pass of the same satellite that is still running when sensing starts
@@ -165,11 +190,13 @@ export function buildDatatakes(
       continue;
     }
 
+    const mp = matchedPasses(passIndex.get(unit), r.absolute_orbit ?? "", start, stop);
     datatakes.push({
       id: r.id,
       sat: satelliteName(unit),
       unit,
-      station: downlinkStation(passIndex.get(unit), start, stop),
+      station: mp[0]?.station ?? "",
+      matchedPasses: mp.map(({ station, start: s, stop: e }) => ({ station, start: s, stop: e })),
       lat: Math.round(centre.lat * 1000) / 1000,
       lon: Math.round(centre.lon * 1000) / 1000,
       swathKm: swathKm(r.mission, r.instrument_mode),
@@ -179,6 +206,7 @@ export function buildDatatakes(
       status: statusLabel(r.completeness_status),
       mode: [r.instrument_mode, r.polarization].filter(Boolean).join(" · "),
       absOrbit: r.absolute_orbit ?? "",
+      relOrbit: r.relative_orbit ?? "",
       levels: groupLevels(r.products),
       pubPct: r.completeness_status?.publication.percentage ?? null,
     });
