@@ -1315,8 +1315,8 @@ details[open] .fdropBody {
 
   .sheet { padding-left: 4px; }
 
-  /* Restore today's mobile counter width so 375px stays 2×2. */
-  .counter { width: clamp(130px, 44vw, 200px); }
+  /* Two per row: half the container, capped at the old 200px max (column-gap is 0). */
+  .counter { width: min(50%, 200px); }
 
   /* Filter bar: single column at mobile. */
   .filters { justify-content: flex-start; }
