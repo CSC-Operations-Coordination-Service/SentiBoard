@@ -2578,10 +2578,6 @@ select.control {
   transition: opacity 220ms ease;
 }
 
-.ftypeItem:hover {
-  opacity: 1 !important;
-}
-
 .fmisItem {
   width: 100%;
   min-height: 34px;
@@ -2593,15 +2589,10 @@ select.control {
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--mf-text) 66%, transparent);
+  color: var(--mf-text);
   cursor: pointer;
   text-align: left;
   transition: opacity 200ms ease, color 200ms ease;
-}
-
-.fmisItem:hover {
-  color: #fff;
-  opacity: 1 !important;
 }
 
 .fsatRow {
@@ -2621,14 +2612,9 @@ select.control {
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.08em;
-  color: color-mix(in srgb, var(--mf-text) 60%, transparent);
+  color: var(--mf-text);
   cursor: pointer;
   transition: opacity 200ms ease, color 200ms ease;
-}
-
-.fsatItem:hover {
-  color: #fff;
-  opacity: 1 !important;
 }
 
 /* Dimmed state: item is toggled off */
@@ -2638,6 +2624,18 @@ select.control {
 
 .ftypeItem.filterItemOff {
   opacity: 0.3;
+}
+
+/* Pointer devices: hover brightens included options; excluded get a subtle lift only (no sticky hover on touch) */
+@media (hover: hover) {
+  .ftypeItem:hover               { opacity: 1 !important; }
+  .ftypeItem.filterItemOff:hover { opacity: 0.45 !important; }
+
+  .fmisItem:hover               { color: #fff; opacity: 1 !important; }
+  .fmisItem.filterItemOff:hover { opacity: 0.45 !important; color: var(--mf-text); }
+
+  .fsatItem:hover               { color: #fff; opacity: 1 !important; }
+  .fsatItem.filterItemOff:hover { opacity: 0.45 !important; color: var(--mf-text); }
 }
 
 /* Mark group: one button per category type present in a day cell, icon/dot + count */
