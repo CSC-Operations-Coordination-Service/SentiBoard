@@ -933,3 +933,34 @@ on focus (`@media (max-width: 640px) .input { font-size: 16px }`).
 
 **9. Launcher icon unchanged.** The existing thin-outline speech-bubble (teal on dark)
 already matches the app style. An "AI spark" variant is optional and was not done.
+
+## 2026-11-26 — Own indices renamed to the OCS prefix strategy
+
+**Context.** The OCS OpenSearch clusters name indices by who owns the data: `raw-*` and `cds-*`
+(Technical Dashboard / MAAS), `senti-*` (Sentiboard), `portal-*` (ocs-portal), `ocs-*` (generic
+information shared by every project, the source of truth that other projects do not change).
+Sentiboard's own indices had bare names (`anomaly`, `instantmessage`, `news`, `processor`), so the
+cluster accounts and snapshot policies could not group them. Asked by the project lead on 2026-11-26.
+**Decision.** The aliases (and their `-*` index patterns) are now `senti-anomaly`,
+`senti-instantmessage`, `senti-news` and `ocs-processor` (processors are shared OCS reference
+data). The template files are renamed to match (`setup_indices.py` names each template after its
+file), and each pins `mappings._meta.class_name` so a maas-model regeneration keeps the class names
+(`Anomaly`, `Instantmessage`, `News`, `Processor`). The generated `documents/*.py` were edited by
+hand on the index-name lines only, which is what the generator writes for the renamed templates.
+API routes are unchanged (`/anomaly/`, `/news/`, `/instantmessage/`, `/processor/`).
+**Consequences.**
+
+- Supersedes the alias names in the 2026-10-23 entry and the index patterns in the 2026-10-27 one
+  (backend start).
+- The OpenSearch account needs the new names before a backend with this change starts, or
+  `setup_indices` gets a 403 and the task exits (csc-ocs-ansible `accounts.yml`: `senti-*` and
+  `ocs-processor*`).
+- Existing data must be copied into the new indices on each cluster (csc-ocs-ansible
+  `scripts/sentiboard-index-rename`): done on the dev cluster 2026-11-26, same counts before and
+  after (anomaly 3720, news 119, instantmessage 81, processor 231; csc-ocs-ansible
+  `docs/swarm/deploy-runbook.md`). The old indices are kept write-blocked as a rollback copy until
+  deleted on the team's word.
+- Found on the way: every document write, even one, needs the cluster-level permission
+  `indices:data/write/bulk`. The backend's account lacked it on dev until 2026-11-26, so its CRUD
+  writes (POST/PUT/DELETE) could not have worked there before (inferred, not tested).
+- `ocs-processor` falls under the cluster's `ocs-*` snapshot policy (daily, never deleted).

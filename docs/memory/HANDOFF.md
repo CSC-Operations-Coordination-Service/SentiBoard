@@ -2,6 +2,37 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
+
+Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the same day: backend
+`sha-0002b11` deployed, data copied, the list routes serve the same counts as before. Open:
+
+- **Check the pages on dev in a browser:** Events, News, Processors (not done).
+- **A write through the API on dev** (create then delete a test news item): the account only got
+  `indices:data/write/bulk` on 2026-11-26; writes are untested.
+- **SERCO chatbot:** does its own configuration name `anomaly` or `news`? Unknown. If it does, it
+  now reads write-blocked copies that will be deleted.
+- **Old indices and templates** on dev are kept as a rollback copy, to delete on the team's word
+  (csc-ocs-ansible `docs/ROADMAP.md`, "sentiboard: old index names deleted").
+- **Prod:** the same steps (account, deploy, copy) when the new Sentiboard goes there.
+
+## ESA acquisition plans — collector and `GET /acquisition-plan/` (2026-11-24)
+
+Backend done (STATE.md). Open:
+
+- **Frontend (not started, frontend owner):** read `GET /acquisition-plan/?date_from&date_to&satellite`
+  for the real planned swaths. Match a plan to its `/datatake/` entry by
+  `id == "<satellite_unit>-<datatake_id>"`. Footprint longitudes may go past ±180 where a swath
+  crosses the dateline (on purpose: the ring never wraps the globe). Regenerate
+  `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy
+  `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
+- **maas-collector PR `feature/simplehttp-links`** (links mode, journal alias fix, `journal_index`):
+  waits for review and a release; the collector config needs it.
+- **Deploy the collector** (Swarm via csc-ocs-ansible): service account with write on
+  `senti-footprint*` and `senti-collector-journal`, egress to `sentinels.copernicus.eu`.
+- **History:** a first run collects plan files from 7 days before; the older files still on the ESA
+  pages (~85 locally) need one wider run if wanted.
+
 ## Acquisitions — backend routes and real-data wiring (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`)
 
 Done and verified (tests, build, end to end on seeded data), see [features/acquisitions.md](features/acquisitions.md)
