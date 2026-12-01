@@ -792,6 +792,23 @@ Open follow-ups (later, not this branch):
   scrolls.
 - **Processors counters:** consider 4 in one row from ~600 px (needs a measured breakpoint).
 
+## Last round of page checks (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
+
+Done:
+- de89ae2 Data Availability: no open-state flash before the detail card/sheet animates in. The start state (sheet off-screen + backdrop transparent; inline card collapsed) was set in a useEffect, which runs after paint → first frame showed the card fully open (seen at 375 and 920). Now useLayoutEffect (DatatakeCard.tsx).
+- 4db5ffd Events filters: included Mission/Satellite options white, excluded dimmed immediately. Base colour was a 60-66% grey; hover (opacity 1 !important) no longer overrides the off state; hover rules only under @media (hover: hover) (no sticky hover after a tap).
+- e137661 Events: S1B removed from the Satellite filter (MISSIONS.s1 = S1A, S1C, S1D, matching lib/missions.ts). Old URLs with S1B are ignored; S1B events still shown under All (hiding data is for DB permissions). +2 tests (772).
+- 5e325eb Events day panel: non-selected events opacity 0.42 → 0.75 (hover 0.9). Deliberate deviation from the mock-up; DECISIONS.md entry 2026-12-01.
+- b5bb1e2 Events: "Back to the month" link more visible (85% of --mf-text).
+- d67fdf0 Home: "See all news" link more visible (85% of --text).
+- 3c54575 Detail panels: close buttons more visible — Acquisitions × 42% → 85%, Processors "Overview" 55% → 85%, Data Availability × 78% → 85%.
+
+Open follow-ups (later, not this branch):
+- S1A: kept everywhere (appears in 2025 data); ask Anthony whether it is retired.
+- S1A/S1B events and Events category whitelist: may move to DB permissions (Anthony); then simplify adapter.ts.
+- /acquisition-plan/ (Conor, on develop): possible source for planned acquisitions on the Acquisitions page.
+- Dependabot: 6 alerts on the default branch (repo owner).
+
 ## Processors — known issues (2026-11-18)
 
 - **Without JS the release detail pane never shows.** The `.focus` class is set only by
