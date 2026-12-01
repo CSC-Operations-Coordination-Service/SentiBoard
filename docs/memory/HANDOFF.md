@@ -771,6 +771,27 @@ up to tomorrow 23:59:59.
 Large screens (≥1280px): toolbar/label text is fixed px (11/13/14px, ticks 10px), matching the prototype exactly and identical on DA, Processors, Acquisitions (Events labels 10px). If it should scale: a separate ticket with shared font-size tokens in tokens.css using clamp() (e.g. labels clamp(11px, 0.7vw, 13px)), applied to all pages together. Not DA-only. Needs design OK.
 No chat bugs left. Next on this branch: push.
 
+## Processors — timeline label drop + counters layout (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
+
+Done (2 commits):
+
+- **73fd516** Timeline: first (partial) year label dropped when its slice is < 34 px
+  (`filterYearMarks` in `src/features/processors/timeline-axis.ts`, +9 Vitest tests, 770 total).
+  Overlap happened in All (Oct 2013 start) and in 1Y/2Y every Nov/Dec (window starts on the 1st
+  of the current month). Decision 15 revised.
+- **a121b7f** Counters: 2×2 at ≤640 px. Width was `44vw`, which ignores a classic scrollbar
+  (375 + 15 px scrollbar → 324 px container, 2×165 px didn't fit → 4 rows). Now
+  `min(50%, 200px)` in the `max-width:640px` block of `processors.module.css`.
+
+Checked, not a bug: at 375 px in DevTools Mobile mode the timeline scrollbar cannot be dragged —
+touch emulation (overlay scrollbar); swipe works; drag works with a Desktop-type device preset.
+
+Open follow-ups (later, not this branch):
+
+- **Processors timeline scrollbar thumb is faint** (white 16%); users may not notice the timeline
+  scrolls.
+- **Processors counters:** consider 4 in one row from ~600 px (needs a measured breakpoint).
+
 ## Processors — known issues (2026-11-18)
 
 - **Without JS the release detail pane never shows.** The `.focus` class is set only by
