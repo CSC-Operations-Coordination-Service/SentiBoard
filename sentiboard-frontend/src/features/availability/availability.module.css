@@ -1085,7 +1085,7 @@
   border: 0;
   background: none;
   cursor: pointer;
-  color: var(--card-ink-2);
+  color: color-mix(in srgb, var(--text) 85%, transparent);
   transition: color 160ms ease;
 }
 

@@ -1020,7 +1020,7 @@ button.calDay.calOn {
   border: 0;
   background: none;
   cursor: pointer;
-  color: rgba(234, 240, 246, 0.42);
+  color: rgba(234, 240, 246, 0.85);
   transition: color 0.2s ease;
 }
 
