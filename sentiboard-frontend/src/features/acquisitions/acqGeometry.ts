@@ -6,13 +6,45 @@
 
 import type { AcqDatatake } from "./types";
 
+/**
+ * Globe zoom at which the whole globe is visible (HOME_VIEW / ⌖ reset).
+ * Used as the lower clamp in fitZoom so that full-orbit footprints fly to
+ * exactly the whole-globe view rather than to a fixed magic number.
+ */
+export const HOME_ZOOM = 1;
+
+/**
+ * Vertical FOV (degrees) of the Three.js PerspectiveCamera in ThreeEarth.tsx.
+ * ThreeEarth imports this constant so the two files stay in sync.
+ */
+export const GLOBE_FOV_DEG = 45;
+
+/**
+ * Globe radius as a fraction of min(W, H) at zoom=1.
+ * applyView in AcquisitionsGlobe.tsx imports this constant.
+ */
+export const GLOBE_RADIUS_FRAC = 0.39;
+
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
+
+const TAN_HALF_FOV = Math.tan((GLOBE_FOV_DEG / 2) * D2R);
+const GLOBE_FIT_FRAC = 0.3;
 
 /** All Sentinel missions are near-polar; prototype uses one shared inclination. */
 const INC = 98.6 * D2R;
 /** Earth rotation, degrees per sidereal minute. */
 const WE = 360 / 1436.07;
+/** Earth circumference (km), used to compute along-track distance from sensing duration. */
+const EARTH_CIRC_KM = 2 * Math.PI * 6371;
+/** Maximum along-track arc per row (km) — keeps every chord midpoint above the FILL_R sphere. */
+const MAX_ROW_KM = 100;
+/** Maximum across-track arc per slerp step (km). */
+const MAX_STEP_KM = 500;
+/** Minimum along-track rows; keeps outline and pick area smooth for short datatakes. */
+const MIN_ROWS = 12;
+/** Maximum along-track rows; bounds the vertex count. */
+const MAX_ROWS = 500;
 
 /** [lon, lat] geographic point. */
 export type GeoPoint = [lon: number, lat: number];
@@ -30,11 +62,11 @@ export interface PreparedDatatake {
   lon0: number;       // longitude reference
 }
 
-/** 25+25+51 points describing the swept footprint. */
+/** Left/right edge points and closed ring describing the swept footprint. */
 export interface FootprintGeometry {
-  left: GeoPoint[];  // 25 left-edge points
-  right: GeoPoint[]; // 25 right-edge points
-  ring: GeoPoint[];  // 51 closed ring (left + reversed right + left[0])
+  left: GeoPoint[];  // left-edge points  (n+1 for n along-track rows)
+  right: GeoPoint[]; // right-edge points (n+1)
+  ring: GeoPoint[];  // closed ring: left + reversed(right) + left[0]
 }
 
 /**
@@ -134,9 +166,9 @@ function geoToXyz(lon: number, lat: number, r: number): [number, number, number]
 /**
  * Build the indexed fill mesh for one datatake footprint.
  *
- * Iterates 24 row pairs from left[]/right[] and emits 2 triangles per row.
- * For wide swaths (> 500 km), 6 slerp steps are added across-track so every
- * chord midpoint stays well above the earth sphere (radius 1.0 in scene units).
+ * Row count is fp.left.length (adaptive from buildFootprint).
+ * Across-track slerp steps: ceil(swathKm / MAX_STEP_KM), min 1.
+ * Every chord midpoint stays above the earth sphere (radius 1.0 scene units).
  *
  * Returns earth-local XYZ positions at FILL_R and a Uint16 index buffer.
  * No browser or Three.js dependencies — safe to call in Vitest.
@@ -145,12 +177,12 @@ export function buildFootprintFill(
   fp: FootprintGeometry,
   swathKm: number,
 ): { positions: Float32Array; indices: Uint16Array } {
-  const slerpSteps = swathKm > 500 ? 6 : 1;
-  const cols = slerpSteps + 1; // 7 for wide, 2 for narrow
+  const slerpSteps = Math.max(1, Math.ceil(swathKm / MAX_STEP_KM));
+  const cols = slerpSteps + 1;
+  const rows = fp.left.length;
 
-  // Vertex grid: 25 rows × cols columns
-  const positions = new Float32Array(25 * cols * 3);
-  for (let k = 0; k < 25; k++) {
+  const positions = new Float32Array(rows * cols * 3);
+  for (let k = 0; k < rows; k++) {
     const [lx, ly, lz] = geoToXyz(fp.left[k][0], fp.left[k][1], FILL_R);
     const [rx, ry, rz] = geoToXyz(fp.right[k][0], fp.right[k][1], FILL_R);
     for (let s = 0; s <= slerpSteps; s++) {
@@ -166,10 +198,10 @@ export function buildFootprintFill(
     }
   }
 
-  // Index buffer: 24 row pairs × slerpSteps × 2 triangles × 3 indices
-  const indices = new Uint16Array(24 * slerpSteps * 6);
+  // Index buffer: (rows−1) × slerpSteps × 2 triangles × 3 indices
+  const indices = new Uint16Array((rows - 1) * slerpSteps * 6);
   let ii = 0;
-  for (let k = 0; k < 24; k++) {
+  for (let k = 0; k < rows - 1; k++) {
     for (let s = 0; s < slerpSteps; s++) {
       const tl = k * cols + s;
       const tr = k * cols + s + 1;
@@ -185,10 +217,12 @@ export function buildFootprintFill(
 
 /**
  * Build the swept footprint for one datatake.
- * n=24 steps; left[]/right[] each have 25 points; ring is closed (51 pts).
+ * Row count n is adaptive: ceil(trackKm / MAX_ROW_KM), clamped to [MIN_ROWS, MAX_ROWS].
+ * left[]/right[] each have n+1 points; ring is closed (2n+3 pts).
  */
 export function buildFootprint(d: PreparedDatatake): FootprintGeometry {
-  const n = 24;
+  const trackKm = (d.dur / 60 / d.periodMin) * EARTH_CIRC_KM;
+  const n = Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.ceil(trackKm / MAX_ROW_KM)));
   const left: GeoPoint[] = [];
   const right: GeoPoint[] = [];
   const t0 = d.t;
@@ -206,6 +240,23 @@ export function buildFootprint(d: PreparedDatatake): FootprintGeometry {
 }
 
 /**
+ * Seconds-into-day for the simulation clock when a datatake is selected.
+ *
+ * Uses the mid-sensing crossing point (prep.tc) so the satellite dot appears
+ * at the footprint centre for every mission. The result is clamped to
+ * [0, 86399]: no wrapping. The sim day (simDayMs) is fixed to the datatake's
+ * acquisition day, so a value of e.g. 86430 would place the satellite ~1 orbit
+ * too early (the rAF's % 86400 would wrap it to 30 s, which is correct for
+ * local midnight but would be read as 00:00:30 on the datatake's day — a
+ * different instant than the actual mid-sensing). Clamping to 86399 keeps
+ * the dot at the last second of the datatake's day, which is visually
+ * indistinguishable from the true mid-sensing for any near-midnight case.
+ */
+export function simSecondsForDatatake(prep: PreparedDatatake): number {
+  return Math.max(0, Math.min(86399, prep.tc * 60));
+}
+
+/**
  * Convert a pointer event position to Three.js NDC [-1, 1].
  * No view-offset parameter: setViewOffset modifies the camera's projection
  * matrix, so raycaster.setFromCamera already handles it via projectionMatrixInverse.
@@ -220,4 +271,65 @@ export function pointerToNdc(
     x: ((clientX - rect.left) / rect.width) * 2 - 1,
     y: -((clientY - rect.top) / rect.height) * 2 + 1,
   };
+}
+
+/** Camera distance (globe-radii) for a candidate zoom, using the same formula as applyView. */
+function cameraDistForZoom(zoom: number, W: number, H: number): number {
+  const radiusPx = GLOBE_RADIUS_FRAC * Math.min(W, H) * zoom;
+  return Math.sqrt(1 + (H / (2 * radiusPx * TAN_HALF_FOV)) ** 2);
+}
+
+/**
+ * True when every visible ring point projects within want pixels of centre.
+ * Points at or past the horizon (cos θ ≤ 1/d) are treated as "doesn't fit".
+ */
+function footprintFits(thetas: number[], want: number, d: number, H: number): boolean {
+  const cosHorizon = 1 / d;
+  return thetas.every((θ) => {
+    if (Math.cos(θ) <= cosHorizon) return false;
+    return (Math.sin(θ) / (d - Math.cos(θ)) / TAN_HALF_FOV) * (H / 2) <= want;
+  });
+}
+
+/** Haversine great-circle distance in radians. Arguments: (lat1, lon1, lat2, lon2) in degrees. */
+function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const φ1 = lat1 * D2R;
+  const φ2 = lat2 * D2R;
+  const dφ = (lat2 - lat1) * D2R;
+  const dλ = (lon2 - lon1) * D2R;
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+/**
+ * Camera zoom so the footprint fills ≤30% of the smaller canvas dimension.
+ *
+ * Uses the same camera-distance formula as applyView (perspective projection,
+ * not the orthographic sin(far) approximation) and bisects in [HOME_ZOOM, 5]
+ * for the largest zoom where every visible ring point projects within
+ * GLOBE_FIT_FRAC × min(W, H) pixels of the globe centre.
+ *
+ * Full-orbit footprints extend to or past the visible horizon at HOME_ZOOM,
+ * so footprintFits returns false → HOME_ZOOM (same view as the ⌖ reset button).
+ *
+ * Pure function: no Three.js or DOM imports.
+ */
+export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
+  const { ring } = buildFootprint(prep);
+  const thetas = ring.map(([lo, la]) => geoDistRad(prep.lat, prep.lon, la, lo));
+  const want = GLOBE_FIT_FRAC * Math.min(W, H);
+
+  if (!footprintFits(thetas, want, cameraDistForZoom(HOME_ZOOM, W, H), H)) {
+    return HOME_ZOOM;
+  }
+  if (footprintFits(thetas, want, cameraDistForZoom(5, W, H), H)) {
+    return 5;
+  }
+  let lo = HOME_ZOOM, hi = 5;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (footprintFits(thetas, want, cameraDistForZoom(mid, W, H), H)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }

@@ -17,6 +17,7 @@ function mkAcq(overrides: Partial<AcqDatatake> = {}): AcqDatatake {
     sat: "Sentinel-2A",
     unit: "S2A",
     station: "Svalbard",
+    matchedPasses: [],
     lat: 48.2,
     lon: 11.6,
     swathKm: 290,
@@ -28,6 +29,7 @@ function mkAcq(overrides: Partial<AcqDatatake> = {}): AcqDatatake {
     status: "Published",
     mode: "MSI · NOBS",
     absOrbit: "000001",
+    relOrbit: "",
     levels: [
       {
         level: "L1",

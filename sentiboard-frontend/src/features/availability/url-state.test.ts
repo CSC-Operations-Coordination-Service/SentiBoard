@@ -3,6 +3,7 @@ import {
   parseView,
   viewParams,
   viewHref,
+  clampCustomRange,
   DEFAULT_VIEW,
   AVAILABILITY_PATH,
   type AvailabilityView,
@@ -19,7 +20,7 @@ function params(qs: string) {
 describe("parseView defaults", () => {
   it("parses empty params as the default view", () => {
     const v = parseView(params(""));
-    expect(v.range).toBe(30);
+    expect(v.range).toBe(7);
     expect(v.offset).toBe(0);
     expect(v.customFrom).toBeNull();
     expect(v.customTo).toBeNull();
@@ -45,6 +46,10 @@ describe("parseView range", () => {
 
   it("parses range=30", () => {
     expect(parseView(params("range=30")).range).toBe(30);
+  });
+
+  it("parses range=90", () => {
+    expect(parseView(params("range=90")).range).toBe(90);
   });
 
   it("parses range=custom as null", () => {
@@ -157,8 +162,12 @@ describe("viewParams", () => {
     expect(p.toString()).toBe("");
   });
 
-  it("includes range when not 30", () => {
-    expect(viewParams({ ...DEFAULT_VIEW, range: 7 }).get("range")).toBe("7");
+  it("includes range when not 7 (default)", () => {
+    expect(viewParams({ ...DEFAULT_VIEW, range: 30 }).get("range")).toBe("30");
+  });
+
+  it("includes range=90", () => {
+    expect(viewParams({ ...DEFAULT_VIEW, range: 90 }).get("range")).toBe("90");
   });
 
   it("encodes custom range as 'custom'", () => {
@@ -216,8 +225,8 @@ describe("viewHref", () => {
   });
 
   it("appends a query string for a non-default view", () => {
-    const href = viewHref({ ...DEFAULT_VIEW, range: 7 });
-    expect(href).toBe(`${AVAILABILITY_PATH}?range=7`);
+    const href = viewHref({ ...DEFAULT_VIEW, range: 30 });
+    expect(href).toBe(`${AVAILABILITY_PATH}?range=30`);
   });
 });
 
@@ -245,4 +254,38 @@ describe("round-trip", () => {
     expect(roundTripped.q).toBe(original.q);
     expect(roundTripped.pick).toBe(original.pick);
   });
+});
+
+// ---------------------------------------------------------------------------
+// clampCustomRange
+// ---------------------------------------------------------------------------
+
+const MIN = "2026-01-01";
+const MAX = "2026-12-31";
+
+describe("clampCustomRange", () => {
+  it("clamps to > max to max", () =>
+    expect(clampCustomRange("2026-10-01", "2027-01-01", MIN, MAX))
+      .toEqual({ from: "2026-10-01", to: "2026-12-31" }));
+
+  it("clamps from < min to min", () =>
+    expect(clampCustomRange("2025-12-01", "2026-06-01", MIN, MAX))
+      .toEqual({ from: "2026-01-01", to: "2026-06-01" }));
+
+  it("swaps when from > to (no clamp needed)", () =>
+    expect(clampCustomRange("2026-12-01", "2026-11-01", MIN, MAX))
+      .toEqual({ from: "2026-11-01", to: "2026-12-01" }));
+
+  it("clamps from > max then swaps with to (clamp + swap together)", () =>
+    // from gets clamped to max, then from > to triggers swap
+    expect(clampCustomRange("2027-01-01", "2026-11-01", MIN, MAX))
+      .toEqual({ from: "2026-11-01", to: "2026-12-31" }));
+
+  it("clamps both from < min and to > max", () =>
+    expect(clampCustomRange("2025-01-01", "2027-01-01", MIN, MAX))
+      .toEqual({ from: "2026-01-01", to: "2026-12-31" }));
+
+  it("valid range passes through unchanged", () =>
+    expect(clampCustomRange("2026-05-01", "2026-06-01", MIN, MAX))
+      .toEqual({ from: "2026-05-01", to: "2026-06-01" }));
 });

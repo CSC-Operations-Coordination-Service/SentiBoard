@@ -216,6 +216,18 @@ export function resolveView(view: EventsView, events: EventCard[]): EventsView {
   return { ...view, year: sy, month: sm };
 }
 
+/** Returns a copy of view with all filters and search cleared, keeping year/month. */
+export function resetView(view: EventsView): EventsView {
+  return {
+    ...view,
+    typesOff: new Set(),
+    missionsOff: new Set(),
+    satellitesOff: new Set(),
+    q: "",
+    event: null,
+  };
+}
+
 /** Filter EventCard[] to those that START in (year, month) and match the active toggle filters.
  *  An event passes if its type, mission, and satellite are all ON (not in the off-sets).
  *  Unknown-mission events (mission === null) always pass the mission filter. */
@@ -252,4 +264,29 @@ export function calendarCells(year: number, month: number): CalendarCell[] {
   for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, dim: false });
   for (let d = 1; cells.length % 7 !== 0; d++) cells.push({ day: d, dim: true });
   return cells;
+}
+
+/**
+ * Returns true when every event for the requested day is already in `dayEvents`, so the
+ * component can skip a server round-trip and restore the drawer from the existing data.
+ * A router.push to the same URL after close() used history.replaceState would be a no-op
+ * (Next.js deduplicates it), so this guard is the escape hatch for that case.
+ */
+export function eventAlreadyLoaded(dayEvents: { id: string }[], eventId: string): boolean {
+  return dayEvents.some((e) => e.id === eventId);
+}
+
+/**
+ * Returns the ON satellite codes from visibleSats (satellites whose missions are active).
+ * Returns null when all visible satellites are on — satellitesOff may still contain codes
+ * for satellites hidden by the mission filter, which are ignored here.
+ * Returns [] when every visible satellite is off.
+ * Result order matches visibleSats order.
+ */
+export function selectedSatIds(
+  visibleSats: string[],
+  satellitesOff: ReadonlySet<string>,
+): string[] | null {
+  if (visibleSats.every((s) => !satellitesOff.has(s))) return null;
+  return visibleSats.filter((s) => !satellitesOff.has(s));
 }

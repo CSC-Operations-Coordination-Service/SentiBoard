@@ -304,8 +304,7 @@ Applied as specified in the prototype ref §16:
   instead of the hardcoded 600. Width follows the animated window each frame.
 - **Decision 14 (§6.3):** `laneName()` in `model.ts` now also strips a leading `MSI ` or `TROPOMI `
   prefix after the mission prefix: `"S2 MSI L1" → "L1"`, `"S5P TROPOMI L2" → "L2"`.
-- **Decision 15 (§6.4):** `leadRoom` removed from `buildAxis()`; the first year in view is always
-  labelled. "2013" may overprint "2014" in All at the far-left scroll edge — accepted.
+- **Decision 15 (§6.4, revised DEVOCS-219):** the first (partial) year is labelled only if its slice is at least `YL_MIN_SLICE_PX` (34 px, `timeline-axis.ts`); otherwise it is dropped. The original "always label, overlap only in All at the far-left edge" assumed 1Y/2Y never overlap, which is false in Nov/Dec (window starts on the 1st of the current month → 1-2 month slice).
 
 ### Decision 6 (§3.4) — searchText precomputed in the adapter
 
@@ -733,6 +732,206 @@ mock-up simulation), and the backend allows 31 days per request while the page s
 **Consequences.** At production volume a three-month window is tens of thousands of datatakes
 sent whole to the client Explorer: payload size is open (HANDOFF.md).
 
+## 2026-11-17 — Prototype refs live in develop
+
+**Context.** Data Availability and Acquisitions linked to their prototype refs in the mock-up worktree by
+absolute path, which exists only on one machine.
+**Decision.** Every page's *-prototype-ref.md is copied to docs/design/ when the page is ported.
+**Consequences.** Plans, HANDOFF and DECISIONS cite docs/design/... only.
+
+## 2026-11-18 — DEVOCS-219: .hero-in made click-through (pointer-events)
+
+**Context.** `.hero-in`'s transparent lower area covered page content on wide screens (hero height
+follows aspect-ratio); same pattern as `.hero-after`. Affects all pages using PageHeader.
+**Decision.** Added `pointer-events: none` to `.hero-in` and `pointer-events: auto` to
+`.hero-in > *`, matching the established `.hero-after` pattern.
+**Consequences.** Title, lede, and DESCRIPTION button (direct children) remain fully interactive.
+Content below the hero is no longer blocked by the transparent lower area of `.hero-in`.
+
+## 2026-11-18 — Processors Mission filter: selected mission listed first
+
+**Context.** The mock-up renders Mission options in fixed `MISSION_ORDER`. Testers requested
+(DEVOCS-219) that the currently active mission appear first in the dropdown list.
+**Decision.** Deviates from the mock-up. `pinnedFirstBy()` (`options.ts`) moves the active mission
+to index 0 at render time. Order of the remaining missions is unchanged. `pinnedFirstBy` now applies
+to both Mission and Baseline option objects (predicate-based; replaces the earlier primitive `pinnedFirst`).
+**Consequences.** Users see their current selection at the top without scrolling. The URL-state
+and navigation logic are unaffected.
+
+## 2026-11-18 — DEVOCS-219: Mission and Baseline dropdown headers show selected label
+
+**Context.** Testers requested that the closed (and open) dropdown header show the selected option's
+label ("SENTINEL-3", "ALL RELEASES") instead of the static filter name ("MISSION", "BASELINE").
+**Decision.** Deviates from the mock-up. `filterHeaderLabel()` (`options.ts`) derives the display
+text from the options array and the current URL value. The filter name stays available to screen
+readers via a `.sr-only` span ("Mission: SENTINEL-3").
+
+## 2026-11-26 — DEVOCS-219: News ticker titles are not links; no hover/focus pause
+
+**Context.** The mock-up `NewsBar.tsx` ticker items are plain spans, not anchors. Making them links
+would require a destination (the `/news` page or the item itself, which has no stable URL), and
+pausing the ticker on hover/focus adds complexity for no clear gain.
+**Decision.** Ticker items stay as plain text. The ticker does not pause on hover or focus. The "See
+all news →" link at the end of the open news panel is the navigation affordance.
+**Consequences.** Revisit if product asks for per-item links; the ticker `<span>` elements become
+`<a>` elements and the CSS `animation-play-state` pause pattern applies.
+
+## 2026-11-26 — DEVOCS-219: /news uses Pager component; DA keeps its own pager; CSS composes rejected
+
+**Context.** `/news` needed server-rendered `<Link>` prev/next controls (`?page=N`); Data
+Availability has its own pager markup in `Explorer.tsx` with icons, a calendar date button, client
+`history.pushState` navigation, disabled-arrow states and keyboard arrows — behaviour a shared
+component could not absorb without becoming DA-specific. `pager.module.css` was mirrored from DA's
+CSS and adapted for text labels (noted in its header comment); the small duplication was accepted on
+purpose. The `composes` keyword across CSS module files was considered and rejected.
+**Decision.** `src/components/Pager.tsx` (server-rendered `<Link>` prev/next, `?page=N`, endpoints
+hide the respective arrow) is used exclusively by `/news`. DA's pager is not replaced and does not
+use `Pager`. `composes` across CSS module files is not used: Next.js does not guarantee cross-file
+CSS insertion order, so composed rules may arrive after the composing rule and override unexpectedly.
+**Consequences.** `Pager` is a narrow component for `<Link>`-based pagination. Pages with client
+navigation or extra controls build their own pager markup, as DA does.
+
+## 2026-11-26 — DEVOCS-219: Events .headArt + .page dead-rule pair left in place
+
+**Context.** `events.module.css` lines ~2670–2693 define `.headArt + .page` rules intended to
+offset the page content below a header image. In `app/events/page.tsx` a `<noscript>` element sits
+between `.headArt` and `.page`, so the adjacent-sibling selector never matches and the rules have
+no effect. The Events layout was verified without them.
+**Decision.** The rules are left in place. Removing them risks unintended side-effects if the
+markup ever changes. They are not dead globally (the selector is valid CSS); the noscript placement
+is the reason they are inert today.
+**Consequences.** No visual change. Document here so future agents do not spend time re-investigating.
+
+## 2026-11-30 — Acquisitions bugs (DEVOCS-219): ten decisions on bugfix/DEVOCS-219-frontend-bugs
+
+Commits f432e7b → fca9920 (branch `bugfix/DEVOCS-219-frontend-bugs`).
+
+**1. Arrival defaults.** On load, the globe picks the first satellite in `ALL_SATELLITES`
+order that has at least one datatake (`defaults.ts:17-19`), that satellite's today (or its
+latest day with data, `defaults.ts:22-27`), and the first datatake by `compareDatatakes`
+for that sat+day pair (`defaults.ts:31-34`). The resolved view is written with
+`history.replaceState` (no Back entry). A URL satellite that is not in `ALL_SATELLITES`
+is filtered to `null` by `parseAcqView` (`url-state.ts:37`) and then replaced. A valid unit
+that has no data for the loaded day is switched to the default satellite by `pickArrivalView`
+(`defaults.ts:79-82`). **Reverses** the Session 5 HANDOFF note "the URL is never replaced"
+(see `AcquisitionsGlobe.tsx:423-443` and `defaults.ts`).
+
+**2. Production-like filters.** No "All Satellites" option in the satellite dropdown. Closing
+the datatake panel keeps the satellite + day + datatake selection on the globe (no reset on
+close). Footprints rendered only for the selected datatake, not for all visible datatakes.
+
+**3. Day range.** `ACQ_DAY_COUNT = 15` (`acq-day-range.ts:5`): the calendar offers today and
+the 15 preceding days (16 total). Every day in the range is enabled; no data dots shown. Data
+is fetched as a 2-day window: the day before and the chosen day itself, with `to` set to
+midnight of `dayKey + 1` (`data.ts:30-39`, `acqWindow`). Future/planned days are deferred
+to the KML work.
+
+**4. Day change resets filters.** Picking a different day resets the satellite to the arrival
+default for that day and clears the datatake search text. The legacy app keeps the satellite
+on day change; the reset was a deliberate product decision. **Reverses** the Session 5 HANDOFF
+note "Search query is never auto-cleared" (commits `7ee957f` and `4dbdb9f`).
+
+**5. Simulation clock follows the selected datatake.** When a datatake is selected the clock
+jumps to mid-sensing (`simSecondsForDatatake`: `prep.tc × 60`, the sub-satellite crossing at
+the mid-sensing instant, clamped to `[0, 86399]`, `acqGeometry.ts:255-256`), and `simDayMs`
+is pinned to that datatake's calendar day. Commit `f7859ae`.
+
+**6. Footprint fill rows computed by distance.** Row count = `ceil(trackKm / 100)`, clamped
+to `[MIN_ROWS=12, MAX_ROWS=500]` (`acqGeometry.ts:41-47`). The 100 km per-row limit was needed
+to close visible gaps on S3/S5P full-orbit tracks (~38 000 km at max sensing duration). Commit
+`9b2b2b5`.
+
+**7. Fly-to zoom: perspective fit, falls back to HOME_ZOOM for full-orbit tracks.**
+`fitZoom` (`acqGeometry.ts:317-336`) uses the same perspective camera-distance formula as
+`applyView` (`GLOBE_FOV_DEG = 45°`, `GLOBE_RADIUS_FRAC = 0.39`, `HOME_ZOOM = 1`). Logic:
+if the footprint does not fit at `HOME_ZOOM` (full-orbit tracks that reach the horizon),
+return `HOME_ZOOM`; if it fits at zoom 5, return 5; otherwise bisect in `[HOME_ZOOM, 5]` for
+the largest zoom at which `footprintFits` returns true, and return `lo`. Commit `fca9920`.
+
+**8. Loading skeleton + Earth band.** `AcquisitionsSkeleton` (`8b179c3`) reuses the real
+layout's `.stageRow` / `.globeStage` classes so the skeleton height matches the loaded page;
+it also renders `<SpaceBackdrop page={-1} />` so the transition is seamless. `SpaceBackdrop`
+is now at page level (in both `page.tsx` files and in the skeleton); the in-stage backdrop
+that existed in `AcquisitionsGlobe` was removed. Commit `9166faa` adds the Earth band at the
+bottom of both acquisitions routes, matching the other pages.
+
+**9. Responsive toolbar from measured widths.**
+- `≥ 1280 px`: heading + 4 controls on one row (1130 px content in 1169 px available).
+- `≤ 1279 px`: date heading on its own row above the 4 controls.
+- `≤ 979 px`: 2 × 2 control grid.
+- `≤ 599 px`: single-column controls.
+- KPIs: 4 columns; `≤ 680 px`: 2 × 2.
+Filter-box widths are fixed (not `min-content`) so the toolbar does not reflow when the
+selected datatake label changes length. Breakpoints and pixel arithmetic documented in
+`acq-globe.module.css:851-885`. Commit `0f9dc15`.
+
+**10. Effects must come after useMemos in AcquisitionsGlobe.tsx (React Compiler rule).**
+The React Compiler lint plugin requires that a value be declared before it is used by an
+effect. If any effect appears before the `useMemo` that produces a value the effect reads,
+the compiler bails on the whole component and its lint rules go silent — causing the existing
+`eslint-disable` comments to appear "unused" and triggering a spurious warning. Rule: **all
+`useEffect` / `useLayoutEffect` calls stay after all `useMemo` calls** in
+`AcquisitionsGlobe.tsx`. The boundary is marked at line 464:
+`// ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──`.
+
+**11. Datatake panel: relative orbit and downlink stations.** Commit `48b1db3`.
+Relative orbit = `relative_orbit` field from the backend. Downlink stations = all passes in
+`cds-cadip-acquisition-pass-status-static` for the same `satellite_id` where
+`downlink_orbit == absolute_orbit` (numeric compare) and the pass ends after sensing starts;
+fallback to the time-overlap rule when no pass matches by orbit. All matched stations are
+listed in downlink order; the displayed time range is first-pass start → last-pass stop (UTC).
+`station` (single value used by the globe for the contact-link) = the first matched pass's
+ground station. Swath and Downlink volume are shown as NA: `instrument_swath` carries `'0'`
+and no volume field exists in the index. These two rows are pending backend answers (see
+HANDOFF.md). Note: production's datatake panel currently has no downlink rows at all.
+
+**12. Datatake list order: product decision, not legacy parity.** Commit `9597d7f`.
+Production lists datatakes in KML time order; the legacy `datatake_sort_key` was never wired
+in. Order = status colour group (green → orange → red → grey), then observation start, then
+id. Colour group derives from the backend publication status, mirroring the legacy decoder:
+`PUBLISHED` → green; `PARTIAL` / `DELAYED` → orange; `UNAVAILABLE` / `LOST` → red;
+`PROCESSING` / `PLANNED` / unknown → grey (a new `"none"` cls value). Visible change:
+processing datatakes are grey (were orange); 90–95 % published is green (text and dot agree).
+
+## 2026-11-30 — Chat widget proportional sizing (DEVOCS-219)
+
+Commit 865eca7 (branch `bugfix/DEVOCS-219-frontend-bugs`), file
+`sentiboard-frontend/src/features/chat/chat-widget.module.css` only.
+
+**1. Floating card on all sizes; no full-width bottom sheet.** A full-width bottom sheet
+capped at 60% of the viewport height was tried first (never committed) and rejected after
+checking in the browser — it still looked like it covered the page. The panel stays in the
+`.root` fixed flex column at all widths; border-radius is uniform (all corners) on phones too.
+
+**2. Desktop (>640px) size.** Width `min(360px, calc(100vw - 40px))` (was 400 px).
+Height `min(480px, 60dvh, calc(100dvh - var(--nav-h) - 110px))` (was 560 px fixed).
+Expected: 1920×1080 and 1280×800 → 360×480; 1024×768 → 360×461; 844×390 landscape →
+360×212 (nav guard keeps the panel clear of the navbar).
+
+**3. Phones (≤640px) size.** Width `min(360px, calc(100vw - 24px))`.
+Height `min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px))`.
+Expected: 540×700 → 360×350; 375×667 → 351×333; 320×568 → 296×284.
+Checked in the browser at 540×700 and 320×667.
+
+**4. dvh written after vh (progressive enhancement).** Every height rule is two
+declarations: `vh` first (fallback), then `dvh` (overrides in modern browsers, avoids
+iOS URL-bar shrink).
+
+**5. Nav guard kept on desktop.** `calc(100dvh - var(--nav-h) - 110px)` protects short
+wide screens such as 844×390 landscape phones (the formula wins over the 60dvh cap there,
+giving 212 px, keeping the panel clear of the navbar).
+
+**6. 640px breakpoint kept.** Matches `page-header.css`, `home.module.css` and
+`processors.module.css`; no measured reason to change it.
+
+**7. Launcher hidden while panel is open on phones.** `.panel:not([hidden]) + .launcher
+{ display: none }` is intentional: the panel has its own close button. Not a bug.
+
+**8. Textarea font-size 16px on phones.** Prevents iOS Safari from zooming the viewport
+on focus (`@media (max-width: 640px) .input { font-size: 16px }`).
+
+**9. Launcher icon unchanged.** The existing thin-outline speech-bubble (teal on dark)
+already matches the app style. An "AI spark" variant is optional and was not done.
 
 ## 2026-11-26 — Own indices renamed to the OCS prefix strategy
 
@@ -764,3 +963,17 @@ API routes are unchanged (`/anomaly/`, `/news/`, `/instantmessage/`, `/processor
   `indices:data/write/bulk`. The backend's account lacked it on dev until 2026-11-26, so its CRUD
   writes (POST/PUT/DELETE) could not have worked there before (inferred, not tested).
 - `ocs-processor` falls under the cluster's `ocs-*` snapshot policy (daily, never deleted).
+
+## 2026-12-01 — Events day panel — non-selected occurrence opacity raised (DEVOCS-219)
+
+**Context.** `DayManifest` applied `.ziOccDim` (`opacity: 0.42`, `0.8` on hover) to every
+occurrence that is not the selected one — a direct copy from the prototype. At 1366 px in the
+drawer this made the title, time, category and datatake rows read as grey on near-black (computed
+WCAG contrast ~3.7:1 for the title). That looks disabled, which conflicts with the existing
+convention on this page where "dimmed" means excluded by a filter (filter chips use opacity
+0.28–0.30).
+**Decision.** Raised `.ziOccDim` from `opacity: 0.42` to `0.75` and the `:hover` from `0.8` to
+`0.9`. The selected occurrence stays at full opacity via `.ziOccSelected` (unchanged). CSS-only
+change; no TSX edits. Deliberate deviation from the prototype (team instruction: adapt, not copy).
+**Consequences.** Computed contrast of the title at 0.75 is ~10:1 on dark — above WCAG AA. The
+0.25 gap from the selected occurrence (1.0) is enough to signal which one is active.

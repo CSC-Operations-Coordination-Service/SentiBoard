@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { asset } from "@/lib/asset";
+import { GLOBE_FOV_DEG } from "./acqGeometry";
 
 interface ThreeEarthProps {
   /** Called once the scene exists. May return a cleanup function (event listeners, extra objects)
@@ -63,7 +64,7 @@ export default function ThreeEarth({
     const starField = new THREE.Points(starsGeometry, starsMaterial);
     if (!transparent) scene.add(starField);
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(GLOBE_FOV_DEG, width / height, 0.1, 1000);
     camera.position.set(0, 0, 3.0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent });

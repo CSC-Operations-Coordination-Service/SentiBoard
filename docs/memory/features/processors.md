@@ -94,3 +94,33 @@ Verified on 2026-10-21 against the local backend (228 records) unless noted.
 
 See [HANDOFF.md](../HANDOFF.md): backend data issues, payload doubled by Partial Prefetching,
 cold-cache latency.
+
+## 2026-11-18 — DEVOCS-219: Mission filter selected-first (b)
+
+Selected Mission is listed first in the dropdown options. `pinnedFirstBy()` in `options.ts` moves
+the active mission to index 0; now applies to both Mission and Baseline option objects (predicate-based;
+replaces the earlier primitive `pinnedFirst`). Order of remaining options is unchanged. Deviates from
+the mock-up (fixed `MISSION_ORDER`); requested by testers. Decision recorded in DECISIONS.md.
+
+## 2026-11-18 — DEVOCS-219: Mission and Baseline dropdown headers show selected label
+
+Mission and Baseline dropdown headers show the selected option's label ("SENTINEL-3", "ALL RELEASES"
+/ "CURRENT BASELINES") instead of the filter name. `filterHeaderLabel()` in `options.ts` derives the
+text from the options array and URL state. The filter name stays available to screen readers via a
+`.sr-only` span. Deviates from the mock-up; requested by testers. Decision recorded in DECISIONS.md.
+
+## 2026-11-18 — DEVOCS-219: Reset link added, always visible, same pattern and style as Data Availability
+
+Reset link added to the Processors filter bar, always visible, same pattern and style as Data
+Availability; resets all filters to `DEFAULT_VIEW` (Mission → Sentinel-1).
+
+## 2026-11-18 — DEVOCS-219 ITEM D: detail replaces timeline at mobile and tablet while a release is open
+
+At ≤1080px, when a release is open (`.split.focus`), the timeline is hidden (`display:none`) and
+the detail pane fills the full column (`grid-template-areas: "detail"`). "Overview" closes the
+detail and restores the timeline. Applies at mobile (375px), tablet portrait (768px) and landscape
+(1024px). Above 1080px: side-by-side layout unchanged. Scroll: on open the detail pane is scrolled
+into view; on close the timeline is scrolled into view — both gated on `matchMedia("(max-width:
+1080px)")` and suppressed on first mount via `prevDetailRef`. `scroll-margin-top: var(--nav-h)`
+offsets the fixed nav (68px). FLIP guard (`shouldSkipFlip` in `flip.ts`) skips the FLIP when
+either rect is zero (element was hidden).

@@ -182,7 +182,7 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean 
 - `AcquisitionsGlobe.tsx:427` — `set-state-in-effect`: `setDisplayedDtk` inside a `useEffect` (the timer-delayed unmount path). Lint flags it without the comment.
 - `AcquisitionsGlobe.tsx:1172-1178` — `react-hooks/immutability`: `.visible` mutations on Three.js mesh refs inside a `useEffect`. Lint flags it without the comment.
 
-**Prototype ref (acquisitions):** `~/work/SentiBoard/design/react-mockups/docs/acquisitions-prototype-ref.md`
+**Prototype ref (acquisitions):** `docs/design/acquisitions-prototype-ref.md`
 
 ---
 
@@ -245,6 +245,12 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean 
 - **Visibility effect** declared after geometry effect and uses `[scene, prepared, filteredDatatakes, view.satellite, view.datatake]`; when `scene` or `prepared` changes both effects run in declaration order (geometry first, visibility second), so `footprintMeshesRef.current` is populated before the visibility effect reads it (approval item 3).
 - **`calMonth` initial value** from `nowMs` prop, not `new Date()` (approval item 4).
 - **`react-hooks/immutability`** suppressed with `/* eslint-disable/enable react-hooks/immutability */` around the Three.js `.visible` mutations in the visibility effect — same pattern as the geometry effect's `exhaustive-deps` disable.
+
+> **Reversed by DEVOCS-219 (2026-11-30, bugfix/DEVOCS-219-frontend-bugs):** "Search query is
+> never auto-cleared" and "the URL is never replaced" (the two bullet points above) were
+> superseded. Arrival defaults now replace stale URL params via `replaceState`
+> (`pickArrivalView`, `defaults.ts`), and changing the day clears the search text. See
+> DECISIONS.md 2026-11-30 decisions 1 and 4.
 
 **What is NOT in Slice 5:**
 - Datatake detail panel (open on pick, close on deselect, fly-to on open)
@@ -647,6 +653,169 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-11-30)
+Done on bugfix/DEVOCS-219-frontend-bugs:
+- Mission/Status filters: "All" option, "All" in trigger, summary row
+  with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
+  from mock-ups AcquisitionsLadder.tsx:121), n/m counts removed
+- Dropdown chevron rotates via aria-expanded
+- Timeline bars placed by time: 96 time slots, timeToPct shared with axisTicks
+- Filter uses [stripFrom, stripTo) — shared useMemo from days[], matching the
+  strip axis domain; winFrom/winTo only drive daysOf/pager/custom-date inputs
+- "3M" range tab added (RangeId 90, setUTCMonth(-3) in computeWindow, "Last 3
+  months" label); tabs now render [1D, 7D, 30D, 3M, Custom]
+- Default range changed to 7D (legacy default was 'week'); range=7 omitted
+  from URL as default, range=30/90 explicit
+Events done on bugfix/DEVOCS-219-frontend-bugs:
+- Reset always visible: always-rendered `<a className={s.reset}>`, href from
+  `resetView(view)` (clears type/mission/satellite/search/event, keeps year/month);
+  cyan restyled to match DA's look
+- Filter dropdowns: "All" option, "All" in trigger (no n/m), summary row with colored
+  dots (types: CATEGORY_COLOR, missions: shared MISSION_COLOR), full names wrap instead
+  of truncating
+- Error state: amber alert box + Retry button (`router.refresh()`), like DA
+- Loading skeleton (`EventsSkeleton`) as `<Suspense fallback>` in `app/events/page.tsx`
+- Shared helpers moved to `src/lib/filter-logic.ts` and `src/lib/mission-colors.ts`
+  (DA and Events both use them)
+- Counters: column gap; labels on one line from 761px; balanced wrapping on phones
+- Reset moved next to Search (`.searchReset` wrapper), 49px tall, like DA
+- Filters 170px (dead 170px rule removed; base widths changed): the filter row fits on one line from ~900px; 768px keeps two rows
+- Day drawer: opens at the selected event's header (`scrollTo` / `scrollIntoView` block start, `scroll-margin-top` 26px); opaque background
+  + safe-area padding on phones; re-open and Back/Forward no longer hang on "LOADING…" (`restoreLoadedDay`, `router.refresh` on popstate);
+  `DayManifest` keyed by day; focus moves into the drawer on user open and back on close
+Home + News done on bugfix/DEVOCS-219-frontend-bugs (commits 0e70128, 6a7ae47, 971f8e9, 81a0305):
+- **Home news panel — expandable cards** (`src/features/news/NewsCard.tsx`): native `<details>`
+  per card; one open at a time (all others close when a new one opens); cards close when the panel
+  closes. "See all news →" link styled as the nav grey/white link (not a button).
+- **`/news` page** (`src/app/news/`): all news items, 10 per page (`?page=N`); pager rendered
+  above and below the list via `src/components/Pager.tsx`; cards reuse NewsCard (page layout),
+  styled like the Home FAQ items; white border when open; status icons 22.5 px (derived from title size);
+  hero image `news_bck.jpg`; `SpaceBackdrop` and footer match the other pages.
+- **Legacy redirects for /news:** `/newsList.html` and `/newsList` → `/news` (308, `next.config.ts`).
+- **Footer gap removed:** `footer.css` `margin-top` 40 px → 0 so the Earth band sits flush against
+  the footer line on DA, News, Processors and Events.
+- Ticker titles are not links and the ticker does not pause on hover/focus — deliberate; see
+  DECISIONS.md 2026-11-26.
+- `/news` uses `src/components/Pager.tsx` (server `<Link>` prev/next); DA keeps its own pager in
+  `Explorer.tsx` with different behaviour; `pager.module.css` mirrored from DA's CSS and adapted
+  (small duplication accepted); CSS `composes` across modules rejected — see DECISIONS.md 2026-11-26.
+- Events `events.module.css` `.headArt + .page` rules (~2670–2693) are inert (noscript between
+  them in page.tsx) and left in place on purpose — see DECISIONS.md 2026-11-26.
+Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → fca9920):
+- Default selection on arrival: first satellite (ALL_SATELLITES order), today or latest
+  day with data, first datatake auto-selected; replaceState (no Back trap) (f432e7b).
+- Filters like production: no "All" option, closing panel keeps the selection (c30087d).
+- Dropdown options readable, selected option in cyan (80a7014).
+- Datatake list scrolls within 8 rows, focus returns to the trigger (f134f53).
+- Changing satellite or day clears the datatake search (4dbdb9f).
+- Immediate feedback when picking a day (d512865).
+- Solid footprint fill for long, wide datatakes — row count by distance (9b2b2b5).
+- Loading skeleton while the data loads (8b179c3).
+- Day of acquisition offers the last 15 days (bbe13a6).
+- Simulation clock follows the selected day and datatake (f7859ae).
+- Picking another day resets the filters (7ee957f).
+- Earth band at the bottom and space above the footer (9166faa).
+- Responsive KPI row and filter toolbar (0f9dc15).
+- Fly-to zoom fits the footprint for short and full-orbit datatakes (fca9920).
+- Relative orbit and downlink stations/time in the datatake panel (48b1db3).
+- Datatake list ordered by status colour group, then observation start, then id (9597d7f).
+Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
+- Tester bug: chat window covered most of the page on small screens.
+- Desktop (>640px): width min(360px, calc(100vw - 40px)); height min(480px, 60dvh,
+  calc(100dvh - var(--nav-h) - 110px)), with a vh fallback line before it. Was 400×560 fixed.
+- Phones (≤640px): full-width bottom sheet removed; floating card in the .root flex
+  column, all-corner radius: width min(360px, calc(100vw - 24px));
+  height min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px)), with a vh fallback line before it.
+- Textarea font-size 16px on phones (prevents iOS Safari zoom on focus).
+- File: sentiboard-frontend/src/features/chat/chat-widget.module.css only.
+Acquisitions known limits (not fixed in this branch):
+- Footprint always drawn on the descending branch (`uc = π − asin(…)`, `acqGeometry.ts:35,95`);
+  ascending datatakes are placed on the wrong track.
+- S3 swath fixed at 1270 km for all modes (SRA is a narrow altimeter, not 1270 km wide).
+- "Missing time" in the datatake panel is summed across all product types and can exceed the
+  sensing time.
+DA known issues:
+- **DA skeleton missing prefers-reduced-motion.** `AvailabilitySkeleton` has no
+  `prefers-reduced-motion` rule; Events' skeleton has one. DA should follow suit.
+- **DA /datatake/ 10 s timeout.** `client.ts` aborts after 10 s; the 3-month load
+  (~3.5 MB / ~14.5 s per month from outside the server) consistently exceeds this.
+  The abort surfaces as `ApiError "parse"`. Staging OK today (frontend next to
+  backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
+Open follow-ups (not yet done):
+- **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
+  whether a real value will be added; drop the Swath row if no data exists.
+- **Downlink volume row in datatake panel.** No volume field in the pass index. Confirm whether
+  a volume field will be added; drop the row if no data exists.
+- **Dropdown dot colours duplicated.** Status dot colours in the datatake dropdown are
+  hard-coded hex strings that duplicate `STATUS_HEX`; replace with a reference.
+- **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.
+  Needs a lookup table (mode → swathKm) in the adapter.
+- **"Missing time" display.** Currently summed across product types; can exceed sensing time.
+  Needs either a per-level breakdown or a cap at sensing duration.
+- **Large-screen font scaling.** Toolbar/label text is fixed px (11/13/14 px), matching the
+  prototype. If it should scale: shared `clamp()` tokens in `tokens.css` for all pages
+  together. Needs design OK; separate ticket.
+- **Terms & Conditions and Cookie Notice:** pages still to build, both need the Earth band.
+- **Earth band on Home:** check the mock-up first; may be optional.
+Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
+events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
+ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.
+Decisions: DA only (Processors/Events have their own periods). Datatake
+ID search stays within the selected period (no widening to 3M).
+3M = calendar months (setUTCMonth −3), id 90. The backend fetch
+(computeDataWindow, model.ts:267) starts at today−3 months, so it covers it.
+Processors chevron is static (processors.module.css:129 comment now outdated).
+Backend fetches 3 months, client discards most (perf).
+Legacy reference: old datatakes.js: window includes planned datatakes
+up to tomorrow 23:59:59.
+Large screens (≥1280px): toolbar/label text is fixed px (11/13/14px, ticks 10px), matching the prototype exactly and identical on DA, Processors, Acquisitions (Events labels 10px). If it should scale: a separate ticket with shared font-size tokens in tokens.css using clamp() (e.g. labels clamp(11px, 0.7vw, 13px)), applied to all pages together. Not DA-only. Needs design OK.
+No chat bugs left. Next on this branch: push.
+
+## Processors — timeline label drop + counters layout (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
+
+Done (2 commits):
+
+- **73fd516** Timeline: first (partial) year label dropped when its slice is < 34 px
+  (`filterYearMarks` in `src/features/processors/timeline-axis.ts`, +9 Vitest tests, 770 total).
+  Overlap happened in All (Oct 2013 start) and in 1Y/2Y every Nov/Dec (window starts on the 1st
+  of the current month). Decision 15 revised.
+- **a121b7f** Counters: 2×2 at ≤640 px. Width was `44vw`, which ignores a classic scrollbar
+  (375 + 15 px scrollbar → 324 px container, 2×165 px didn't fit → 4 rows). Now
+  `min(50%, 200px)` in the `max-width:640px` block of `processors.module.css`.
+
+Checked, not a bug: at 375 px in DevTools Mobile mode the timeline scrollbar cannot be dragged —
+touch emulation (overlay scrollbar); swipe works; drag works with a Desktop-type device preset.
+
+Open follow-ups (later, not this branch):
+
+- **Processors timeline scrollbar thumb is faint** (white 16%); users may not notice the timeline
+  scrolls.
+- **Processors counters:** consider 4 in one row from ~600 px (needs a measured breakpoint).
+
+## Last round of page checks (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
+
+Done:
+- de89ae2 Data Availability: no open-state flash before the detail card/sheet animates in. The start state (sheet off-screen + backdrop transparent; inline card collapsed) was set in a useEffect, which runs after paint → first frame showed the card fully open (seen at 375 and 920). Now useLayoutEffect (DatatakeCard.tsx).
+- 4db5ffd Events filters: included Mission/Satellite options white, excluded dimmed immediately. Base colour was a 60-66% grey; hover (opacity 1 !important) no longer overrides the off state; hover rules only under @media (hover: hover) (no sticky hover after a tap).
+- e137661 Events: S1B removed from the Satellite filter (MISSIONS.s1 = S1A, S1C, S1D, matching lib/missions.ts). Old URLs with S1B are ignored; S1B events still shown under All (hiding data is for DB permissions). +2 tests (772).
+- 5e325eb Events day panel: non-selected events opacity 0.42 → 0.75 (hover 0.9). Deliberate deviation from the mock-up; DECISIONS.md entry 2026-12-01.
+- b5bb1e2 Events: "Back to the month" link more visible (85% of --mf-text).
+- d67fdf0 Home: "See all news" link more visible (85% of --text).
+- 3c54575 Detail panels: close buttons more visible — Acquisitions × 42% → 85%, Processors "Overview" 55% → 85%, Data Availability × 78% → 85%.
+
+Open follow-ups (later, not this branch):
+- S1A: kept everywhere (appears in 2025 data); ask Anthony whether it is retired.
+- S1A/S1B events and Events category whitelist: may move to DB permissions (Anthony); then simplify adapter.ts.
+- /acquisition-plan/ (Conor, on develop): possible source for planned acquisitions on the Acquisitions page.
+- Dependabot: 6 alerts on the default branch (repo owner).
+
+## Processors — known issues (2026-11-18)
+
+- **Without JS the release detail pane never shows.** The `.focus` class is set only by
+  `setFocusClass(true)` in a client-side `useEffect` (`Explorer.tsx:590-628`); the detail pane
+  stays `display:none` without it. This conflicts with the no-JS rule (AGENTS.md §5). Pre-existing;
+  not fixed in DEVOCS-219.
+
 ## Frontend — known issues (2026-10-21)
 
 - **Payload doubled by Partial Prefetching.** With `partialPrefetching: true` (create-next-app
@@ -668,8 +837,7 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
 
 - **Filter redesign (2026-10-23 rev 2)**: Filters are now multi-select toggles (prototype style).
   URL model changed from `?category=&mission=&satellite=` to `?typesOff=&missionsOff=&satellitesOff=`;
-  legacy URLs are converted on parse. Visual check needed: toggle items, "All"/"N/total" counter,
-  month-on-own-line when dirty, dropdown z-index (no calendar click-through). 263 tests pass.
+  legacy URLs are converted on parse. Visual check still needed: month-on-own-line when dirty, dropdown z-index (no calendar click-through).
 
 - **Visual check pending.** `pnpm lint`, `type-check`, `build` and 221/221 tests all pass. Still needs a
   visual comparison with the prototype in a browser (dark + light themes, mobile at 760 px
@@ -695,6 +863,15 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   `overflow-y: auto`.
 - **`now` in both ExplorerData variants.** `nowYM()` is called once in `EventsContent` and passed
   as `now` on both ok and error variants; Explorer never calls `nowYM()` itself.
+- **`instant = false` comment outdated.** `app/events/page.tsx:42` says "Block streaming";
+  Events does stream (DECISIONS.md: no-JS dropped for /events). Fix the comment.
+- **No-JS + skeleton.** No-JS visitors on Events see the `<noscript>` message plus a
+  skeleton that keeps pulsing (the static shell includes `EventsSkeleton`; JS never
+  replaces it).
+- Opening a day via a later event's icon jumps to that event (by design); the day heading is above it.
+- Locally over the VPN a cold load of the Events feed takes ~17 s (each recompile clears the dev server cache); staging is fast.
+- In dev each navigation request appears twice in the log (Next.js), harmless.
+- **`events.module.css` dead CSS.** `.inlineSelect` / `.inlineLabel` rules (~675–734) look unused (no TSX uses `.inline` except the Search field). Possible dead CSS.
 
 ## Events — legacy parity, to do at the end
 

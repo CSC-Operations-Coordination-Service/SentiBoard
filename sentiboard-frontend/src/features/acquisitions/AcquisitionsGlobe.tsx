@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, useTransition } from "react";
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
 import type { AcquisitionsData } from "./types";
-import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc } from "./acqGeometry";
+import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
 import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
+import { compareDatatakes, pickArrivalView, pickViewForSatellite } from "./defaults";
+import { acqDayRange } from "./acq-day-range";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import SpaceBackdrop from "@/components/SpaceBackdrop";
@@ -26,7 +28,7 @@ const ThreeEarth = dynamic(() => import("./ThreeEarth"), { ssr: false });
 export type GlobeLook = "imagery" | "stylized";
 
 const D = Math.PI / 180;
-const HOME_VIEW = { lon: 4, lat: 34, zoom: 1 };
+const HOME_VIEW = { lon: 4, lat: 34, zoom: HOME_ZOOM };
 const ATMOS_INNER = 0.98;
 const ATMOS_OUTER = 1.15;
 
@@ -74,6 +76,7 @@ const STATUS_HEX: Record<string, number> = {
   ok: 0x34d399,
   warn: 0xf5b544,
   crit: 0xff5c5c,
+  none: 0x6b7280,
 };
 
 // Dish SVG path for station icons (documented literal from mock-up)
@@ -156,43 +159,14 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-function windowLabel(todayMidnightMs: number): string {
-  const a = new Date(todayMidnightMs - DAY_MS);
-  const b = new Date(todayMidnightMs);
-  const [da, ma, ya] = [a.getUTCDate(), MONTHS[a.getUTCMonth()], a.getUTCFullYear()];
-  const [db, mb, yb] = [b.getUTCDate(), MONTHS[b.getUTCMonth()], b.getUTCFullYear()];
-  if (ya !== yb) return `${da} ${ma} ${ya} – ${db} ${mb} ${yb}`;
-  if (ma !== mb) return `${da} ${ma} – ${db} ${mb} ${yb}`;
-  return `${da} – ${db} ${mb} ${yb}`;
-}
-
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const satGroupOf = (sat: string) => sat.replace(/-[A-Z]$/, "");
+
+function longDay(d: string): string {
+  return `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+}
 
 // ── Slice 5 module-level helpers ──────────────────────────────────────────────
 
-function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const φ1 = lat1 * D;
-  const φ2 = lat2 * D;
-  const dφ = (lat2 - lat1) * D;
-  const dλ = (lon2 - lon1) * D;
-  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
-  return 2 * Math.asin(Math.sqrt(Math.min(1, a)));
-}
-
-// Camera target zoom so the footprint ring fills ~30% of the smaller canvas dimension.
-// Uses the same 0.39×min(W,H) globe-radius formula as applyView.
-function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
-  const { ring } = buildFootprint(prep);
-  const far = ring.reduce(
-    (mx, [lo, la]) => Math.max(mx, geoDistRad(prep.lat, prep.lon, la, lo)),
-    0,
-  );
-  const baseR = 0.39 * Math.min(W, H);
-  const want = 0.3 * Math.min(W, H);
-  const z = want / (baseR * Math.max(0.02, Math.sin(far)));
-  return Math.max(1.4, Math.min(5, z));
-}
 
 function Chevron() {
   return (
@@ -207,12 +181,16 @@ export default function AcquisitionsGlobe({
   nowMs,
   data,
   notice,
+  dayKey,
+  todayKey,
 }: {
   look: GlobeLook;
   nowMs: number;
   data: AcquisitionsData;
   /** Shown above the globe instead of the empty-state text, e.g. when the backend failed. */
   notice?: string;
+  dayKey: string;
+  todayKey: string;
 }) {
   // Modifier key: "Ctrl" on server and by default; "⌘" on Mac clients (no hydration mismatch).
   const modKey = useSyncExternalStore(
@@ -231,17 +209,29 @@ export default function AcquisitionsGlobe({
   const searchParams = useSearchParams();
   const view: AcqView = useMemo(() => parseAcqView(searchParams), [searchParams]);
 
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const pushDayRef = useRef<(nextDayKey: string) => void>(() => {});
+
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const openDropdownRef = useRef<string | null>(null);
   const [calMonth, setCalMonth] = useState(() => {
-    const t = new Date(nowMs);
+    const t = new Date(`${dayKey}T00:00:00Z`);
     return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1);
   });
+  const [pendingDay, setPendingDay] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const footprintMeshesRef = useRef<{ id: string; fill: THREE.Mesh; outline: THREE.Line; hex: number }[]>([]);
   const filteredUnitsRef = useRef<Set<string> | null>(null);
+
+  // Dropdown trigger refs (focus target after pick / Escape)
+  const satHeadRef = useRef<HTMLButtonElement | null>(null);
+  const dayHeadRef = useRef<HTMLButtonElement | null>(null);
+  const dtkHeadRef = useRef<HTMLButtonElement | null>(null);
+  // Scroll container for the datatake list
+  const dtkScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [scene, setScene] = useState<THREE.Scene | null>(null);
 
@@ -311,20 +301,26 @@ export default function AcquisitionsGlobe({
 
   // ── Slice 5: stable refs — updated in useLayoutEffect so event handlers always read current values ──
   const navigateRef = useRef<(next: AcqView) => void>(() => {});
+  const replaceRef = useRef<(next: AcqView) => void>(() => {});
   const urlViewRef = useRef<AcqView>(view);
-  const filteredDatatakesRef = useRef<AcqDatatake[]>([]);
+  const satDayDatatakesRef = useRef<AcqDatatake[]>([]);
 
   // Selected datatake tracking (synced via useEffect below)
   const selectedDtkIdRef = useRef<string | null>(null);
   const selectedSatUnitRef = useRef<string | null>(null);
   const prevDtkIdRef = useRef<string | null>(null);
+  const prevDtkForClockRef = useRef<string | null>(null);
+  const panelOpenRef = useRef(view.datatake !== null);
 
-  // Panel display: stays mounted for 500 ms after deselect so CSS fade-out completes
+  // Panel display: stays mounted for 460 ms after deselect so CSS fade-out completes
   const [displayedDtk, setDisplayedDtk] = useState<AcqDatatake | null>(null);
+  const [panelOpen, setPanelOpen] = useState(() => view.datatake !== null);
+  useEffect(() => { panelOpenRef.current = panelOpen; }, [panelOpen]);
   const fadeOutTimerRef = useRef<number | null>(null);
 
-  // simDayMs: UTC midnight of the day nowMs falls on; used as the base for the day/night shader.
-  const simDayMs = nowMs - (nowMs % 86_400_000);
+  // simDayMs: UTC midnight of the displayed day (view.day if set, else today).
+  // Derived from string keys so it tracks the selected day, not the wall-clock day.
+  const simDayMs = Date.parse(`${view.day ?? dayKey}T00:00:00Z`);
   const simDayMsRef = useRef(simDayMs);
 
   // simTimeRef: seconds into the day at mount (Slice 2 is frozen; Slice 3 will advance it).
@@ -367,13 +363,23 @@ export default function AcquisitionsGlobe({
         : satFilteredDatatakes,
     [satFilteredDatatakes, view.day],
   );
-  // Tier 3: sat + day + datatake filter (globe visibility and KPIs)
+  // Tier 3: sat + day + datatake filter (globe visibility; empty when nothing selected
+  // so no flash of all footprints before arrival defaults fire)
   const filteredDatatakes = useMemo(
     () =>
       view.datatake
         ? satDayDatatakes.filter((dt) => dt.id === view.datatake)
-        : satDayDatatakes,
+        : [],
     [satDayDatatakes, view.datatake],
+  );
+
+  // Active day key (URL day if set, else today); drives heading, empty-state message, and day filter.
+  const selectedDay = view.day ?? dayKey;
+
+  // Day-only filter (no satellite filter) — used for the empty-state check.
+  const dayDatatakes = useMemo(
+    () => data.datatakes.filter((dt) => dt.startIso.slice(0, 10) === selectedDay),
+    [data.datatakes, selectedDay],
   );
 
   // useLayoutEffect: runs synchronously after DOM mutations, before paint, so no event handler
@@ -382,9 +388,60 @@ export default function AcquisitionsGlobe({
     navigateRef.current = (next: AcqView) => {
       history.pushState(null, "", acqViewHref(next, window.location.pathname));
     };
+    replaceRef.current = (next: AcqView) => {
+      history.replaceState(null, "", acqViewHref(next, window.location.pathname));
+    };
+    pushDayRef.current = (nextDayKey: string) => {
+      setPendingDay(nextDayKey);
+      const target: AcqView = {
+        satellite: null,
+        day: nextDayKey === todayKey ? null : nextDayKey,
+        datatake: null,
+      };
+      startTransition(() => {
+        router.push(acqViewHref(target, window.location.pathname));
+      });
+    };
     urlViewRef.current = view;
-    filteredDatatakesRef.current = filteredDatatakes;
-  }, [view, filteredDatatakes]);
+    satDayDatatakesRef.current = satDayDatatakes;
+  }, [view, satDayDatatakes, todayKey, router]);
+
+  // Keep simDayMsRef in sync with the rendered simDayMs so the rAF always
+  // reads the correct acquisition day for the shader and date text.
+  useLayoutEffect(() => {
+    simDayMsRef.current = simDayMs;
+  }, [simDayMs]);
+
+  // calMonth sync: when the fetched day changes (calendar pick in another month,
+  // Back/Forward), show that day's month. calMonth is also changed by the month
+  // arrows, so it stays state and is reset here.
+  useEffect(() => {
+    const t = new Date(`${dayKey}T00:00:00Z`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCalMonth(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+  }, [dayKey]);
+
+  // Arrival defaults: runs on mount and when data.datatakes, dayKey, or todayKey change.
+  // dayKey is the server-fetched day; when it differs from todayKey the URL day is authoritative.
+  useEffect(() => {
+    const curView = urlViewRef.current;
+    const effectiveDay = dayKey === todayKey ? null : dayKey;
+    const effectiveView: AcqView = { ...curView, day: effectiveDay };
+
+    if (!data.datatakes.length) {
+      if (curView.datatake !== null || curView.day !== effectiveDay) {
+        replaceRef.current({ ...effectiveView, datatake: null });
+      }
+      return;
+    }
+
+    const next = pickArrivalView(data.datatakes, todayKey, effectiveView);
+    if (next) {
+      replaceRef.current(next);
+    } else if (curView.day !== effectiveDay) {
+      replaceRef.current(effectiveView);
+    }
+  }, [data.datatakes, dayKey, todayKey]);
 
   // Dropdown list: sat + day + search (search does not touch globe or KPIs)
   const dropdownDatatakes = useMemo(() => {
@@ -395,19 +452,34 @@ export default function AcquisitionsGlobe({
     );
   }, [satDayDatatakes, searchQuery]);
 
-  const kpi = useMemo(() => kpiStats(filteredDatatakes), [filteredDatatakes]);
+  const kpi = useMemo(() => kpiStats(satDayDatatakes), [satDayDatatakes]);
   const uniqueSatellites = useMemo(
     () => Array.from(new Set(data.datatakes.map((dt) => dt.unit))).sort(),
     [data.datatakes],
   );
-  const datesWithData = useMemo(() => {
-    const base = view.satellite
-      ? data.datatakes.filter((dt) => dt.unit === view.satellite)
-      : data.datatakes;
-    return new Set(base.map((dt) => dt.startIso.slice(0, 10)));
-  }, [data.datatakes, view.satellite]);
+  const { first: acqRangeFirst, months: acqRangeMonths } = useMemo(
+    () => acqDayRange(todayKey),
+    [todayKey],
+  );
 
   // ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──
+
+  // Scroll selected datatake into view inside the scroll container (no page scroll, no animation)
+  useEffect(() => {
+    if (openDropdown !== "dtk" || !dtkScrollRef.current) return;
+    const el = dtkScrollRef.current;
+    const selected = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!selected) return;
+    const elTop = el.scrollTop;
+    const elBottom = elTop + el.clientHeight;
+    const rowTop = selected.offsetTop;
+    const rowBottom = rowTop + selected.offsetHeight;
+    if (rowTop < elTop) {
+      el.scrollTop = rowTop;
+    } else if (rowBottom > elBottom) {
+      el.scrollTop = rowBottom - el.clientHeight;
+    }
+  }, [openDropdown, dropdownDatatakes]);
 
   // Sync selectedDtkIdRef / selectedSatUnitRef for rAF reads
   useEffect(() => {
@@ -421,10 +493,31 @@ export default function AcquisitionsGlobe({
     }
   }, [view.datatake, data.datatakes]);
 
-  // Keep panel mounted during 460 ms opacity fade-out after deselect
-  // 460 ms matches `opacity 460ms ease` closing transition (prototype-ref.md line 495)
+  // Jump simulation clock to datatake mid-sensing on first selection of each datatake.
+  // Mid-sensing (prep.tc) places the satellite dot at the footprint centre for every mission.
+  // prevDtkForClockRef prevents reset when the same id is re-picked or only prepared recomputes.
   useEffect(() => {
-    if (view.datatake !== null) {
+    const dtId = view.datatake;
+    if (dtId === null || dtId === prevDtkForClockRef.current) return;
+    const prep = prepared.get(dtId);
+    if (!prep) return;
+    prevDtkForClockRef.current = dtId;
+    simTimeRef.current = simSecondsForDatatake(prep);
+    lastSecRef.current = -1; // force text update on next tick
+  }, [view.datatake, prepared]);
+
+  // Open panel whenever view.datatake is set (by URL navigation or deep link)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (view.datatake !== null) setPanelOpen(true);
+  }, [view.datatake]);
+
+  // Keep panel mounted during 460 ms opacity fade-out after close/deselect.
+  // 460 ms matches `opacity 460ms ease` closing transition (prototype-ref.md line 495).
+  // panelOpen in deps: re-runs when the user re-picks the already-selected datatake so
+  // the panel reopens even though view.datatake did not change.
+  useEffect(() => {
+    if (panelOpen && view.datatake !== null) {
       if (fadeOutTimerRef.current !== null) {
         window.clearTimeout(fadeOutTimerRef.current);
         fadeOutTimerRef.current = null;
@@ -440,31 +533,28 @@ export default function AcquisitionsGlobe({
     return () => {
       if (fadeOutTimerRef.current !== null) window.clearTimeout(fadeOutTimerRef.current);
     };
-  }, [view.datatake, data.datatakes]);
+  }, [view.datatake, data.datatakes, panelOpen]);
 
-  // Keyboard: Escape → close dropdown then deselect; [ / ] cycle datatakes; Enter play/pause
+  // Keyboard: Escape → close dropdown, else close panel; [ / ] cycle satDay datatakes; Enter play/pause
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (openDropdownRef.current) {
+          const triggerRef =
+            openDropdownRef.current === "sat" ? satHeadRef :
+            openDropdownRef.current === "day" ? dayHeadRef :
+            dtkHeadRef;
           setOpenDropdown(null);
-        } else if (urlViewRef.current.datatake !== null) {
-          navigateRef.current({ ...urlViewRef.current, datatake: null });
+          triggerRef.current?.focus();
+        } else if (panelOpenRef.current) {
+          setPanelOpen(false);
         }
         return;
       }
       if (e.key === "[" || e.key === "]") {
-        const fds = filteredDatatakesRef.current;
+        const fds = satDayDatatakesRef.current;
         if (!fds.length) return;
-        const sorted = [...fds].sort((a, b) => {
-          const ga = satGroupOf(a.sat);
-          const gb = satGroupOf(b.sat);
-          if (ga < gb) return -1;
-          if (ga > gb) return 1;
-          if (a.id < b.id) return -1;
-          if (a.id > b.id) return 1;
-          return 0;
-        });
+        const sorted = [...fds].sort(compareDatatakes);
         const curId = urlViewRef.current.datatake;
         const curIdx = sorted.findIndex((dt) => dt.id === curId);
         const delta = e.key === "]" ? 1 : -1;
@@ -483,19 +573,26 @@ export default function AcquisitionsGlobe({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // Fly-to: fires when view.datatake changes
+  // Fly-to: fires when view.datatake or prepared changes.
+  // prevDtkIdRef tracks the last id that was actually flown to (not the last seen id), so that
+  // when Back restores a datatake whose data hasn't arrived yet, the effect re-fires when
+  // prepared updates and completes the fly then.
   useEffect(() => {
     const dtId = view.datatake;
-    const prev = prevDtkIdRef.current;
-    prevDtkIdRef.current = dtId;
     if (dtId === null) {
-      rotateToRef.current(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.zoom);
+      if (prevDtkIdRef.current !== null) {
+        rotateToRef.current(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.zoom);
+        prevDtkIdRef.current = null;
+      }
       return;
     }
+    if (dtId === prevDtkIdRef.current) return; // already at this id; prepared re-fired but nothing to do
     const prep = prepared.get(dtId);
-    if (!prep) return;
+    if (!prep) return; // data not loaded yet — will re-run when prepared updates
     const dt = data.datatakes.find((d) => d.id === dtId);
     if (!dt) return;
+    const prev = prevDtkIdRef.current;
+    prevDtkIdRef.current = dtId;
     const { W, H } = canvasSizeRef.current;
     const zoom = fitZoom(prep, W || 800, H || 600);
     const reducedMotion =
@@ -510,13 +607,13 @@ export default function AcquisitionsGlobe({
       rotateToRef.current(dt.lon, dt.lat, zoom);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.datatake]);
+  }, [view.datatake, prepared]);
 
   // applyView: positions the camera for the current view state.
   // Only reads refs (stable), so [] deps is correct and the function reference is stable.
   const applyView = useCallback((cam: THREE.PerspectiveCamera, W: number, H: number) => {
     const view = viewRef.current;
-    const radiusPx = 0.39 * Math.min(W, H) * view.zoom;
+    const radiusPx = GLOBE_RADIUS_FRAC * Math.min(W, H) * view.zoom;
     const tanHalf = Math.tan((cam.fov * D) / 2);
     const dist = Math.sqrt(1 + Math.pow(H / (2 * radiusPx * tanHalf), 2));
     const clampedLat = Math.max(-89.9, Math.min(89.9, view.lat));
@@ -696,13 +793,12 @@ export default function AcquisitionsGlobe({
           const hitItem = fms.find((fm) => fm.fill === hitMesh);
           if (hitItem) {
             if (hitItem.id === curView.datatake) {
-              navigateRef.current({ ...curView, datatake: null });
+              setPanelOpen(true);
             } else {
               navigateRef.current({ ...curView, datatake: hitItem.id });
+              setPanelOpen(true);
             }
           }
-        } else if (curView.datatake !== null) {
-          navigateRef.current({ ...curView, datatake: null });
         }
       };
 
@@ -1178,10 +1274,15 @@ export default function AcquisitionsGlobe({
     }
   }, [scene, prepared, filteredDatatakes, view.satellite, view.datatake]);
 
+  const shownDay = isPending && pendingDay ? pendingDay : selectedDay;
+
   return (
-    <>
+    <section className={s.page}>
+      {/* Full-width Earth-horizon band + star field — mirrors availability/page.tsx:56, events/Explorer.tsx:927,
+          processors/Explorer.tsx:917. SpaceBackdrop sets --sb-earth-h on this section so padding-bottom works. */}
+      <SpaceBackdrop page={-1} paused={!stageVisible} />
       {/* KPI row */}
-      <div className={s.kpis}>
+      <div className={`${s.kpis}${isPending ? ` ${s.acqKpisPending}` : ""}`}>
         <div className={s.kpi}>
           <b className={s.kpiV}>{kpi.total}</b>
           <span className={s.kpiK}>Datatakes in view</span>
@@ -1205,37 +1306,46 @@ export default function AcquisitionsGlobe({
       {/* Filter toolbar */}
       <div className={s.toolbar} ref={toolbarRef}>
         <h2 className={s.tbHeading}>
-          {view.day
-            ? `${+view.day.slice(8)} ${MONTHS[+view.day.slice(5, 7) - 1]} ${view.day.slice(0, 4)}`
-            : windowLabel(nowMs)}
+          {longDay(shownDay)}
+          <span
+            className={`${s.acqLoadingText}${isPending ? ` ${s.acqLoadingVisible}` : ""}`}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {isPending ? "Loading…" : ""}
+          </span>
         </h2>
 
         {/* Satellite dropdown */}
         <div className={`${s.fdrop} ${s.fdropSat}${openDropdown === "sat" ? ` ${s.fdropOpen}` : ""}`}>
           <button
+            ref={satHeadRef}
             type="button"
             className={s.fdropHead}
             aria-expanded={openDropdown === "sat"}
             onClick={() => setOpenDropdown(openDropdown === "sat" ? null : "sat")}
           >
             <span className={s.fdropLabel}>Satellite</span>
-            <span className={s.fdropVal}>{view.satellite ?? "All"}</span>
+            <span className={s.fdropVal}>{view.satellite ?? "—"}</span>
             <Chevron />
           </button>
           <div className={s.fdropBody} aria-hidden={openDropdown !== "sat" || undefined}>
             <div className={s.fdropInner}>
               <div className={s.fdropPad}>
-                {[null, ...uniqueSatellites].map((sat) => (
+                {uniqueSatellites.map((sat) => (
                   <button
-                    key={sat ?? "*"}
+                    key={sat}
                     type="button"
-                    className={`${s.fitem}${view.satellite !== null && sat !== view.satellite ? ` ${s.off}` : ""}`}
+                    className={s.fitem}
+                    aria-pressed={sat === view.satellite}
                     onClick={() => {
-                      navigateRef.current({ satellite: sat, day: view.day, datatake: null });
+                      navigateRef.current(pickViewForSatellite(data.datatakes, todayKey, sat, view.day));
+                      satHeadRef.current?.focus();
+                      setSearchQuery("");
                       setOpenDropdown(null);
                     }}
                   >
-                    <u>{sat === null ? "All satellites" : sat}</u>
+                    <u>{sat}</u>
                   </button>
                 ))}
               </div>
@@ -1246,6 +1356,7 @@ export default function AcquisitionsGlobe({
         {/* Day of acquisition dropdown */}
         <div className={`${s.fdrop} ${s.fdropDay}${openDropdown === "day" ? ` ${s.fdropOpen}` : ""}`}>
           <button
+            ref={dayHeadRef}
             type="button"
             className={s.fdropHead}
             aria-expanded={openDropdown === "day"}
@@ -1253,25 +1364,13 @@ export default function AcquisitionsGlobe({
           >
             <span className={s.fdropLabel}>Day of acquisition</span>
             <span className={s.fdropVal}>
-              {view.day
-                ? `${view.day.slice(8)} ${MONTHS[+view.day.slice(5, 7) - 1].slice(0, 3)}`
-                : "Any"}
+              {`${shownDay.slice(8)} ${MONTHS[+shownDay.slice(5, 7) - 1].slice(0, 3)}`}
             </span>
             <Chevron />
           </button>
           <div className={s.fdropBody} aria-hidden={openDropdown !== "day" || undefined}>
             <div className={s.fdropInner}>
               <div className={s.fdropPad}>
-                <button
-                  type="button"
-                  className={`${s.fitem} ${s.acqAnyday}${view.day !== null ? ` ${s.off}` : ""}`}
-                  onClick={() => {
-                    navigateRef.current({ ...view, day: null, datatake: null });
-                    setOpenDropdown(null);
-                  }}
-                >
-                  <u>Any day</u>
-                </button>
                 {(() => {
                   const m = new Date(calMonth);
                   const year = m.getUTCFullYear();
@@ -1285,6 +1384,9 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Previous month"
+                          disabled={!acqRangeMonths.has(
+                            new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 7)
+                          )}
                           onClick={() => setCalMonth(Date.UTC(year, month - 1, 1))}
                         >
                           <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
@@ -1296,6 +1398,9 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Next month"
+                          disabled={!acqRangeMonths.has(
+                            new Date(Date.UTC(year, month + 1, 1)).toISOString().slice(0, 7)
+                          )}
                           onClick={() => setCalMonth(Date.UTC(year, month + 1, 1))}
                         >
                           <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
@@ -1313,19 +1418,16 @@ export default function AcquisitionsGlobe({
                         {Array.from({ length: daysInMonth }, (_, i) => {
                           const dayNum = i + 1;
                           const dateStr = ymd(calMonth + i * DAY_MS);
-                          const has = datesWithData.has(dateStr);
-                          const isOn = view.day === dateStr;
-                          return has ? (
+                          const inRange = dateStr >= acqRangeFirst && dateStr <= todayKey;
+                          const isOn = view.day === dateStr || (view.day === null && dateStr === dayKey);
+                          return inRange ? (
                             <button
                               key={dayNum}
                               type="button"
-                              className={`${s.calDay} ${s.calHas}${isOn ? ` ${s.calOn}` : ""}`}
-                              onClick={() => {
-                                navigateRef.current({ ...view, day: dateStr, datatake: null });
-                                setOpenDropdown(null);
-                              }}
+                              className={`${s.calDay}${isOn ? ` ${s.calOn}` : ""}`}
+                              onClick={() => { pushDayRef.current(dateStr); dayHeadRef.current?.focus(); setSearchQuery(""); setOpenDropdown(null); }}
                             >
-                              {dayNum}<i />
+                              {dayNum}
                             </button>
                           ) : (
                             <span key={dayNum} className={s.calDay}>{dayNum}</span>
@@ -1343,60 +1445,48 @@ export default function AcquisitionsGlobe({
         {/* Datatake dropdown */}
         <div className={`${s.fdrop} ${s.fdropDtk}${openDropdown === "dtk" ? ` ${s.fdropOpen}` : ""}`}>
           <button
+            ref={dtkHeadRef}
             type="button"
             className={s.fdropHead}
             aria-expanded={openDropdown === "dtk"}
             onClick={() => setOpenDropdown(openDropdown === "dtk" ? null : "dtk")}
           >
             <span className={s.fdropLabel}>Datatake</span>
-            <span className={s.fdropVal}>{view.datatake ?? "All"}</span>
+            <span className={s.fdropVal}>{view.datatake ?? "—"}</span>
             <Chevron />
           </button>
           <div className={s.fdropBody} aria-hidden={openDropdown !== "dtk" || undefined}>
             <div className={s.fdropInner}>
               <div className={s.fdropPad}>
-                <button
-                  type="button"
-                  className={`${s.fitem}${view.datatake !== null ? ` ${s.off}` : ""}`}
-                  onClick={() => {
-                    navigateRef.current({ ...view, datatake: null });
-                    setOpenDropdown(null);
-                  }}
-                >
-                  <u>All datatakes</u>
-                </button>
-                {[...dropdownDatatakes]
-                  .sort((a, b) => {
-                    const ga = satGroupOf(a.sat);
-                    const gb = satGroupOf(b.sat);
-                    if (ga < gb) return -1;
-                    if (ga > gb) return 1;
-                    if (a.id < b.id) return -1;
-                    if (a.id > b.id) return 1;
-                    return 0;
-                  })
-                  .map((dt) => {
-                    const dotColor =
-                      dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : "#ff5c5c";
-                    return (
-                      <button
-                        key={dt.id}
-                        type="button"
-                        className={`${s.fitem}${view.datatake !== null && dt.id !== view.datatake ? ` ${s.off}` : ""}`}
-                        onClick={() => {
-                          navigateRef.current({ ...view, datatake: dt.id });
-                          setOpenDropdown(null);
-                        }}
-                      >
-                        <i className={s.dtkDot} style={{ background: dotColor }} />
-                        <u>{dt.id}</u>
-                        <s>{dt.comp.toFixed(1)}% · {dt.status}</s>
-                      </button>
-                    );
-                  })}
-                {dropdownDatatakes.length === 0 && (
-                  <p className={s.acqEmpty}>No datatake matches</p>
-                )}
+                <div className={s.fdropScroll} ref={dtkScrollRef}>
+                  {[...dropdownDatatakes]
+                    .sort(compareDatatakes)
+                    .map((dt) => {
+                      const dotColor =
+                        dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : dt.cls === "crit" ? "#ff5c5c" : "#6b7280";
+                      return (
+                        <button
+                          key={dt.id}
+                          type="button"
+                          className={s.fitem}
+                          aria-pressed={dt.id === view.datatake}
+                          onClick={() => {
+                            navigateRef.current({ ...view, datatake: dt.id });
+                            setPanelOpen(true);
+                            dtkHeadRef.current?.focus();
+                            setOpenDropdown(null);
+                          }}
+                        >
+                          <i className={s.dtkDot} style={{ background: dotColor }} />
+                          <u>{dt.id}</u>
+                          <s>{dt.comp.toFixed(1)}% · {dt.status}</s>
+                        </button>
+                      );
+                    })}
+                  {dropdownDatatakes.length === 0 && (
+                    <p className={s.acqEmpty}>No datatake matches</p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1418,6 +1508,7 @@ export default function AcquisitionsGlobe({
             onKeyDown={(e) => {
               if (e.key === "Enter" && dropdownDatatakes.length > 0) {
                 navigateRef.current({ ...view, datatake: dropdownDatatakes[0].id });
+                setPanelOpen(true);
                 setOpenDropdown(null);
               }
             }}
@@ -1427,16 +1518,18 @@ export default function AcquisitionsGlobe({
         </label>
       </div>
 
-      {(notice || data.datatakes.length === 0) && (
+      {(notice || dayDatatakes.length === 0) && (
         <p className={s.empty} role={notice ? "alert" : undefined}>
-          {notice ?? "No acquisition data for this period."}
+          {notice ?? `No acquisition data for ${longDay(selectedDay)}.`}
         </p>
       )}
 
       {/* Globe */}
-      <div className={`${s.stageRow}${view.datatake !== null ? ` ${s.hasSel}` : ""}`}>
+      <div
+        className={`${s.stageRow}${panelOpen ? ` ${s.hasSel}` : ""}${isPending ? ` ${s.acqPending}` : ""}`}
+        aria-busy={isPending || undefined}
+      >
         <div className={s.globeStage} ref={stageElRef}>
-        <SpaceBackdrop page={-1} paused={!stageVisible} />
         <div className={s.canvasWrap}>
           <ThreeEarth
             transparent
@@ -1510,11 +1603,7 @@ export default function AcquisitionsGlobe({
             type="button"
             aria-label="Reset view"
             onClick={() => {
-              if (urlViewRef.current.datatake !== null) {
-                navigateRef.current({ ...urlViewRef.current, datatake: null });
-              } else {
-                rotateToRef.current(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.zoom);
-              }
+              rotateToRef.current(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.zoom);
             }}
           >
             ⌖
@@ -1581,12 +1670,12 @@ export default function AcquisitionsGlobe({
             {displayedDtk && (
               <DatatakePanel
                 dt={displayedDtk}
-                onClose={() => navigateRef.current({ ...urlViewRef.current, datatake: null })}
+                onClose={() => setPanelOpen(false)}
               />
             )}
           </div>
         </div>
       </div>
-    </>
+    </section>
   );
 }

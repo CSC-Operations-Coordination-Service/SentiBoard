@@ -33,7 +33,10 @@ import {
   type ProcessorNotes,
   type ReleaseRecord,
 } from "./model";
+import { pinnedFirstBy, filterHeaderLabel } from "./options";
+import { shouldSkipFlip } from "./flip";
 import {
+  DEFAULT_VIEW,
   PROCESSORS_PATH,
   RANGES,
   parseView,
@@ -71,10 +74,6 @@ const BASELINE_OPTIONS: { value: BaselineFilter; label: string }[] = [
   { value: "all", label: "All releases" },
   { value: "current", label: "Current baselines" },
 ];
-const BASELINE_SHORT: Record<BaselineFilter, string> = {
-  all: "All",
-  current: "Current",
-};
 
 // §11 / Decision 11 — orbit rotation on mission change.
 // NAV_H matches the shell's fixed nav (§11: "H = 100vh − 64px").
@@ -206,7 +205,7 @@ function ViewLink({
   );
 }
 
-/** Static chevron for dropdown heads — no rotation, matching DA behaviour (Decision 3). */
+/** Chevron for dropdown heads — rotates down→up via CSS on details[open]. */
 function ChevronDown() {
   return (
     <svg
@@ -226,8 +225,6 @@ interface FilterDropdownProps<T extends string> {
   label: string;
   value: T;
   options: { value: T; label: string; view: ProcessorsView }[];
-  /** Short text shown beside the label when closed (Baseline only). */
-  displayValue?: string;
   navigate: Navigate;
 }
 
@@ -238,9 +235,9 @@ function FilterDropdown<T extends string>({
   label,
   value,
   options,
-  displayValue,
   navigate,
 }: FilterDropdownProps<T>) {
+  const selectedLabel = filterHeaderLabel(options, value);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDetailsElement>(null);
 
@@ -271,8 +268,10 @@ function FilterDropdown<T extends string>({
         className={`${s.fdropHead} ${x.summary}`}
         aria-controls={`${id}-menu`}
       >
-        <span className={s.fdropLabel}>{label}</span>
-        {displayValue && <span className={s.fdropVal}>{displayValue}</span>}
+        <span className={s.fdropLabel}>
+          <span className="sr-only">{label}: </span>
+          {selectedLabel}
+        </span>
         <ChevronDown />
       </summary>
 
@@ -583,6 +582,7 @@ export default function Explorer({
   const procpaneRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const flipFrom = useRef<DOMRect | null>(null);
+  const prevDetailRef = useRef(false);
   const [focusClass, setFocusClass] = useState(false);
   const [detailOn, setDetailOn] = useState(false);
   const [lcolEnter, setLcolEnter] = useState(false);
@@ -593,6 +593,12 @@ export default function Explorer({
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Matches the ≤1080px breakpoint where detail replaces the timeline (ITEM D).
+    const isNarrow = window.matchMedia("(max-width: 1080px)").matches;
+    // Track whether detail was open on the previous run so scroll-on-close
+    // doesn't fire on first mount (when isDetail starts false).
+    const wasDetail = prevDetailRef.current;
+    prevDetailRef.current = isDetail;
     let t1: ReturnType<typeof setTimeout> | undefined;
     let t2: ReturnType<typeof setTimeout> | undefined;
     let t3: ReturnType<typeof setTimeout> | undefined;
@@ -601,7 +607,18 @@ export default function Explorer({
       if (procpaneRef.current)
         flipFrom.current = procpaneRef.current.getBoundingClientRect();
       // Deferred so the setState doesn't cascade directly into useLayoutEffect([focusClass]).
-      t1 = setTimeout(() => setFocusClass(true), 0);
+      t1 = setTimeout(() => {
+        setFocusClass(true);
+        // Scroll the detail pane into view after the CSS grid switches (≤1080px only).
+        if (isNarrow) {
+          requestAnimationFrame(() => {
+            detailRef.current?.scrollIntoView({
+              behavior: reduce ? "auto" : "smooth",
+              block: "start",
+            });
+          });
+        }
+      }, 0);
       const t1b = setTimeout(() => setDetailOn(true), reduce ? 0 : 180);
       return () => {
         clearTimeout(t1);
@@ -617,6 +634,16 @@ export default function Explorer({
           setFocusClass(false);
           setLcolEnter(true);
           t3 = setTimeout(() => setLcolEnter(false), 560);
+          // Scroll the timeline back into view after the grid reverts (≤1080px only,
+          // and only when the detail was actually open before this run).
+          if (isNarrow && wasDetail) {
+            requestAnimationFrame(() => {
+              procpaneRef.current?.scrollIntoView({
+                behavior: reduce ? "auto" : "smooth",
+                block: "start",
+              });
+            });
+          }
         },
         reduce ? 0 : 280,
       );
@@ -635,6 +662,10 @@ export default function Explorer({
     const el = procpaneRef.current;
     if (!el) return;
     const after = el.getBoundingClientRect();
+    if (shouldSkipFlip(flipFrom.current, after)) {
+      flipFrom.current = null;
+      return;
+    }
     const dx = flipFrom.current.left - after.left;
     const dy = flipFrom.current.top - after.top;
     flipFrom.current = null;
@@ -901,11 +932,14 @@ export default function Explorer({
           id="mission-filter"
           label="Mission"
           value={activeMission}
-          options={MISSION_ORDER.map((m) => ({
-            value: m,
-            label: MISSION_NAMES[m].toUpperCase(),
-            view: { ...view, mission: m, release: null },
-          }))}
+          options={pinnedFirstBy(
+            MISSION_ORDER.map((m) => ({
+              value: m,
+              label: MISSION_NAMES[m].toUpperCase(),
+              view: { ...view, mission: m, release: null },
+            })),
+            (o) => o.value === activeMission,
+          )}
           navigate={navigate}
         />
 
@@ -928,11 +962,13 @@ export default function Explorer({
           id="baseline-filter"
           label="Baseline"
           value={view.baseline}
-          displayValue={BASELINE_SHORT[view.baseline]}
-          options={BASELINE_OPTIONS.map((o) => ({
-            ...o,
-            view: { ...view, baseline: o.value },
-          }))}
+          options={pinnedFirstBy(
+            BASELINE_OPTIONS.map((o) => ({
+              ...o,
+              view: { ...view, baseline: o.value },
+            })),
+            (o) => o.value === view.baseline,
+          )}
           navigate={navigate}
         />
 
@@ -969,6 +1005,16 @@ export default function Explorer({
             onChange={(e) => changeQuery(e.target.value)}
           />
         </form>
+
+        {/* Reset: navigates to the default view. */}
+        <ViewLink
+          view={DEFAULT_VIEW}
+          mode="replace"
+          navigate={navigate}
+          className={s.freset}
+        >
+          Reset
+        </ViewLink>
       </div>
 
       {/* Three panes: satellite, timeline, and the release detail. The satellite and the detail

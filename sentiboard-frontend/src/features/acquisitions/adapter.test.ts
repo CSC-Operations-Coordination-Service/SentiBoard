@@ -4,6 +4,7 @@ import {
   buildDatatakes,
   downlinkStation,
   groupLevels,
+  matchedPasses,
   passesByUnit,
   satelliteName,
   stationName,
@@ -13,8 +14,10 @@ import {
   type ApiAcquisitionPass,
   type ApiDatatake,
   type ApiOrbit,
+  type PassSpan,
   type RawAcqDatatake,
 } from "./adapter";
+import { downlinkTimeRange } from "./DatatakePanel";
 import { satrecsByUnit, subSatellitePoint } from "./orbit";
 import type { Station } from "./types";
 
@@ -77,6 +80,7 @@ function mkRaw(over: Partial<RawAcqDatatake> = {}): RawAcqDatatake {
     sat: "Sentinel-2A",
     unit: "S2A",
     station: "Svalbard",
+    matchedPasses: [],
     lat: 48.2,
     lon: 11.6,
     swathKm: 290,
@@ -86,8 +90,10 @@ function mkRaw(over: Partial<RawAcqDatatake> = {}): RawAcqDatatake {
     status: "Published",
     mode: "MSI",
     absOrbit: "000001",
+    relOrbit: "",
     levels: [{ level: "L1", products: [{ type: "MSI_L1C_TC", pct: 100 }] }],
     pubPct: 100,
+    pubStatus: "PUBLISHED",
     ...over,
   };
 }
@@ -126,9 +132,13 @@ describe("buildDatatakes", () => {
       status: "Published",
       mode: "IW · DV",
       absOrbit: "61234",
+      relOrbit: "",
       pubPct: 90,
     });
     expect(d.levels.map((l) => l.level)).toEqual(["L0", "L1", "UNKNOWN"]);
+    // matchedPasses: the fixture pass (SGS 06:30-06:40) matches by time (no orbit on the pass fixture)
+    expect(d.matchedPasses).toHaveLength(1);
+    expect(d.matchedPasses[0].station).toBe("Svalbard");
   });
 
   it("skips records it cannot place, with the reason", () => {
@@ -158,9 +168,107 @@ describe("buildDatatakes", () => {
       [S1A_TLE],
     ).datatakes;
     expect(d.station).toBe("");
+    expect(d.matchedPasses).toEqual([]);
     expect(d.pubPct).toBeNull();
     expect(d.status).toBe("Processing");
     expect(d.mode).toBe("IW");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// matchedPasses — real S1C-85390 values, 2026-11-21
+// ---------------------------------------------------------------------------
+
+describe("matchedPasses", () => {
+  const sensing = {
+    start: Date.parse("2026-11-21T05:59:39.580Z"),
+    stop: Date.parse("2026-11-21T06:14:22.229Z"),
+  };
+
+  const sgs: PassSpan = {
+    station: "Svalbard",
+    start: Date.parse("2026-11-21T05:53:04.000Z"),
+    stop: Date.parse("2026-11-21T06:04:02.000Z"),
+    downlinkOrbit: "10431",
+  };
+  const mti: PassSpan = {
+    station: "Matera",
+    start: Date.parse("2026-11-21T06:05:22.847Z"),
+    stop: Date.parse("2026-11-21T06:17:42.435Z"),
+    downlinkOrbit: "10431",
+  };
+  const mps: PassSpan = {
+    station: "Maspalomas",
+    start: Date.parse("2026-11-21T06:13:09.000Z"),
+    stop: Date.parse("2026-11-21T06:16:57.000Z"),
+    downlinkOrbit: "10431",
+  };
+
+  it("returns all three passes when they share the absolute orbit", () => {
+    const result = matchedPasses([sgs, mti, mps], "10431", sensing.start, sensing.stop);
+    expect(result.map((p) => p.station)).toEqual(["Svalbard", "Matera", "Maspalomas"]);
+  });
+
+  it("delivers passes sorted by start for the time-range display (first start, max stop)", () => {
+    const result = matchedPasses([sgs, mti, mps], "10431", sensing.start, sensing.stop);
+    // sorted by start: sgs (05:53) → mti (06:05) → mps (06:13)
+    expect(result[0].start).toBe(sgs.start);
+    // The panel uses Math.max(stops): mti stops at 06:17:42, later than mps at 06:16:57
+    const maxStop = Math.max(...result.map((p) => p.stop));
+    expect(maxStop).toBe(mti.stop);
+  });
+
+  it("excludes a same-orbit pass that ended before sensing started", () => {
+    const early: PassSpan = {
+      station: "Svalbard",
+      start: Date.parse("2026-11-21T05:30:00.000Z"),
+      stop: Date.parse("2026-11-21T05:40:00.000Z"),
+      downlinkOrbit: "10431",
+    };
+    const result = matchedPasses([early, sgs, mti, mps], "10431", sensing.start, sensing.stop);
+    expect(result.map((p) => p.station)).toEqual(["Svalbard", "Matera", "Maspalomas"]);
+  });
+
+  it("matches orbit '010431' to absoluteOrbit '10431' via numeric comparison", () => {
+    const paddedOrbit = [sgs, mti, mps].map((p) => ({ ...p, downlinkOrbit: "010431" }));
+    const result = matchedPasses(paddedOrbit, "10431", sensing.start, sensing.stop);
+    expect(result).toHaveLength(3);
+  });
+
+  it("falls back to the time rule when no pass shares the orbit — returns the first by start", () => {
+    // All three passes overlap the sensing window, so the time rule returns sgs (earliest start).
+    const wrongOrbit = [sgs, mti, mps].map((p) => ({ ...p, downlinkOrbit: "99999" }));
+    const result = matchedPasses(wrongOrbit, "10431", sensing.start, sensing.stop);
+    expect(result).toHaveLength(1);
+    expect(result[0].station).toBe("Svalbard");
+  });
+
+  it("returns empty when no orbit match and no pass in the time window", () => {
+    const wrongOrbit = [sgs, mti, mps].map((p) => ({ ...p, downlinkOrbit: "99999" }));
+    const far = Date.parse("2026-11-20T00:00:00.000Z");
+    expect(matchedPasses(wrongOrbit, "10431", far, far + 60_000)).toEqual([]);
+  });
+
+  it("returns empty for undefined passes", () => {
+    expect(matchedPasses(undefined, "10431", sensing.start, sensing.stop)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// downlinkTimeRange — same-day and cross-midnight cases
+// ---------------------------------------------------------------------------
+
+describe("downlinkTimeRange", () => {
+  it("omits the date on the stop when both timestamps share the same UTC date", () => {
+    const start = Date.parse("2026-11-21T05:53:04.000Z");
+    const stop = Date.parse("2026-11-21T06:17:42.435Z");
+    expect(downlinkTimeRange(start, stop)).toBe("2026-11-21T05:53:04 → 06:17:42");
+  });
+
+  it("includes the full date on both when start and stop span midnight", () => {
+    const start = Date.parse("2026-11-21T23:50:00.000Z");
+    const stop = Date.parse("2026-11-22T00:05:00.000Z");
+    expect(downlinkTimeRange(start, stop)).toBe("2026-11-21T23:50:00 → 2026-11-22T00:05:00");
   });
 });
 
@@ -261,11 +369,18 @@ describe("page mappings", () => {
     expect(groupLevels([])).toEqual([]);
   });
 
-  it("tones footprints by status, then completeness", () => {
-    expect(toneOf("Failed", 9)).toBe("crit");
-    expect(toneOf("Published", 95)).toBe("ok");
-    expect(toneOf("Partial", 60)).toBe("warn");
-    expect(toneOf("Processing", 0)).toBe("warn");
+  it("tones footprints by raw backend publication status word", () => {
+    expect(toneOf("PUBLISHED")).toBe("ok");
+    expect(toneOf("PUBLISHED")).toBe("ok"); // ok even at 93% (PUBLISHED is PUBLISHED)
+    expect(toneOf("PARTIAL")).toBe("warn");
+    expect(toneOf("DELAYED")).toBe("warn");
+    expect(toneOf("UNAVAILABLE")).toBe("crit");
+    expect(toneOf("LOST")).toBe("crit");
+    expect(toneOf("PROCESSING")).toBe("none");
+    expect(toneOf("PLANNED")).toBe("none");
+    expect(toneOf(null)).toBe("none");
+    expect(toneOf(undefined)).toBe("none");
+    expect(toneOf("SOME_UNKNOWN")).toBe("none");
   });
 });
 
@@ -280,7 +395,7 @@ describe("adaptAcquisitions", () => {
       NOW,
     );
     expect(datatakes[0].comp).toBe(93.3);
-    expect(datatakes[0].cls).toBe("warn");
+    expect(datatakes[0].cls).toBe("ok");
     expect(datatakes[0]).not.toHaveProperty("pubPct");
   });
 

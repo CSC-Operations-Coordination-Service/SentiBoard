@@ -1,0 +1,147 @@
+/* NewsCard — expandable news item card used in the Home news panel. */
+
+.card {
+  --nc-icon: calc(15px * 1.5); /* = 20px; 4/3 × title font-size (15px) */
+  background: var(--home-ground);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 24px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-sans);
+}
+
+.head::-webkit-details-marker {
+  display: none;
+}
+
+.head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Status icon — sized to match the title (--nc-icon = 20px); coloured by variant via tokens.css */
+.icon {
+  flex: none;
+  width: var(--nc-icon);
+  height: var(--nc-icon);
+  margin-top: 1px; /* optical align with title first-line */
+}
+
+.card[data-variant="success"] .icon { color: var(--ok); }
+.card[data-variant="info"]    .icon { color: var(--info); }
+.card[data-variant="warning"] .icon { color: var(--warn); }
+.card[data-variant="danger"]  .icon { color: var(--crit); }
+/* unknown: inherits var(--text) */
+
+/* Title + date stacked in a column */
+.headText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.date {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text) 60%, transparent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+/* Chevron — rotates 180° when card is open */
+.chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px; /* optical align with title */
+  color: var(--text);
+  transition: transform 0.2s ease;
+}
+
+.card[open] .chev {
+  transform: rotate(180deg);
+}
+
+/* Body — description + optional link */
+.body {
+  padding: 2px 24px 16px calc(24px + var(--nc-icon) + 10px); /* 24 pad + icon + 10 gap */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--text) 85%, transparent);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.readMore {
+  font-size: 13px;
+  color: var(--accent-cyan);
+  text-decoration: none;
+  align-self: flex-start;
+}
+
+.readMore:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chev { transition: none; }
+  .card[data-layout="page"] { transition: none; }
+}
+
+/* ── Page layout variant ──────────────────────────────────────
+   Applied when pageLayout=true (data-layout="page").
+   Each card is a separate FAQ-style block; tokens from tokens.css :root (global).
+   Mirrors .faqItem / .faqQ / .faqBody in home.module.css:381-446. */
+
+.card[data-layout="page"] {
+  background: var(--home-faq-bar);
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.card[data-layout="page"]:hover {
+  background: var(--home-faq-bar-hover);
+}
+
+.card[data-layout="page"][open] {
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+/* Wider padding matches .faqQ (home.module.css:396) */
+.card[data-layout="page"] .head {
+  padding: 16px 20px;
+}
+
+/* Body indent: 20px left-pad + icon + 10px gap (cf. faqBody's 51 = 20+19+12) */
+.card[data-layout="page"] .body {
+  padding: 2px 20px 16px calc(20px + var(--nc-icon) + 10px);
+}
+
+/* Published line — appears in the body instead of the header */
+.publishedLine {
+  margin: 0;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
