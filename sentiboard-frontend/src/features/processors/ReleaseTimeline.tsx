@@ -18,6 +18,7 @@ import {
   type ReleaseRecord,
 } from "./model";
 import type { BaselineFilter, Range } from "./url-state";
+import { filterYearMarks } from "./timeline-axis";
 
 const DAY = 24 * 60 * 60 * 1000;
 const MONTH_MS = 30.44 * DAY;
@@ -150,8 +151,7 @@ function useAnimatedWindow(target: Win): [Win, boolean] {
  * Ticks for a window. Density follows the window length: monthly labels up to 15 months, every
  * second month up to 28, quarterly up to 60, and only the years beyond that.
  * Decision 13: minWidth = max(600, round(100 + 6 × months)); follows the animated window.
- * Decision 15: first year always labelled (no leadRoom guard); "2013" may overprint "2014"
- * at the far-left scroll edge in All view — accepted.
+ * Decision 15 (revised, DEVOCS-219): the first partial-year label is dropped when its slice is narrower than YL_MIN_SLICE_PX (see timeline-axis.ts).
  */
 function buildAxis([start, end]: Win, now: number): Axis {
   const span = end - start;
@@ -187,14 +187,15 @@ function buildAxis([start, end]: Win, now: number): Axis {
     }
   }
 
+  const minWidth = Math.max(600, Math.round(100 + 6 * months));
   return {
     start,
     end,
     today: at(now),
-    minWidth: Math.max(600, Math.round(100 + 6 * months)),
+    minWidth,
     grid,
     months: monthMarks,
-    years: yearMarks,
+    years: filterYearMarks(yearMarks, minWidth),
   };
 }
 

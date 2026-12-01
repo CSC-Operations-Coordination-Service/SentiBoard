@@ -304,8 +304,7 @@ Applied as specified in the prototype ref §16:
   instead of the hardcoded 600. Width follows the animated window each frame.
 - **Decision 14 (§6.3):** `laneName()` in `model.ts` now also strips a leading `MSI ` or `TROPOMI `
   prefix after the mission prefix: `"S2 MSI L1" → "L1"`, `"S5P TROPOMI L2" → "L2"`.
-- **Decision 15 (§6.4):** `leadRoom` removed from `buildAxis()`; the first year in view is always
-  labelled. "2013" may overprint "2014" in All at the far-left scroll edge — accepted.
+- **Decision 15 (§6.4, revised DEVOCS-219):** the first (partial) year is labelled only if its slice is at least `YL_MIN_SLICE_PX` (34 px, `timeline-axis.ts`); otherwise it is dropped. The original "always label, overlap only in All at the far-left edge" assumed 1Y/2Y never overlap, which is false in Nov/Dec (window starts on the 1st of the current month → 1-2 month slice).
 
 ### Decision 6 (§3.4) — searchText precomputed in the adapter
 
