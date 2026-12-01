@@ -2,7 +2,7 @@
 
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   type CSSProperties,
 } from "react";
@@ -117,7 +117,8 @@ export default function DatatakeCard({
   const raf2 = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => {
+  // useLayoutEffect: the start state (off-screen / collapsed) must be set before the first paint, or the open state flashes (DEVOCS-219).
+  useLayoutEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(raf1.current);
     cancelAnimationFrame(raf2.current);
