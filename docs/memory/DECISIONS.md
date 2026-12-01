@@ -963,3 +963,17 @@ API routes are unchanged (`/anomaly/`, `/news/`, `/instantmessage/`, `/processor
   `indices:data/write/bulk`. The backend's account lacked it on dev until 2026-11-26, so its CRUD
   writes (POST/PUT/DELETE) could not have worked there before (inferred, not tested).
 - `ocs-processor` falls under the cluster's `ocs-*` snapshot policy (daily, never deleted).
+
+## 2026-12-01 — Events day panel — non-selected occurrence opacity raised (DEVOCS-219)
+
+**Context.** `DayManifest` applied `.ziOccDim` (`opacity: 0.42`, `0.8` on hover) to every
+occurrence that is not the selected one — a direct copy from the prototype. At 1366 px in the
+drawer this made the title, time, category and datatake rows read as grey on near-black (computed
+WCAG contrast ~3.7:1 for the title). That looks disabled, which conflicts with the existing
+convention on this page where "dimmed" means excluded by a filter (filter chips use opacity
+0.28–0.30).
+**Decision.** Raised `.ziOccDim` from `opacity: 0.42` to `0.75` and the `:hover` from `0.8` to
+`0.9`. The selected occurrence stays at full opacity via `.ziOccSelected` (unchanged). CSS-only
+change; no TSX edits. Deliberate deviation from the prototype (team instruction: adapt, not copy).
+**Consequences.** Computed contrast of the title at 0.75 is ~10:1 on dark — above WCAG AA. The
+0.25 gap from the selected occurrence (1.0) is enough to signal which one is active.
