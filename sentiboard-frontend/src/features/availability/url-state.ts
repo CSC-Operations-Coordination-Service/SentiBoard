@@ -1,6 +1,6 @@
 /* Filter and navigation state of the Data Availability page, as URL search params (Decision #7).
 
-     range       1 | 7 | 30 | null       default: 30 (null = custom)
+     range       1 | 7 | 30 | 90 | null  default: 7 (null = custom)
      offset      integer ≥ 0             default: 0 (0 = latest window)
      from        YYYY-MM-DD              custom range start (only when range = null)
      to          YYYY-MM-DD              custom range end   (only when range = null)
