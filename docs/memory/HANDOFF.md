@@ -651,7 +651,16 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-11-30)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-02)
+
+Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-219-frontend-bugs was merged):
+- **ec6946f** `src/features/availability/url-state.ts` header comment was wrong (said range 1|7|30|null, default 30); corrected to range 1|7|30|90|null, default 7. Docs only, no logic change.
+- **df8b923** Home news panel no longer covers the screen on phones (≤640px).
+  - Panel capped at `60dvh` (60vh fallback) with `overflow-y: auto` on phones; was uncapped and pushed visible page content to 28 px (375px) / 4 px (320px). After fix: 198 / 175 px visible below.
+  - Only the first 3 news items are visible by default (rows 4-5 hidden via CSS, still in DOM).
+  - Open animation uses `Math.min(window.innerHeight - 140, cssMaxHeight)` so the panel never jumps on release (`NewsBar.tsx`); after open the inline `overflow` is cleared so CSS governs (`.listOpen`: `overflow: visible` on desktop/tablet, `overflow-y: auto` on phones).
+  - Desktop/tablet layout unchanged.
+
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
