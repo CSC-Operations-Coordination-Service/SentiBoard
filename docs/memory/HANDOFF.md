@@ -18,7 +18,7 @@ Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the 
 
 ## ESA acquisition plans — collector and `GET /acquisition-plan/` (2026-11-24)
 
-Backend done (STATE.md). Open:
+Backend and collector done and deployed on OER (STATE.md). Open:
 
 - **Frontend (not started, frontend owner):** read `GET /acquisition-plan/?date_from&date_to&satellite`
   for the real planned swaths. Match a plan to its `/datatake/` entry by
@@ -26,10 +26,8 @@ Backend done (STATE.md). Open:
   crosses the dateline (on purpose: the ring never wraps the globe). Regenerate
   `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy
   `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
-- **maas-collector PR `feature/simplehttp-links`** (links mode, journal alias fix, `journal_index`):
-  waits for review and a release; the collector config needs it.
-- **Deploy the collector** (Swarm via csc-ocs-ansible): service account with write on
-  `senti-footprint*` and `senti-collector-journal`, egress to `sentinels.copernicus.eu`.
+- **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after the
+  `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA
   pages (~85 locally) need one wider run if wanted.
 

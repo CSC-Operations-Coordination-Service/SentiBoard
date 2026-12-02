@@ -130,6 +130,12 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
   `senti-collector-journal`. Run by hand on dev 2026-11-24 (5609 plans, files from 2026-11-16 on).
   `GET /acquisition-plan/` serves them (GeoJSON footprint); checked on the local copy of the plans.
   129/129 backend tests.
+  **Deployed on OER (checked 2026-12-02):** Swarm service `senti-collector_collector`
+  (`maas-collector:sha-da8ece7`) ran 2026-12-01 (journal `last_collect_date`), 8241 plans in
+  `senti-footprint`; `sentiboard_backend` `sha-0002b11` answers
+  `/sentiboard/backend/acquisition-plan/` with plans and footprints (Traefik `ingress_traefik`, port
+  80, PathPrefix `/sentiboard/backend`; from a Swarm node call `127.0.0.1`, `localhost` resolves to
+  `::1` and hangs).
 
 ## Memory tooling
 
