@@ -20,9 +20,9 @@ import s from "@/features/availability/availability.module.css";
 export const metadata = comingSoonMetadata(ROUTES.availability);
 
 // Async server component: opts into dynamic rendering via connection() so `now`
-// is the actual request time, not the build-time snapshot. Loads only the datatakes of the
-// view in the URL (range, offset or custom dates), cached per range; Explorer asks for another
-// range through router.push. The key remounts Explorer when the range changes, so its state
+// is the actual request time, not the build-time snapshot. Loads only the 7-day blocks the view
+// in the URL touches (range, offset or custom dates), cached per block; Explorer asks for other
+// blocks through router.push. The key remounts Explorer when the range changes, so its state
 // (view, zoom, animation) starts from the new URL and data.
 async function AvailabilityData({
   searchParams,

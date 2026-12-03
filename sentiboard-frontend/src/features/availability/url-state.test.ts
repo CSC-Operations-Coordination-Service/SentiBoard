@@ -6,6 +6,7 @@ import {
   clampCustomRange,
   rangeCovered,
   viewDataRange,
+  BLOCK_DAYS,
   viewWindow,
   DEFAULT_VIEW,
   AVAILABILITY_PATH,
@@ -299,32 +300,56 @@ describe("clampCustomRange", () => {
 // ---------------------------------------------------------------------------
 
 describe("viewDataRange", () => {
-  // Data window for 2026-11-17: [2026-08-17 00:00, 2026-11-18 23:59:59]
+  // Data window for 2026-11-17: [2026-08-17 00:00, 2026-11-18 23:59:59]; 7-day blocks from
+  // 2026-08-17, the 14th (2026-11-16) cut at 2026-11-19 00:00.
   const { windowStart, windowLast } = computeDataWindow(new Date("2026-11-17T12:00:00Z"));
   const range = (v: Partial<AvailabilityView>) =>
     viewDataRange({ ...DEFAULT_VIEW, ...v }, windowStart, windowLast);
+  const DAY = 86_400_000;
 
-  it("covers the strip's whole days for the default 7 days", () => {
+  it("loads the blocks the default 7 days touch", () => {
     expect(viewWindow(DEFAULT_VIEW, windowLast)).toEqual({
       from: new Date("2026-11-11T23:59:59Z"),
       to: new Date("2026-11-18T23:59:59Z"),
     });
-    expect(range({})).toEqual({ from: "2026-11-11T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
+    // strip 2026-11-11 → 11-19: blocks from 11-09 and 11-16
+    expect(range({})).toEqual({ from: "2026-11-09T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
   });
 
-  it("follows the range and the offset", () => {
-    expect(range({ range: 1 })).toEqual({ from: "2026-11-17T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
-    expect(range({ offset: 2 })).toEqual({ from: "2026-11-09T00:00:00.000Z", to: "2026-11-17T00:00:00.000Z" });
-    expect(range({ range: 90 })).toEqual({ from: "2026-08-18T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
+  it("follows the range and the offset, block by block", () => {
+    expect(range({ range: 1 })).toEqual({ from: "2026-11-16T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
+    expect(range({ range: 90 })).toEqual({ from: "2026-08-17T00:00:00.000Z", to: "2026-11-19T00:00:00.000Z" });
+    // a pager step inside the loaded blocks needs nothing new
+    expect(range({ offset: 1 })).toEqual(range({}));
+    expect(range({ offset: 2 })).toEqual(range({}));
+    // one more and the strip (2026-11-08 → 11-16) starts in the previous block
+    expect(range({ offset: 3 })).toEqual({ from: "2026-11-02T00:00:00.000Z", to: "2026-11-16T00:00:00.000Z" });
   });
 
   it("uses the custom dates, clamped to the data window", () => {
     expect(range({ range: null, customFrom: "2026-10-01", customTo: "2026-10-03" })).toEqual({
-      from: "2026-10-01T00:00:00.000Z", to: "2026-10-04T00:00:00.000Z",
+      from: "2026-09-28T00:00:00.000Z", to: "2026-10-05T00:00:00.000Z",
     });
     expect(range({ range: null, customFrom: "2026-08-01", customTo: "2026-08-20" })).toEqual({
-      from: "2026-08-17T00:00:00.000Z", to: "2026-08-21T00:00:00.000Z",
+      from: "2026-08-17T00:00:00.000Z", to: "2026-08-24T00:00:00.000Z",
     });
+  });
+
+  it("only ever gives block boundaries", () => {
+    const lo = windowStart.getTime();
+    const hi = windowLast.getTime() + 1000;
+    const views: Partial<AvailabilityView>[] = [];
+    for (const r of [1, 7, 30, 90] as const) for (let o = 0; o < 100; o += 3) views.push({ range: r, offset: o });
+    for (let d = 1; d <= 28; d += 3) {
+      views.push({ range: null, customFrom: `2026-10-${String(d).padStart(2, "0")}`, customTo: "2026-11-02" });
+    }
+    for (const v of views) {
+      const { from, to } = range(v);
+      const f = Date.parse(from);
+      const t = Date.parse(to);
+      expect((f - lo) % (BLOCK_DAYS * DAY)).toBe(0);
+      if (t !== f && t !== hi) expect((t - lo) % (BLOCK_DAYS * DAY)).toBe(0);
+    }
   });
 
   it("is empty outside the data window", () => {
