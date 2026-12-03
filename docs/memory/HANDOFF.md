@@ -18,8 +18,14 @@ window cache is per process, so pages of one window would rebuild it in each wor
 
 - **Done 2026-12-03 (branch `feat/DEVOCS-219-availability-range`): only the selected range is
   loaded** (DECISIONS.md 2026-12-03). Default 7-day view: 3,314 datatakes, 93 KB gzipped, against
-  39,171 and 877 KB. Still open: measure its cold load on OER once deployed; the 3M view loads the
-  three slices as before; a slimmer timeline payload (no products) would shrink every range.
+  39,171 and 877 KB. **Deployed on OER 2026-12-03 (frontend `sha-98a290c`), cold loads from the
+  application node:** 7D 1.5 s (13.0 s before), 1D 0.2 s, 30D 5.5 s, 3M 12.6 s (as before: same
+  three slices). Still open: the 3M and 30D cold loads; a slimmer timeline payload (no products)
+  would shrink every range. The range switch was checked in headless Chromium on a local build,
+  not yet in a browser on OER.
+- **`/readyz` 503 under load:** seen three times on OER, each during a slow load or a deploy, then
+  200 again. It only pings OpenSearch, so a ping timing out while the cluster serves the slice scans
+  fits, but the cause is not verified.
 - **The API client's 10 s timeout covers the body.** On OER three parallel slice builds take ~6.3 s
   (3M view, cold); from a workstation over the VPN they pass 10 s and the page shows its degraded
   notice. Not seen inside the cluster, but the margin is small.
