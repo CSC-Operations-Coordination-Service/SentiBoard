@@ -8,7 +8,7 @@ import { MISSIONS as EVENT_MISSIONS } from "@/features/events/model";
 
 type Attrs = Record<string, string | undefined>;
 
-const LINKABLE = ["home", "availability", "events", "acquisitionsGlobe", "processors"] as const;
+const LINKABLE = ["home", "availability", "events", "acquisitionsGlobe", "processors", "news"] as const;
 type LinkablePage = (typeof LINKABLE)[number];
 
 const MISSIONS = ["S1", "S2", "S3", "S5P"];
@@ -76,6 +76,10 @@ export function buildPageLink(attrs: Attrs, basePath = ""): string | null {
       setIf(p, "baseline", attrs.baseline);
       setIf(p, "q", attrs.search);
       setIf(p, "release", attrs.release);
+      break;
+
+    case "news":
+      // no URL params: pagination is the page's own concern
       break;
   }
 

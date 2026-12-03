@@ -22,4 +22,12 @@ describe("buildPageLink", () => {
   it("links home with no params", () => {
     expect(buildPageLink({ page: "home" })).toBe("/");
   });
+
+  it("builds /news with no query string", () => {
+    expect(buildPageLink({ page: "news" })).toBe("/news");
+  });
+
+  it("builds /news with a base path and no query string", () => {
+    expect(buildPageLink({ page: "news" }, "/sentiboard")).toBe("/sentiboard/news");
+  });
 });
