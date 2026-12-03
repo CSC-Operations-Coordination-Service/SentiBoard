@@ -40,8 +40,8 @@ import {
 import {
   EVENTS_PATH,
   calendarCells,
-  eventAlreadyLoaded,
   filterEvents,
+  needsCanonicalisation,
   parseView,
   resetView,
   resolveView,
@@ -50,6 +50,7 @@ import {
   viewParams,
   type EventsView,
 } from "./url-state";
+import { drawerContent, type DaySnap } from "./drawer-state";
 import {
   CATEGORY_COLOR,
   CATEGORY_SVG_INNER,
@@ -451,8 +452,10 @@ export type ExplorerData =
       ok: true;
       /** ALL events (compact) for client-side filtering and month navigation. */
       cards: EventCard[];
-      /** Full details for every event on the selected day (empty when no event is in the URL). */
+      /** Full details for every event on the selected day (unfiltered; empty when no day in URL). */
       dayEvents: EventDetail[];
+      /** The day these events were loaded for (YYYY-MM-DD), or null when no day is in the URL. */
+      dayEventsFor: string | null;
       /** The URL-selected event id, highlighted and scrolled into view in the drawer. */
       selectedEventId: string | null;
       /** Current UTC year/month computed dynamically on the server (not from cache). */
@@ -467,19 +470,16 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  const [view, setView] = useState<EventsView>(() =>
-    resolveView(parseView(searchParams, data.now), data.ok ? data.cards : []),
-  );
+  // Hoist so both useState initialisers share the same resolved starting view.
+  const initView = resolveView(parseView(searchParams, data.now), data.ok ? data.cards : []);
+  const [view, setView] = useState<EventsView>(() => initView);
 
-  // Drawer state
-  const [openDay, setOpenDay] = useState<number | null>(() => {
-    if (!data.ok || data.dayEvents.length === 0) return null;
-    return new Date(data.dayEvents[0].startDate + "T00:00:00Z").getUTCDate();
-  });
+  // openDay derived from view.day — no separate state needed
+  const openDay: number | null = view.day ? parseInt(view.day.slice(8, 10), 10) : null;
   // Frozen snapshot rendered during the drawer's fade-out so it never goes blank
-  const [drawerSnap, setDrawerSnap] = useState<{ dayEvents: EventDetail[]; selectedId: string | null } | null>(() => {
-    if (!data.ok || data.dayEvents.length === 0) return null;
-    return { dayEvents: data.dayEvents, selectedId: data.selectedEventId };
+  const [drawerSnap, setDrawerSnap] = useState<DaySnap | null>(() => {
+    if (!data.ok || data.dayEventsFor === null) return null;
+    return { dayEvents: data.dayEvents, forDay: data.dayEventsFor };
   });
   const [zoom, setZoom] = useState<ZoomGeom | null>(null);
   const [zoomOn, setZoomOn] = useState(false);
@@ -507,28 +507,24 @@ export default function Explorer({ data }: { data: ExplorerData }) {
     [data],
   );
 
-  // Restores the drawer from already-loaded data when possible, avoiding a server round-trip.
-  // Returns true when the data was available and the snapshot was set; false otherwise.
-  // Used both by selectEventId (user click) and the searchParams sync effect (Back/Forward).
-  const restoreLoadedDay = useCallback(
-    (id: string): boolean => {
-      if (!data.ok || !eventAlreadyLoaded(data.dayEvents, id)) return false;
-      setDrawerSnap({ dayEvents: data.dayEvents, selectedId: id });
-      return true;
-    },
-    [data],
-  );
-
   // Event selection → router.push so the server renders the EventDetail.
-  // Exception: if the event's full data is already in data.dayEvents, restore the drawer
+  // Exception: if the event's day is already in data.dayEvents, restore the drawer
   // directly with history.pushState instead — a router.push to the same URL after close()
   // used history.replaceState would be a no-op (Next.js deduplicates same-URL pushes),
   // leaving the drawer on "LOADING…" forever. history.pushState creates a Back entry.
   const selectEventId = useCallback(
     (id: string) => {
-      const next = { ...view, event: id };
+      const allCards = data.ok ? data.cards : [];
+      const card = allCards.find((c) => c.id === id);
+      const eventDay = card?.startDate ?? null;
+      const next = { ...view, event: id, day: eventDay };
       setView(next);
-      if (restoreLoadedDay(id)) {
+      const dayLoaded =
+        data.ok &&
+        data.dayEventsFor !== null &&
+        data.dayEventsFor === eventDay;
+      if (dayLoaded && data.dayEventsFor !== null) {
+        setDrawerSnap({ dayEvents: data.dayEvents, forDay: data.dayEventsFor });
         const qs = viewParams(next, data.now).toString();
         history.pushState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
         return;
@@ -537,7 +533,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
         router.push(viewHref(next, data.now), { scroll: false });
       });
     },
-    [view, router, data, restoreLoadedDay],
+    [view, router, data],
   );
 
   const cards = useMemo(() => (data.ok ? data.cards : []), [data]);
@@ -545,6 +541,12 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   const monthEvents = useMemo(
     () => filterEvents(cards, view),
     [cards, view],
+  );
+
+  // IDs of events that pass the current filters for the open day — used by drawerContent().
+  const visibleDayIds = useMemo(
+    () => new Set(view.day ? monthEvents.filter((c) => c.startDate === view.day).map((c) => c.id) : []),
+    [monthEvents, view.day],
   );
 
   const byDay = useMemo(() => {
@@ -592,29 +594,23 @@ export default function Explorer({ data }: { data: ExplorerData }) {
         setZoomOn(false);
       }
       setZoom(geom);
-      setOpenDay(day);
       selectEventId(eventId);
     },
     [byDay, openDay, selectEventId],
   );
 
-  // Close drawer: also clears event from view and URL so filter changes don't re-open the zoom.
+  // Close drawer: clears day and event via navigate (push) so Back returns to the open state.
   const close = useCallback(() => {
     const trigger = drawerTriggerRef.current;
     drawerTriggerRef.current = null;
     shouldFocusDrawerRef.current = false;
-    setOpenDay(null);
     setZoomOn(false);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setZoom(null);
-    setView((prev) => (prev.event ? { ...prev, event: null } : prev));
-    const sp = new URLSearchParams(window.location.search);
-    if (sp.has("event")) {
-      sp.delete("event");
-      const qs = sp.toString();
-      history.replaceState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
+    if (view.day !== null || view.event !== null) {
+      navigate({ ...view, day: null, event: null }, "push");
     }
     if (trigger && document.contains(trigger)) trigger.focus();
-  }, []);
+  }, [view, navigate]);
 
   const stepMonth = useCallback(
     (delta: number) => {
@@ -622,10 +618,11 @@ export default function Explorer({ data }: { data: ExplorerData }) {
       let ny = view.year;
       if (nm > 12) { nm -= 12; ny++; }
       if (nm < 1) { nm += 12; ny--; }
-      navigate({ ...view, month: nm, year: ny, event: null });
-      close();
+      navigate({ ...view, month: nm, year: ny, day: null, event: null });
+      setZoomOn(false);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setZoom(null);
     },
-    [view, navigate, close],
+    [view, navigate],
   );
 
   const selectDay = useCallback(
@@ -640,7 +637,6 @@ export default function Explorer({ data }: { data: ExplorerData }) {
         setZoomOn(false);
       }
       setZoom(geom);
-      setOpenDay(day);
       if (events[0]) selectEventId(events[0].id);
     },
     [byDay, openDay, selectEventId],
@@ -650,50 +646,61 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   const hasMounted = useRef(false);
   useEffect(() => {
     if (!hasMounted.current) { hasMounted.current = true; return; }
-    const newView = resolveView(
-      parseView(searchParams, data.now),
-      data.ok ? data.cards : [],
-    );
+    const parsed = parseView(searchParams, data.now);
+    const newView = resolveView(parsed, data.ok ? data.cards : []);
     /* eslint-disable react-hooks/set-state-in-effect */
     setView(newView);
-    if (!newView.event) {
-      setOpenDay(null);
+    if (!newView.day) {
       setZoomOn(false);
-    } else if (restoreLoadedDay(newView.event)) {
-      // Data already in data.dayEvents — set geometry from it, no server round-trip needed.
-      if (data.ok) {
-        const day = new Date(data.dayEvents[0].startDate + "T00:00:00Z").getUTCDate();
-        setOpenDay(day);
+    } else {
+      // openDay is derived from newView.day — set geometry for the drawer
+      const day = parseInt(newView.day.slice(8, 10), 10);
+      const dayLoaded =
+        data.ok &&
+        data.dayEventsFor !== null &&
+        data.dayEventsFor === newView.day;
+      if (dayLoaded && data.dayEventsFor !== null) {
+        setDrawerSnap({ dayEvents: data.dayEvents, forDay: data.dayEventsFor });
         const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
         setZoom(null);
         if (geom) setZoom(geom);
-      }
-    } else {
-      // Event not in data.dayEvents (history.pushState entry with no server cache, or a
-      // different day than what was last loaded). Find the correct day from compact cards
-      // so openDay is set correctly before the refresh; useEffect([data]) guards on
-      // day === openDay, so this must match what the server will return.
-      const targetCard = data.ok ? data.cards.find((c) => c.id === newView.event) : undefined;
-      if (targetCard) {
-        setOpenDay(targetCard.startDay);
-        const geom = gridRef.current ? measureZoom(gridRef.current, targetCard.startDay) : null;
+      } else {
+        // Day not yet loaded — set geometry optimistically from the compact card, then refresh
+        const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
         setZoom(null);
         if (geom) setZoom(geom);
+        // router.refresh() re-fetches data for the current URL without navigating — it is
+        // immune to the same-URL deduplication that makes router.replace(sameUrl) a no-op here.
+        // Does not change searchParams, so this effect cannot loop.
+        startTransition(() => router.refresh());
       }
-      // router.refresh() re-fetches data for the current URL without navigating — it is
-      // immune to the same-URL deduplication that makes router.replace(sameUrl) a no-op here.
-      // Does not change searchParams, so this effect cannot loop.
-      startTransition(() => router.refresh());
+    }
+    // Canonicalize the URL if needed (guarded by data.ok so resolveView had full event data)
+    if (data.ok) {
+      const rawGet = (n: string) => searchParams.get(n);
+      if (needsCanonicalisation(parsed, newView, rawGet)) {
+        const qs = viewParams(newView, data.now).toString();
+        history.replaceState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
+      }
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // For deep-linked events, initialise zoom on mount when openDay is already set.
+  // On mount: initialise zoom for deep-linked events/days; canonicalize URL if needed.
   useEffect(() => {
-    if (openDay === null || zoom !== null) return;
-    const geom = gridRef.current ? measureZoom(gridRef.current, openDay) : null;
-    if (geom) setZoom(geom);
+    if (openDay !== null && zoom === null) {
+      const geom = gridRef.current ? measureZoom(gridRef.current, openDay) : null;
+      if (geom) setZoom(geom);
+    }
+    if (data.ok) {
+      const parsed = parseView(searchParams, data.now);
+      const rawGet = (n: string) => searchParams.get(n);
+      if (needsCanonicalisation(parsed, view, rawGet)) {
+        const qs = viewParams(view, data.now).toString();
+        history.replaceState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -771,16 +778,13 @@ export default function Explorer({ data }: { data: ExplorerData }) {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [openDay]);
 
-  // Keep drawer snapshot in sync: update when fresh server data arrives for the open day
+  // Keep drawer snapshot in sync: update when fresh server data arrives for the open day.
+  // data.dayEventsFor names the day the server loaded for — no need to guess from dayEvents[0].
   useEffect(() => {
-    if (!data.ok || data.dayEvents.length === 0) return;
-    const day = new Date(data.dayEvents[0].startDate + "T00:00:00Z").getUTCDate();
-    if (day === openDay) {
-      /* eslint-disable react-hooks/set-state-in-effect */
-      setDrawerSnap({ dayEvents: data.dayEvents, selectedId: data.selectedEventId });
-      /* eslint-enable react-hooks/set-state-in-effect */
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!data.ok || data.dayEventsFor === null) return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setDrawerSnap({ dayEvents: data.dayEvents, forDay: data.dayEventsFor });
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [data]);
 
   // Metrics computed from the filtered events in the current month
@@ -1287,12 +1291,35 @@ export default function Explorer({ data }: { data: ExplorerData }) {
         }}
       >
         {(() => {
-          if (drawerSnap) {
+          const content = drawerContent(drawerSnap, view.day, view.event, visibleDayIds);
+          if (content.kind === "events") {
             return (
-              <DayManifest key={drawerSnap.dayEvents[0]?.startDate} dayEvents={drawerSnap.dayEvents} selectedId={drawerSnap.selectedId} onSelect={selectEventId} shouldFocusRef={shouldFocusDrawerRef} drawerTriggerRef={drawerTriggerRef} />
+              <DayManifest
+                key={drawerSnap!.forDay}
+                dayEvents={content.events}
+                selectedId={content.selectedId}
+                onSelect={selectEventId}
+                shouldFocusRef={shouldFocusDrawerRef}
+                drawerTriggerRef={drawerTriggerRef}
+              />
             );
           }
-          if (openDay !== null)
+          if (content.kind === "empty") {
+            return (
+              <div className={s.drawerBody}>
+                <header className={s.ziHead}>
+                  <span className={s.detailEyebrow}>Selected day</span>
+                  <h2 className={s.ziDate}>{dayHeading(view.day!)}</h2>
+                </header>
+                <p className={s.emptyDetail}>
+                  {content.allHidden
+                    ? "No events on this day for the current filters"
+                    : "No events on this day"}
+                </p>
+              </div>
+            );
+          }
+          if (openDay !== null) {
             return (
               <div className={s.drawerBody}>
                 <header className={s.ziHead}>
@@ -1300,6 +1327,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 </header>
               </div>
             );
+          }
           return null;
         })()}
       </aside>

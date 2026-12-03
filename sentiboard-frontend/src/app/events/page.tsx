@@ -8,7 +8,7 @@ import Explorer, { type ExplorerData } from "@/features/events/Explorer";
 import EventsSkeleton from "@/features/events/EventsSkeleton";
 import { getEvents } from "@/features/events/data";
 import { toEventCard } from "@/features/events/adapter";
-import { nowYM, parseView, resolveView, filterEvents } from "@/features/events/url-state";
+import { nowYM, parseView, resolveView } from "@/features/events/url-state";
 import {
   EVENTS_HERO_IMG,
   EVENTS_SUBTITLE,
@@ -68,15 +68,14 @@ async function EventsContent({
   const view = resolveView(parseView(params, now), cards);
   const selectedEvent =
     view.event != null ? (result.events.find((e) => e.id === view.event) ?? null) : null;
-  // Build dayEvents from the same filterEvents(cards, view) the cell uses — not from result.events
-  // directly — so active mission/satellite/category/q filters are respected in the drawer too.
-  const monthCards = selectedEvent ? filterEvents(cards, view) : [];
-  const dayEventIds = new Set(
-    monthCards.filter((c) => c.startDate === selectedEvent?.startDate).map((c) => c.id),
-  );
-  const dayEvents = result.events
-    .filter((e) => dayEventIds.has(e.id))
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  // The server loads the whole day unfiltered; the client filters with visibleDayIds.
+  // dayEventsFor tells the client which day this data was loaded for (null = no day in URL).
+  const targetDay = selectedEvent?.startDate ?? view.day ?? null;
+  const dayEvents = targetDay
+    ? result.events
+        .filter((e) => e.startDate === targetDay)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    : [];
 
   return (
     <Explorer
@@ -84,6 +83,7 @@ async function EventsContent({
         ok: true,
         cards,
         dayEvents,
+        dayEventsFor: targetDay,
         selectedEventId: selectedEvent?.id ?? null,
         now,
       }}
