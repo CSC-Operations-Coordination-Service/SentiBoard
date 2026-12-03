@@ -401,24 +401,22 @@
   color: var(--mf-muted);
 }
 
+/* visual style matches availability .freset */
 .reset {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0;
+  padding: 1px 6px;
   border: 0;
   background: none;
   cursor: pointer;
-  font-family: var(--font-mono, var(--mono));
+  font-family: var(--font-sans);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--mf-signal);
-}
-
-.reset:hover {
-  text-decoration: underline;
+  color: var(--text);
+  transition: color 0.2s ease;
 }
 
 .fieldRow {
@@ -570,7 +568,7 @@ select.control {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px 0;
+  gap: 10px clamp(8px, 1.5vw, 24px);
   width: 100%;
   margin: 0 auto;
   padding: clamp(10px, 1.4vw, 22px) 0 clamp(8px, 1vw, 16px);
@@ -602,11 +600,20 @@ select.control {
   letter-spacing: 0.2em;
   line-height: 1.5;
   text-transform: uppercase;
+  text-wrap: balance;
   color: color-mix(in srgb, var(--mf-text) 72%, transparent);
 }
 
 .metricLost .metricValue {
   color: var(--mf-red);
+}
+
+/* At ≥761px labels must stay on one line: let the tile grow to fit its label instead of
+   the label wrapping inside a fixed-width tile. The ≤760px rules keep clamp(130px,44vw,200px)
+   for the 2×2 grid; text-wrap:balance still applies there. */
+@media (min-width: 761px) {
+  .metric      { width: auto; min-width: clamp(140px, 16vw, 220px); }
+  .metricLabel { white-space: nowrap; }
 }
 
 /* ---------------- month + filter row ----------------
@@ -621,16 +628,20 @@ select.control {
   gap: 2px 26px;
 }
 
+/* Search + Reset always wrap together as one flex item in .barFilters. */
+.searchReset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchReset .reset {
+  height: 49px;
+}
+
 @media (min-width: 1140px) {
   .monthBar {
     flex-wrap: nowrap;
-  }
-}
-
-@media (max-width: 1259px) {
-  .fdrop,
-  .inline {
-    width: 170px;
   }
 }
 
@@ -639,7 +650,7 @@ select.control {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 200px;
+  width: 170px;
   height: 49px;
   box-sizing: border-box;
   border-bottom: 1px solid var(--field-line);
@@ -753,25 +764,6 @@ select.control {
   opacity: 1;
 }
 
-/* Reset: absolutely positioned at the right of the bar so it never affects row width or wrapping. */
-.monthBar > .reset {
-  position: absolute;
-  right: clamp(18px, 4vw, 48px);
-  top: 0;
-  height: 49px;
-  display: flex;
-  align-items: center;
-  margin-left: 0;
-}
-
-@media (max-width: 760px) {
-  .monthBar > .reset {
-    position: static;
-    align-self: flex-end;
-    height: auto;
-    min-height: 44px;
-  }
-}
 
 /* ---------------- month grid: sized like SentiBoard.html's star chart ----------------
    The reference draws the month in an SVG 1580 units wide: seven 200 × 168 cells (1400 units) with
@@ -1336,14 +1328,14 @@ select.control {
   animation: ziRise 620ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
-/* Non-selected occurrence: dimmed (0.42), brightens on hover */
+/* Non-selected occurrence: readable but dimmed (0.75), brightens on hover */
 .ziOccDim {
-  opacity: 0.42;
+  opacity: 0.75;
   transition: opacity 240ms ease;
 }
 
 .ziOccDim:hover {
-  opacity: 0.8;
+  opacity: 0.9;
 }
 
 /* Selected occurrence: signal-colour left accent */
@@ -1368,6 +1360,7 @@ select.control {
   cursor: pointer;
   color: inherit;
   font: inherit;
+  scroll-margin-top: 26px;
 }
 
 /* Description collapsible inside an occurrence (closed by default, no triangle) */
@@ -1571,10 +1564,11 @@ select.control {
     top: auto;
     width: 100%;
     height: 64%;
+    background: var(--mf-bg);
   }
 
   .drawerBody {
-    padding: 26px clamp(18px, 5vw, 28px) 40px;
+    padding: 26px clamp(18px, 5vw, 28px) calc(40px + env(safe-area-inset-bottom, 0px));
   }
 
   .ziTop {
@@ -1999,7 +1993,7 @@ select.control {
   padding: 8px 0;
   border: 0;
   background: transparent;
-  color: var(--mf-muted);
+  color: color-mix(in srgb, var(--mf-text) 85%, transparent);
   font-family: var(--font-mono, var(--mono));
   font-size: 11.5px;
   letter-spacing: 0.14em;
@@ -2392,7 +2386,7 @@ select.control {
 
   /* Metrics: two centred columns, as the reference does below 900px. */
   .metrics {
-    gap: 10px 0;
+    gap: 10px clamp(8px, 1.5vw, 24px);
     padding-bottom: 26px;
   }
 
@@ -2464,7 +2458,7 @@ select.control {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 200px;
+  width: 170px;
   box-sizing: border-box;
   border-bottom: 1px solid color-mix(in srgb, var(--mf-text) 30%, transparent);
 }
@@ -2584,10 +2578,6 @@ select.control {
   transition: opacity 220ms ease;
 }
 
-.ftypeItem:hover {
-  opacity: 1 !important;
-}
-
 .fmisItem {
   width: 100%;
   min-height: 34px;
@@ -2599,15 +2589,10 @@ select.control {
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--mf-text) 66%, transparent);
+  color: var(--mf-text);
   cursor: pointer;
   text-align: left;
   transition: opacity 200ms ease, color 200ms ease;
-}
-
-.fmisItem:hover {
-  color: #fff;
-  opacity: 1 !important;
 }
 
 .fsatRow {
@@ -2627,14 +2612,9 @@ select.control {
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.08em;
-  color: color-mix(in srgb, var(--mf-text) 60%, transparent);
+  color: var(--mf-text);
   cursor: pointer;
   transition: opacity 200ms ease, color 200ms ease;
-}
-
-.fsatItem:hover {
-  color: #fff;
-  opacity: 1 !important;
 }
 
 /* Dimmed state: item is toggled off */
@@ -2644,6 +2624,18 @@ select.control {
 
 .ftypeItem.filterItemOff {
   opacity: 0.3;
+}
+
+/* Pointer devices: hover brightens included options; excluded get a subtle lift only (no sticky hover on touch) */
+@media (hover: hover) {
+  .ftypeItem:hover               { opacity: 1 !important; }
+  .ftypeItem.filterItemOff:hover { opacity: 0.45 !important; }
+
+  .fmisItem:hover               { color: #fff; opacity: 1 !important; }
+  .fmisItem.filterItemOff:hover { opacity: 0.45 !important; color: var(--mf-text); }
+
+  .fsatItem:hover               { color: #fff; opacity: 1 !important; }
+  .fsatItem.filterItemOff:hover { opacity: 0.45 !important; color: var(--mf-text); }
 }
 
 /* Mark group: one button per category type present in a day cell, icon/dot + count */
@@ -2661,7 +2653,16 @@ select.control {
   .fdrop {
     width: 100%;
   }
+  .searchReset {
+    width: 100%;
+  }
+  .searchReset .inlineSearch {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
 }
+
 
 /* the starfield fades in over the bottom of the hero, as in SentiBoard.html */
 .headArt + .page { background: none; }
@@ -2687,4 +2688,190 @@ select.control {
   padding-top: 0;
   background: transparent; /* let the header photo show through behind the counters */
   padding-bottom: calc(var(--sb-earth-h, 190px) + 32px);
+}
+
+/* Filter summary row — matches availability availability.module.css:682 */
+.fsummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  justify-content: center;
+  margin-top: clamp(6px, 1vh, 12px);
+  padding-bottom: clamp(4px, 0.8vw, 10px);
+  font-family: var(--font-sans);
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* matches availability availability.module.css:694 */
+.fsummaryItem {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* fdropLabel has flex:1 1 auto for use in dropdown heads; reset it here */
+/* matches availability availability.module.css:703 */
+.fsummaryItem .fdropLabel {
+  flex: none;
+}
+
+/* matches availability availability.module.css:707 */
+.fsummaryChips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* matches availability availability.module.css:715 */
+@media (max-width: 480px) {
+  .fsummary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    row-gap: 6px;
+    justify-content: initial;
+  }
+  .fsummaryItem {
+    display: contents;
+  }
+  .fsummaryChip { flex: none; }
+  .fsummaryChip .fdropVal {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* matches availability availability.module.css:728 */
+.fsummaryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* matches availability availability.module.css:800 */
+.fsummaryChip i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+/* summary chips show full names; the row wraps instead of truncating */
+.fsummaryChip { flex: none; }
+.fsummaryChip .fdropVal {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* ---- error state — matches availability .emptyDataError / .retryBtn ---- */
+/* Wrapper centres the box vertically; the border lives on the box itself. */
+.evErrorWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40vh;
+  padding: 24px clamp(18px, 4vw, 48px);
+  box-sizing: border-box;
+}
+
+.evError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 540px;
+  box-sizing: border-box;
+  color: var(--mf-orange);
+  border: 1px solid color-mix(in srgb, var(--mf-orange) 35%, transparent);
+  border-radius: 4px;
+  padding: 20px 24px;
+  font-family: var(--font-sans, var(--sans));
+  font-size: 0.95rem;
+  letter-spacing: 0.03em;
+}
+
+.evErrorIcon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.evRetryBtn {
+  margin-top: 4px;
+  padding: 6px 18px;
+  font-family: var(--font-sans, var(--sans));
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mf-orange);
+  background: color-mix(in srgb, var(--mf-orange) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mf-orange) 40%, transparent);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.evRetryBtn:hover {
+  background: color-mix(in srgb, var(--mf-orange) 18%, transparent);
+}
+
+.evRetryBtn:focus-visible {
+  outline: 2px solid var(--mf-orange);
+  outline-offset: 2px;
+}
+
+/* ---- loading skeleton (EventsSkeleton) ---- */
+@keyframes evSkPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+
+.skRoot {
+  pointer-events: none;
+}
+
+.skPulse {
+  background: color-mix(in srgb, var(--mf-text) 10%, transparent);
+  border-radius: 3px;
+  animation: evSkPulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skPulse,
+  .skCell { animation: none; }
+}
+
+/* Fdrop head placeholder — same 49px as .fdropHead */
+.skFdrop {
+  display: block;
+  width: 100%;
+  height: 49px;
+}
+
+/* Inline field placeholder — same 49px as .inline */
+.skInline {
+  display: block;
+  width: 100%;
+  height: 49px;
+}
+
+/* Zodiac pulse — aspect-ratio from SVG viewBox "0 -44 380 344" (380 × 344) */
+.skZodiac {
+  display: block;
+  aspect-ratio: 380 / 344;
+  width: 100%;
+}
+
+/* Calendar cell pulse — .cell handles grid sizing; this adds the background */
+.skCell {
+  background: color-mix(in srgb, var(--mf-text) 6%, transparent);
+  animation: evSkPulse 1.6s ease-in-out infinite;
 }

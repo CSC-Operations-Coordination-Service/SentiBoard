@@ -51,8 +51,9 @@
 .panel {
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 40px));
-  height: min(560px, calc(100vh - var(--nav-h) - 110px));
+  width: min(360px, calc(100vw - 40px));
+  height: min(480px, 60vh, calc(100vh - var(--nav-h) - 110px));
+  height: min(480px, 60dvh, calc(100dvh - var(--nav-h) - 110px));
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   /* Opaque: text over the page's charts and timelines would be unreadable through glass. */
@@ -281,7 +282,7 @@
   white-space: nowrap;
 }
 
-/* Phones: the panel becomes a bottom sheet over the full width. */
+/* Phones: narrower floating card, closer to the screen edge. */
 @media (max-width: 640px) {
   .root {
     right: 12px;
@@ -289,16 +290,16 @@
   }
 
   .panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: min(78vh, calc(100vh - var(--nav-h)));
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    width: min(360px, calc(100vw - 24px));
+    height: min(clamp(280px, 50vh, 420px), calc(100vh - var(--nav-h) - 24px));
+    height: min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px));
   }
 
-  /* The sheet has its own close button; the launcher would sit on top of the input. */
+  .input {
+    font-size: 16px;
+  }
+
+  /* The open panel has its own close button and takes the launcher's place. */
   .panel:not([hidden]) + .launcher {
     display: none;
   }

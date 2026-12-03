@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   calendarCells,
+  eventAlreadyLoaded,
   filterEvents,
   parseView,
+  resetView,
   resolveView,
+  selectedSatIds,
   viewHref,
   viewParams,
   type EventsView,
@@ -68,8 +71,13 @@ describe("parseView", () => {
   });
 
   it("parses satellitesOff param", () => {
-    const v = parseView(params("satellitesOff=S1B,S2A"), { year: 2023, month: 1 });
-    expect(v.satellitesOff).toEqual(new Set(["S1B", "S2A"]));
+    const v = parseView(params("satellitesOff=S1C,S2A"), { year: 2023, month: 1 });
+    expect(v.satellitesOff).toEqual(new Set(["S1C", "S2A"]));
+  });
+
+  it("ignores S1B in satellitesOff (no longer in the satellite list)", () => {
+    const v = parseView(params("satellitesOff=S1B"), { year: 2023, month: 1 });
+    expect(v.satellitesOff.size).toBe(0);
   });
 
   it("ignores unknown values in typesOff/missionsOff/satellitesOff", () => {
@@ -94,7 +102,13 @@ describe("parseView", () => {
   it("converts legacy mission=s1&satellite=S1A to missionsOff and satellitesOff", () => {
     const v = parseView(params("mission=s1&satellite=S1A"), { year: 2023, month: 1 });
     expect(v.missionsOff).toEqual(new Set(["s2", "s3", "s5p"]));
-    expect(v.satellitesOff).toEqual(new Set(["S1B", "S1C", "S1D"]));
+    expect(v.satellitesOff).toEqual(new Set(["S1C", "S1D"]));
+  });
+
+  it("ignores legacy satellite=S1B (not in updated list) → satellitesOff empty", () => {
+    const v = parseView(params("mission=s1&satellite=S1B"), { year: 2023, month: 1 });
+    expect(v.missionsOff).toEqual(new Set(["s2", "s3", "s5p"]));
+    expect(v.satellitesOff.size).toBe(0);
   });
 
   it("ignores legacy satellite when mission is not set", () => {
@@ -181,7 +195,7 @@ describe("viewParams / viewHref round-trip", () => {
       month: 4,
       typesOff: new Set(["Calibration"] as const),
       missionsOff: new Set(["s2", "s3"] as const),
-      satellitesOff: new Set(["S1B"]),
+      satellitesOff: new Set(["S1C"]),
       q: "platform",
       event: "EVT-001",
     };
@@ -190,7 +204,7 @@ describe("viewParams / viewHref round-trip", () => {
     expect(p.get("month")).toBe("4");
     expect(p.get("typesOff")).toBe("Calibration");
     expect(p.get("missionsOff")).toBe("s2,s3");
-    expect(p.get("satellitesOff")).toBe("S1B");
+    expect(p.get("satellitesOff")).toBe("S1C");
     expect(p.get("q")).toBe("platform");
     expect(p.get("event")).toBe("EVT-001");
     // legacy params NOT emitted
@@ -220,7 +234,7 @@ describe("viewParams / viewHref round-trip", () => {
       month: 4,
       typesOff: new Set(["Production", "Satellite"] as const),
       missionsOff: new Set(["s3", "s5p"] as const),
-      satellitesOff: new Set(["S1B"]),
+      satellitesOff: new Set(["S1C"]),
       q: "reset",
       event: "EVT-002",
     };
@@ -230,7 +244,7 @@ describe("viewParams / viewHref round-trip", () => {
     expect(back.month).toBe(4);
     expect(back.typesOff).toEqual(new Set(["Production", "Satellite"]));
     expect(back.missionsOff).toEqual(new Set(["s3", "s5p"]));
-    expect(back.satellitesOff).toEqual(new Set(["S1B"]));
+    expect(back.satellitesOff).toEqual(new Set(["S1C"]));
     expect(back.q).toBe("reset");
     expect(back.event).toBe("EVT-002");
   });
@@ -310,7 +324,7 @@ describe("filterEvents", () => {
 
   it("filters by satellite (satellitesOff excludes those satellites)", () => {
     // Only S2B events
-    const allSatsExceptS2B = ["S1A","S1B","S1C","S1D","S2A","S2C","S3A","S3B","S5P"];
+    const allSatsExceptS2B = ["S1A","S1C","S1D","S2A","S2C","S3A","S3B","S5P"];
     const v = { ...baseView, satellitesOff: new Set(allSatsExceptS2B) };
     const filtered = filterEvents(allCards, v);
     expect(filtered.every((e) => e.satellite === "S2B")).toBe(true);
@@ -392,6 +406,63 @@ describe("calendarCells", () => {
   });
 });
 
+/* ---- resetView ---- */
+
+describe("resetView", () => {
+  const dirty: EventsView = {
+    year: 2026, month: 11,
+    typesOff: new Set(["Acquisition"] as const),
+    missionsOff: new Set(["s1"] as const),
+    satellitesOff: new Set(["S1A"]),
+    q: "hello",
+    event: "abc",
+  };
+
+  it("clears typesOff, missionsOff, satellitesOff, q, and event", () => {
+    const r = resetView(dirty);
+    expect(r.typesOff.size).toBe(0);
+    expect(r.missionsOff.size).toBe(0);
+    expect(r.satellitesOff.size).toBe(0);
+    expect(r.q).toBe("");
+    expect(r.event).toBeNull();
+  });
+
+  it("preserves year and month", () => {
+    const r = resetView(dirty);
+    expect(r.year).toBe(2026);
+    expect(r.month).toBe(11);
+  });
+
+  it("does not mutate the input view", () => {
+    resetView(dirty);
+    expect(dirty.typesOff.size).toBe(1);
+    expect(dirty.missionsOff.size).toBe(1);
+    expect(dirty.satellitesOff.size).toBe(1);
+    expect(dirty.q).toBe("hello");
+    expect(dirty.event).toBe("abc");
+  });
+
+  it("viewHref(resetView(view), now) contains year/month and no filter or search params", () => {
+    // now.year differs from view.year → viewParams emits both year and month
+    const now = { year: 2025, month: 10 };
+    const view: EventsView = {
+      year: 2026, month: 11,
+      typesOff: new Set(["Acquisition"] as const),
+      missionsOff: new Set(["s1"] as const),
+      satellitesOff: new Set(["S1A"]),
+      q: "hello",
+      event: "evt-1",
+    };
+    const href = viewHref(resetView(view), now);
+    const qs = new URLSearchParams(href.includes("?") ? href.split("?")[1] : "");
+    // year/month preserved (year differs from now so both are emitted)
+    expect(qs.get("year")).toBe("2026");
+    expect(qs.get("month")).toBe("11");
+    // only year and month — no filter or search params
+    expect([...qs.keys()].sort()).toEqual(["month", "year"]);
+  });
+});
+
 /* ---- legacy URL conversion sanity ---- */
 
 describe("legacy URL backward compatibility", () => {
@@ -418,12 +489,54 @@ describe("legacy URL backward compatibility", () => {
       year: 2023, month: 4,
       typesOff: new Set(["Calibration"] as const),
       missionsOff: new Set(["s2"] as const),
-      satellitesOff: new Set(["S1B"]),
+      satellitesOff: new Set(["S1C"]),
       q: "", event: null,
     };
     const p = viewParams(view, { year: 2026, month: 10 });
     expect(p.get("category")).toBeNull();
     expect(p.get("mission")).toBeNull();
     expect(p.get("satellite")).toBeNull();
+  });
+});
+
+describe("selectedSatIds", () => {
+  const VISIBLE = ["S1A", "S1B", "S1C", "S1D"];
+
+  it("returns null when all visible satellites are on (empty off-set)", () => {
+    expect(selectedSatIds(VISIBLE, new Set())).toBeNull();
+  });
+
+  it("returns null when all visible are on and off-set has only a hidden satellite", () => {
+    // S2A is not in VISIBLE (hidden by mission filter); visible sats are all on
+    expect(selectedSatIds(VISIBLE, new Set(["S2A"]))).toBeNull();
+  });
+
+  it("returns [] when every visible satellite is off", () => {
+    expect(selectedSatIds(VISIBLE, new Set(VISIBLE))).toEqual([]);
+  });
+
+  it("returns partial list in visibleSats order", () => {
+    expect(selectedSatIds(VISIBLE, new Set(["S1A", "S1C"]))).toEqual(["S1B", "S1D"]);
+  });
+
+  it("returns null for empty visibleSats list (all vacuously on)", () => {
+    expect(selectedSatIds([], new Set())).toBeNull();
+  });
+});
+
+/* ---- eventAlreadyLoaded ---- */
+
+describe("eventAlreadyLoaded", () => {
+  it("returns false for empty dayEvents", () => {
+    expect(eventAlreadyLoaded([], "X")).toBe(false);
+  });
+  it("returns false when event id is not present", () => {
+    expect(eventAlreadyLoaded([{ id: "A" }, { id: "B" }], "C")).toBe(false);
+  });
+  it("returns true when event id matches one entry", () => {
+    expect(eventAlreadyLoaded([{ id: "A" }, { id: "B" }], "B")).toBe(true);
+  });
+  it("returns true for a single matching entry", () => {
+    expect(eventAlreadyLoaded([{ id: "EVT-1" }], "EVT-1")).toBe(true);
   });
 });

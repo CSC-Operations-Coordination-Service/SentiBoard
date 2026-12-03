@@ -18,7 +18,7 @@ export const CATEGORIES: EventCategory[] = [
 export type MissionId = "s1" | "s2" | "s3" | "s5p";
 
 export const MISSIONS: Record<MissionId, string[]> = {
-  s1: ["S1A", "S1B", "S1C", "S1D"],
+  s1: ["S1A", "S1C", "S1D"],
   s2: ["S2A", "S2B", "S2C"],
   s3: ["S3A", "S3B"],
   s5p: ["S5P"],

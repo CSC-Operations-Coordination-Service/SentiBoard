@@ -1,10 +1,10 @@
 # State
 
-Last updated: 2026-11-16 (branch `feature/chatbot-widget`, merged to `develop`).
+Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not committed yet).
 
 ## Frontend (`sentiboard-frontend/`)
 
-- Scaffolded with `create-next-app` 16.4.2: Next.js 16.4.2 (App Router, Turbopack, Cache Components
+- Scaffolded with `create-next-app` 16.4.2: Next.js 16.4.2, now 16.4.5 (App Router, Turbopack, Cache Components
   and Partial Prefetching on), React 19.3.0, TypeScript 5.9, ESLint 9, pnpm 12.14.0 (via corepack).
 - **First vertical slice ported** from the Vite prototype (`~/work/SentiBoard/design/react-mockups`):
   - App shell: nav, footer, dark/light theme without a flash, Noto Sans via `next/font/local`, the
@@ -82,6 +82,20 @@ Last updated: 2026-11-16 (branch `feature/chatbot-widget`, merged to `develop`).
   font-size `clamp(25px, 2.6vw, 36px)`. F11 scrub track 5px white thumb.
   ESLint disables at AcquisitionsGlobe.tsx:427 and :1172-1178 confirmed real — kept in place.
   Slice 7 items noted below in HANDOFF.md. 468/468 tests. Lint + build clean (both routes PPR ◐).
+- **Data Availability — real data wired (2026-11-17):** `getDatatakes(dayKey)` reads `GET /datatake/`
+  in ≤ 31-day slices; real ACQ/PUB on the card; degraded notice. 574/574 tests, lint, type-check,
+  build clean; checked in headless Chromium against the OER dev backend.
+- **Acquisitions — real data wired (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`):**
+  `data.ts` reads `GET /datatake/`, `/acquisition-pass/`, `/orbit/`; `adapter.ts` places each
+  datatake from its satellite's TLE (SGP4, `satellite.js` 7.1.0, server-side only), names its
+  downlink station, maps statuses; degraded notice on backend failure. 559/559 tests, lint,
+  type-check, build clean (both routes PPR ◐, no satellite.js in `.next/static`). Verified end to end
+  (headless Chromium) against the new backend on a throwaway OpenSearch 2.19.1 seeded with the
+  MAAS-CDS templates and sample `cds-*` documents, live Celestrak. **Not verified against real
+  `cds-*` data** — see HANDOFF.md.
+- **Next.js 16.4.2 → 16.4.5** (PR #58 on `develop`, 2026-11-17), with `eslint-config-next`: fixes
+  GHSA-mfr8-8qww-v76h (moderate; `'use cache'` called through `unstable_cache()`, which the app never
+  uses). Lint, type-check, 559/559 tests, build clean; build no longer warns.
 - Verified on 2026-10-21: `pnpm install`, `pnpm lint`, `pnpm type-check`, `pnpm build` pass;
   `pnpm dev` and `pnpm start` serve the pages; behaviour checks listed in the feature file.
 - Automated tests: `pnpm test` (Vitest, 418 tests as of 2026-11-09), runnable with no backend and no network.
@@ -97,9 +111,31 @@ Last updated: 2026-11-16 (branch `feature/chatbot-widget`, merged to `develop`).
 
 ## Backend (`sentiboard-backend/`)
 
-- Not in this repo yet (`sentiboard-backend/` holds only an empty `.gitignore`). A FastAPI backend runs
-  separately at `http://localhost:8000`; its contract is committed at
-  `sentiboard-frontend/api/openapi.json` (matched the live `/openapi.json` on 2026-10-21).
+- FastAPI + OpenSearch, flat layout (see ARCHITECTURE.md § Backend). Generated CRUD routers for
+  Sentiboard's own indices (`/anomaly/`, `/news/`, `/instantmessage/`, `/processor/`) and probes.
+  Since 2026-11-26 the indices are `senti-anomaly`, `senti-news`, `senti-instantmessage` and
+  `ocs-processor` (DECISIONS.md); the routes kept their names.
+- **Read-only MAAS-CDS routes (2026-11-17):** `GET /datatake/`, `/acquisition-pass/`, `/orbit/`
+  (layered: `domain/`, `application/`, `infrastructure/`, `interface/`). Completeness and status are a
+  faithful port of the legacy rules: 0 mismatches against the legacy functions run on 8000 random
+  inputs (one-off check, not in the test suite); 120/120 backend tests (`python -m pytest`).
+  **Fix 2026-11-17:** S2 per-level aggregates (`L1B_local_percentage`, `L1C_…`, `L2A_…`) were
+  counted as products (prefix tested without the suffix), dragging S2 publication down (93 of 100
+  real S2 datatakes wrong). Since the fix, the legacy functions and the port agree on **all 330
+  datatakes of the production sample** (one-off check on real documents).
+- Contract copy `sentiboard-frontend/api/openapi.json` regenerated from the app on 2026-11-17.
+- **ESA acquisition plans (2026-11-24):** `collector/acquisition-plans.json` (maas-collector
+  SimpleHttp `links` mode, PR `feature/simplehttp-links`) collects the S1/S2 plan KML files into
+  `senti-footprint` (one document per datatake, footprint `geo_shape`), journal in
+  `senti-collector-journal`. Run by hand on dev 2026-11-24 (5609 plans, files from 2026-11-16 on).
+  `GET /acquisition-plan/` serves them (GeoJSON footprint); checked on the local copy of the plans.
+  129/129 backend tests.
+  **Deployed on OER (checked 2026-12-02):** Swarm service `senti-collector_collector`
+  (`maas-collector:sha-da8ece7`) ran 2026-12-01 (journal `last_collect_date`), 8241 plans in
+  `senti-footprint`; `sentiboard_backend` `sha-0002b11` answers
+  `/sentiboard/backend/acquisition-plan/` with plans and footprints (Traefik `ingress_traefik`, port
+  80, PathPrefix `/sentiboard/backend`; from a Swarm node call `127.0.0.1`, `localhost` resolves to
+  `::1` and hangs).
 
 ## Memory tooling
 

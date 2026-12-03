@@ -1,6 +1,6 @@
 /* Filter and navigation state of the Data Availability page, as URL search params (Decision #7).
 
-     range       1 | 7 | 30 | null       default: 30 (null = custom)
+     range       1 | 7 | 30 | 90 | null  default: 7 (null = custom)
      offset      integer ≥ 0             default: 0 (0 = latest window)
      from        YYYY-MM-DD              custom range start (only when range = null)
      to          YYYY-MM-DD              custom range end   (only when range = null)
@@ -18,7 +18,7 @@
 import { MISSION_ORDER, STATUS_ORDER, type MissionId, type Status } from "./model";
 import { type ParamSource, reader, parseOffSet } from "@/lib/url-params";
 
-export type RangeId = 1 | 7 | 30;
+export type RangeId = 1 | 7 | 30 | 90;
 
 export interface AvailabilityView {
   range: RangeId | null; // null = custom
@@ -32,7 +32,7 @@ export interface AvailabilityView {
 }
 
 export const DEFAULT_VIEW: AvailabilityView = {
-  range: 30,
+  range: 7,
   offset: 0,
   customFrom: null,
   customTo: null,
@@ -44,7 +44,7 @@ export const DEFAULT_VIEW: AvailabilityView = {
 
 export const AVAILABILITY_PATH = "/availability";
 
-const VALID_RANGES = new Set<number>([1, 7, 30]);
+const VALID_RANGES = new Set<number>([1, 7, 30, 90]);
 const MISSION_ID_SET = new Set<MissionId>(MISSION_ORDER);
 const STATUS_SET = new Set<Status>(STATUS_ORDER);
 
@@ -121,5 +121,23 @@ export const RANGE_LABEL: Record<string, string> = {
   "1": "Last 24 hours",
   "7": "Last 7 days",
   "30": "Last 30 days",
+  "90": "Last 3 months",
   custom: "Custom range",
 };
+
+/**
+ * Clamp a custom date range to [min, max] and guarantee from ≤ to.
+ * Both `from` and `to` must be non-empty YYYY-MM-DD strings; callers must
+ * guard against "" (Clear) before calling this function.
+ */
+export function clampCustomRange(
+  from: string,
+  to: string,
+  min: string,
+  max: string,
+): { from: string; to: string } {
+  const f = from < min ? min : from > max ? max : from;
+  const t = to > max ? max : to < min ? min : to;
+  if (f > t) return { from: t, to: f };
+  return { from: f, to: t };
+}

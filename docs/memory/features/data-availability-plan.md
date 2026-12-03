@@ -2,7 +2,7 @@
 
 Drafted 2026-10-27. Branch: `feature/DEVOCS-219-data-availability`.
 Read alongside `docs/memory/features/home.md` (the most recent ported page) and the confirmed
-decisions in `design/react-mockups/docs/data-availability-prototype-ref.md §11`.
+decisions in `docs/design/data-availability-prototype-ref.md §11`.
 
 ---
 
@@ -35,6 +35,10 @@ API at build time"; mirrored by `AvailabilityContent` in Session 5 of this plan)
 ---
 
 ## Critical blocker: no datatake API endpoint exists
+
+> **Update 2026-11-17:** resolved — `GET /datatake/` exists (S1/S2 and S3/S5, with products,
+> per-level completeness and ACQ/PUB status), see ARCHITECTURE.md § Backend. The rest of this
+> section is the original analysis.
 
 The current OpenAPI contract (`sentiboard-frontend/api/openapi.json`) exposes five paths:
 `/anomaly/`, `/instantmessage/`, `/news/`, `/processor/`, `/health`. There is no datatake endpoint.
@@ -423,6 +427,11 @@ motion: instant open/close. Card closes on Escape, Reset, range/pager change.
 Prerequisite: Decisions for Ana #2 (sensor mode row), #3 (card contrast), #4 (Processing card).
 
 ### Session 5 — Real data wiring (requires backend endpoint)
+
+> **Done 2026-11-17.** `data.ts` reads `GET /datatake/` over the page window in ≤ 31-day slices
+> (`windowSlices`), `adapter.ts` maps records (DECISIONS.md 2026-11-17 "Data Availability on real
+> data"). Verified against the OER dev backend (330 sample datatakes, KPIs and strips filled, no
+> console error). Not verified: the card opened in a browser (unit-tested).
 
 **Updated 2026-11-09 (decision by Anthony):** `mock-data.ts` has been removed from the branch.
 `getDatatakes()` in `data.ts` currently returns `[]`. The page shows an empty-state message

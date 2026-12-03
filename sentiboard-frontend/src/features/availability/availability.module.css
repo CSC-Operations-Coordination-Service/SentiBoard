@@ -1,10 +1,11 @@
 /* -------------------- counters -------------------- */
 /* Flat stats, centred as one group: 220px per figure, value above label, all in Noto Sans. */
 .counters {
+  --counter-gap: clamp(8px, 1.5vw, 24px);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px 0;
+  gap: 10px var(--counter-gap);
   padding: clamp(10px, 1.4vw, 22px) 0 clamp(8px, 1vw, 16px);
   background: none;
   border: 0;
@@ -26,6 +27,7 @@
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+  text-wrap: balance;
   color: color-mix(in srgb, var(--text) 72%, transparent);
 }
 
@@ -166,6 +168,47 @@
   font-size: 0.95rem;
   letter-spacing: 0.03em;
   color: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.emptyDataError {
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 4px;
+  padding: 20px 24px;
+  margin: 12px 0;
+}
+
+.emptyDataIcon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.retryBtn {
+  margin-top: 4px;
+  padding: 6px 18px;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.retryBtn:hover {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+}
+
+.retryBtn:focus-visible {
+  outline: 2px solid var(--warn);
+  outline-offset: 2px;
 }
 
 .tile {
@@ -513,6 +556,13 @@
 }
 
 .fdatesMicro {
+  /* Overlaid on the left of the input so the native popup anchors under the label */
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 1;
   font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 600;
@@ -529,8 +579,11 @@
 
 .fdates input {
   min-height: 38px;
-  width: 150px;
-  padding: 0 2px;
+  /* Width absorbs the old label+gap space so the right edge stays put.
+     padding-left pushes the date text to the same x it had before.
+     --lbl-w is set per-field: "FROM"/"TO" are fixed strings so a fixed px is correct. */
+  width: calc(var(--lbl-w) + 6px + 150px);
+  padding: 0 36px 0 calc(var(--lbl-w) + 8px); /* 36px = .fcal width(28) + right(4) + gap(4) */
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
   border-radius: 0;
@@ -567,6 +620,15 @@
   background: none;
   color: var(--text);
   cursor: pointer;
+}
+
+/* Firefox draws its own calendar button and ignores ::-webkit-calendar-picker-indicator.
+   -moz-appearance is kept by Firefox for compatibility; if it's ever dropped, the worst case
+   is a double icon. */
+@supports (-moz-appearance: none) {
+  .fcal {
+    display: none;
+  }
 }
 
 /* Mission and Status: an underlined field whose list opens in flow and pushes the page down */
@@ -619,9 +681,72 @@
   color: color-mix(in srgb, var(--text) 92%, transparent);
 }
 
+.fsummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  justify-content: center;
+  margin-top: clamp(6px, 1vh, 12px);
+  padding-bottom: clamp(4px, 0.8vw, 10px);
+  font-family: var(--font-sans);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.fsummaryItem {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* fdropLabel has flex:1 1 auto for use in dropdown heads; reset it here */
+.fsummaryItem .fdropLabel {
+  flex: none;
+}
+
+.fsummaryChips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .fsummary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    row-gap: 6px;
+    justify-content: initial;
+  }
+  .fsummaryItem {
+    display: contents;
+  }
+}
+
+.fsummaryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .fdropHead svg {
   flex-shrink: 0;
   color: color-mix(in srgb, var(--text) 85%, transparent);
+  transition: transform 0.3s ease;
+}
+
+.fdropHead[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdropHead svg {
+    transition: none;
+  }
 }
 
 /* in-flow dropdown body: grid rows animate 0fr → 1fr (420ms) */
@@ -673,7 +798,8 @@
   transition: color 180ms ease, opacity 180ms ease;
 }
 
-.fitem i {
+.fitem i,
+.fsummaryChip i {
   display: block;
   width: 8px;
   height: 8px;
@@ -744,13 +870,173 @@
   transition: color 0.2s ease;
 }
 
+.searchReset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .counter { width: clamp(130px, 44vw, 200px); }
 }
 
+/* ≥901px: enough room for all labels on one line — let the tile grow to fit rather than wrap. */
+@media (min-width: 901px) {
+  .counter  { width: auto; min-width: clamp(140px, 16vw, 220px); }
+  .counterK { white-space: nowrap; }
+}
+
+/* 601–900px: all 4 KPIs on one row; labels may wrap to 2 lines but numbers stay at their clamp.
+   Below 600px, "COMPLETENESS" (12 uppercase chars + 0.2em spacing ≈ 109px) would leave no margin
+   in a 110px column, so 2×2 is used instead (see the 481–600px block below). */
+@media (min-width: 601px) and (max-width: 900px) {
+  .counters { flex-wrap: nowrap; }
+  .counter  { flex: 1 1 0; min-width: 0; width: auto; }
+}
+
+/* ≤600px: 2×2 grid — 4 columns would leave "COMPLETENESS" with ~0 px margin at the narrow end.
+   calc(50% - gap/2) keeps both tiles on the same row despite the column gap. */
+@media (max-width: 600px) {
+  .counter { flex: 0 0 calc(50% - var(--counter-gap) / 2); min-width: 0; width: auto; }
+}
+
 @media (max-width: 760px) {
-  .fhead { width: 100%; }
   .fsearch { min-width: 140px; }
+  /* Force pager (range mode) and From/To (custom mode) onto their own full-width row so
+     Mission + Status always pair up on the row below them. */
+  .pager {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .fdates {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
+/* Hidden outside of the tablet range; becomes a full-width zero-height flex line break
+   just before MISSION to keep row 1 (heading + tabs + pager) separate from row 2. */
+.rowBreak {
+  display: none;
+}
+
+/* Tablet portrait (iPad mini → iPad Pro 11″): keep all four filter controls on one row.
+   .rowBreak forces a flex line break so MISSION always starts row 2; pager stays on row 1.
+   .fdates gets width:100% for the same reason in custom mode.
+   Gap stays at 34px: row 1 (heading + tabs + pager) is unaffected and row 2 fits:
+   140 + 34 + 140 + 34 + 120min + 34 + ~72 = 574px, well under the ~707px available at 768px. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .rowBreak {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .fdates {
+    width: 100%;
+    justify-content: center;
+  }
+  .fdrop {
+    min-width: 140px;
+  }
+  .searchReset {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fsearch {
+    flex: 1 1 auto;
+    min-width: 120px;
+    width: auto;
+  }
+  .freset {
+    flex: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Row 1: heading + tabs share one flex row (heading left, tabs right).
+     .filterGroup switches from display:contents back to a real flex container.
+     .fhead overrides the width:100% the ≤760px block sets. */
+  .filterGroup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px 12px;
+  }
+  .fhead {
+    width: auto;
+    height: auto;
+    margin-right: 0;
+  }
+  .fhead h2 {
+    font-size: 13px;
+  }
+  .frange {
+    gap: 12px;
+  }
+
+  /* Pager fills its row so Mission starts fresh on the next row */
+  .pager {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Mission + Status: 50/50 on one row */
+  .fdrop {
+    flex: 0 0 calc(50% - 17px);
+    min-width: 0;
+  }
+
+  /* FROM/TO row: fit inside the page side padding */
+  .fdates {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .fdates label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .fdate {
+    width: 100%;
+    min-width: 0;
+  }
+  .fdates input {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+}
+
+/* 320–359px: measured in browser — heading + tabs overflow without these changes.
+   360px: heading 106 + gap 12 + tabs 220 = 338 > row 324 (wraps) → fixed by ≤480px gap:12px.
+   320px: heading 94 + gap 10 + tabs 196 = 300 ≤ row 284 (fits). */
+@media (max-width: 359px) {
+  .filterGroup {
+    gap: 4px 8px;
+  }
+  .fhead h2 {
+    font-size: 11px;
+  }
+  .frange {
+    gap: 10px;
+  }
+  .frange :is(button, a) {
+    letter-spacing: 0.1em;
+  }
+}
+
+/* FROM/TO stacked so the full date is visible (native inputs don't shrink their text).
+   36px padding-right on the input clears the calendar icon at all widths. */
+@media (max-width: 374px) {
+  .fdates {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fdates label {
+    flex: none;
+  }
 }
 
 /* -------------------- the datatake card (SentiBoard.html#data-availability) --------------------
@@ -799,7 +1085,7 @@
   border: 0;
   background: none;
   cursor: pointer;
-  color: var(--card-ink-2);
+  color: color-mix(in srgb, var(--text) 85%, transparent);
   transition: color 160ms ease;
 }
 
@@ -971,6 +1257,70 @@
   }
 }
 
+/* -------------------- bottom sheet (phone ≤480px) -------------------- */
+/* Backdrop: dim layer behind the sheet. opacity/transition driven by JS. */
+.sheetBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9550;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* Sheet panel. transform/transition driven by JS (translateY 100% → 0). */
+.sheet {
+  --card-ink: var(--text);
+  --card-ink-2: rgba(234, 240, 246, 0.78);
+  --card-ink-3: rgba(234, 240, 246, 0.62);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9600;
+  background: var(--bg-2);
+  border-radius: 16px 16px 0 0;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--card-ink);
+  font-family: var(--font-sans);
+}
+
+/* Sticky header: ID + datetime on the left, ✕ on the right. */
+.sheetHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  flex: none;
+  background: var(--bg-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.sheetHeadText b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--card-ink);
+}
+
+.sheetHeadText .dtkWhen {
+  padding-top: 4px;
+}
+
+/* Scrollable body; overscroll-behavior: contain keeps page from scrolling behind.
+   flex: 1 1 auto (not 0) so the body grows to fill the sheet up to max-height 70vh. */
+.sheetBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px env(safe-area-inset-bottom);
+}
+
 /* -------------------- inline row expansion below tiles -------------------- */
 .mapRowContainer {
   display: flex;
@@ -984,4 +1334,93 @@
   margin-top: calc(16px - var(--hero-after-pad, 72px));
   padding-top: 0;
   background: transparent; /* let the header photo show through behind the counters */
+}
+
+/* -------------------- availability skeleton -------------------- */
+@keyframes skPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+
+.skPulse {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-radius: 3px;
+  animation: skPulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skPulse { animation: none; }
+}
+
+/* pointer-events: none prevents any accidental interactivity on the placeholder */
+.skRoot {
+  pointer-events: none;
+}
+
+/* KPI placeholder tiles: content spans sized to match real values and labels */
+.skKpiVal {
+  display: block;
+  width: 60%;
+  height: clamp(26px, 2.9vw, 37px);
+}
+
+.skKpiKey {
+  display: block;
+  width: 80%;
+  height: 11px;
+  margin-top: 5px;
+}
+
+/* Toolbar placeholder: same margin-top / padding-bottom as .filters */
+.skToolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: clamp(16px, 2.6vh, 28px);
+  padding-bottom: clamp(10px, 1.6vw, 20px);
+}
+
+/* Each row is 49px — same height as every real toolbar item (.fhead, .pager, .fdrop, .fsearch) */
+.skToolbarRow {
+  height: 49px;
+  border-radius: 2px;
+}
+
+/* Row visibility by breakpoint:
+   ≥1566px   → 1 row  (measured with window.innerWidth in browser, 7D view, 2026-11-23
+                        — re-check if toolbar items are added, removed, or resized)
+   901–1565px → 2 rows (items wrap before the full set fits)
+   ≤760px    → 3 rows (.fhead gets width:100%, heading takes its own row)
+   ≤480px    → 4 rows (heading+tabs, pager, mission+status, search+reset)
+   Hide rows 2–4 by default; show them progressively. */
+.skToolbarRow2,
+.skToolbarRow3,
+.skToolbarRow4 {
+  display: none;
+}
+
+@media (max-width: 1565px) {
+  .skToolbarRow2 { display: block; }
+}
+
+/* ≤760px: 4 rows — heading+tabs | pager | Mission+Status | search+Reset
+   (same at ≤480px: heading+tabs stay on one row via .filterGroup flex space-between) */
+@media (max-width: 760px) {
+  .skToolbarRow3 { display: block; }
+  .skToolbarRow4 { display: block; }
+}
+
+/* Lane label placeholder: same geometry as .mapLabel, adds an explicit height */
+.skLabelBar {
+  height: 14px;
+}
+
+/* Lane strip placeholder: suppress the zoom transition (.track has one) */
+.skTrack {
+  transition: none;
+}
+
+/* Last lane row: cancel the .mapRow margin-bottom */
+.skLastRow {
+  margin-bottom: 0;
 }

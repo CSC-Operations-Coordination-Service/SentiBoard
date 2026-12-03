@@ -24,7 +24,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  RotateCcw,
   Search,
 } from "lucide-react";
 import {
@@ -41,9 +40,12 @@ import {
 import {
   EVENTS_PATH,
   calendarCells,
+  eventAlreadyLoaded,
   filterEvents,
   parseView,
+  resetView,
   resolveView,
+  selectedSatIds,
   viewHref,
   viewParams,
   type EventsView,
@@ -51,6 +53,7 @@ import {
 import {
   CATEGORY_COLOR,
   CATEGORY_SVG_INNER,
+  EVENTS_MISSION_COLOR,
   STATUS_COLOR,
   STATUS_LABEL,
   CategoryIcon,
@@ -60,6 +63,7 @@ import {
 } from "./event-types";
 import s from "./events.module.css";
 import { withBasePath } from "@/lib/asset";
+import { isAllSelected, selectAll, selectedIds } from "@/lib/filter-logic";
 
 const SpaceBackdrop = dynamic(() => import("@/components/SpaceBackdrop"), { ssr: false });
 
@@ -231,17 +235,39 @@ function DayManifest({
   dayEvents,
   selectedId,
   onSelect,
+  shouldFocusRef,
+  drawerTriggerRef,
 }: {
   dayEvents: EventDetail[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  shouldFocusRef: React.MutableRefObject<boolean>;
+  drawerTriggerRef: React.MutableRefObject<HTMLElement | null>;
 }) {
-  const selectedRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const hasOpenedRef = useRef(false);
   const [expandedDtk, setExpandedDtk] = useState<Set<string>>(new Set());
 
+  const selectedIsFirst = dayEvents[0]?.id === selectedId;
+
   useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [selectedId]);
+    const behavior: ScrollBehavior = hasOpenedRef.current ? "smooth" : "instant";
+    hasOpenedRef.current = true;
+    if (selectedIsFirst) {
+      bodyRef.current?.scrollTo({ top: 0, behavior });
+    } else {
+      selectedRef.current?.scrollIntoView({ block: "start", behavior });
+    }
+    if (shouldFocusRef.current) {
+      shouldFocusRef.current = false;
+      const active = document.activeElement;
+      const trigger = drawerTriggerRef.current;
+      if (active === trigger || active === document.body) {
+        selectedRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [selectedId, selectedIsFirst, shouldFocusRef, drawerTriggerRef]);
 
   if (dayEvents.length === 0) return null;
 
@@ -252,7 +278,7 @@ function DayManifest({
   );
 
   return (
-    <div className={s.drawerBody}>
+    <div className={s.drawerBody} ref={bodyRef}>
       <header className={s.ziHead}>
         <span className={s.detailEyebrow}>Selected day</span>
         <h2 className={s.ziDate}>{dayHeading(dayEvents[0].startDate)}</h2>
@@ -280,12 +306,12 @@ function DayManifest({
             key={event.id}
             className={`${s.ziOcc} ${isSelected ? s.ziOccSelected : s.ziOccDim}`}
             style={{ animationDelay: `${280 + i * 130}ms` }}
-            ref={isSelected ? selectedRef : undefined}
             onClick={!isSelected ? () => onSelect(event.id) : undefined}
           >
             <button
               type="button"
               className={s.ziTop}
+              ref={isSelected ? selectedRef : undefined}
               onClick={(e) => { e.stopPropagation(); onSelect(event.id); }}
             >
               <span className={s.ziTime}>{event.startTime}</span>
@@ -458,6 +484,8 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   const [zoom, setZoom] = useState<ZoomGeom | null>(null);
   const [zoomOn, setZoomOn] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const drawerTriggerRef = useRef<HTMLElement | null>(null);
+  const shouldFocusDrawerRef = useRef(false);
 
   // Tooltip state (null = hidden)
   const [tip, setTip] = useState<TipState>(null);
@@ -479,16 +507,37 @@ export default function Explorer({ data }: { data: ExplorerData }) {
     [data],
   );
 
-  // Event selection → router.push so the server renders the EventDetail
+  // Restores the drawer from already-loaded data when possible, avoiding a server round-trip.
+  // Returns true when the data was available and the snapshot was set; false otherwise.
+  // Used both by selectEventId (user click) and the searchParams sync effect (Back/Forward).
+  const restoreLoadedDay = useCallback(
+    (id: string): boolean => {
+      if (!data.ok || !eventAlreadyLoaded(data.dayEvents, id)) return false;
+      setDrawerSnap({ dayEvents: data.dayEvents, selectedId: id });
+      return true;
+    },
+    [data],
+  );
+
+  // Event selection → router.push so the server renders the EventDetail.
+  // Exception: if the event's full data is already in data.dayEvents, restore the drawer
+  // directly with history.pushState instead — a router.push to the same URL after close()
+  // used history.replaceState would be a no-op (Next.js deduplicates same-URL pushes),
+  // leaving the drawer on "LOADING…" forever. history.pushState creates a Back entry.
   const selectEventId = useCallback(
     (id: string) => {
       const next = { ...view, event: id };
       setView(next);
+      if (restoreLoadedDay(id)) {
+        const qs = viewParams(next, data.now).toString();
+        history.pushState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
+        return;
+      }
       startTransition(() => {
         router.push(viewHref(next, data.now), { scroll: false });
       });
     },
-    [view, router, data],
+    [view, router, data, restoreLoadedDay],
   );
 
   const cards = useMemo(() => (data.ok ? data.cards : []), [data]);
@@ -537,7 +586,11 @@ export default function Explorer({ data }: { data: ExplorerData }) {
       if (events.length === 0) return;
       const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
       if (!geom) return;
-      if (openDay === null) setZoomOn(false);
+      if (openDay === null) {
+        drawerTriggerRef.current = document.activeElement as HTMLElement;
+        shouldFocusDrawerRef.current = true;
+        setZoomOn(false);
+      }
       setZoom(geom);
       setOpenDay(day);
       selectEventId(eventId);
@@ -547,6 +600,9 @@ export default function Explorer({ data }: { data: ExplorerData }) {
 
   // Close drawer: also clears event from view and URL so filter changes don't re-open the zoom.
   const close = useCallback(() => {
+    const trigger = drawerTriggerRef.current;
+    drawerTriggerRef.current = null;
+    shouldFocusDrawerRef.current = false;
     setOpenDay(null);
     setZoomOn(false);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setZoom(null);
@@ -557,6 +613,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
       const qs = sp.toString();
       history.replaceState(null, "", withBasePath(qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH));
     }
+    if (trigger && document.contains(trigger)) trigger.focus();
   }, []);
 
   const stepMonth = useCallback(
@@ -577,7 +634,11 @@ export default function Explorer({ data }: { data: ExplorerData }) {
       if (events.length === 0) return;
       const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
       if (!geom) return;
-      if (openDay === null) setZoomOn(false);
+      if (openDay === null) {
+        drawerTriggerRef.current = document.activeElement as HTMLElement;
+        shouldFocusDrawerRef.current = true;
+        setZoomOn(false);
+      }
       setZoom(geom);
       setOpenDay(day);
       if (events[0]) selectEventId(events[0].id);
@@ -598,12 +659,31 @@ export default function Explorer({ data }: { data: ExplorerData }) {
     if (!newView.event) {
       setOpenDay(null);
       setZoomOn(false);
-    } else if (data.ok && data.dayEvents.length > 0) {
-      const day = new Date(data.dayEvents[0].startDate + "T00:00:00Z").getUTCDate();
-      setOpenDay(day);
-      const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
-      setZoom(null);
-      if (geom) setZoom(geom);
+    } else if (restoreLoadedDay(newView.event)) {
+      // Data already in data.dayEvents — set geometry from it, no server round-trip needed.
+      if (data.ok) {
+        const day = new Date(data.dayEvents[0].startDate + "T00:00:00Z").getUTCDate();
+        setOpenDay(day);
+        const geom = gridRef.current ? measureZoom(gridRef.current, day) : null;
+        setZoom(null);
+        if (geom) setZoom(geom);
+      }
+    } else {
+      // Event not in data.dayEvents (history.pushState entry with no server cache, or a
+      // different day than what was last loaded). Find the correct day from compact cards
+      // so openDay is set correctly before the refresh; useEffect([data]) guards on
+      // day === openDay, so this must match what the server will return.
+      const targetCard = data.ok ? data.cards.find((c) => c.id === newView.event) : undefined;
+      if (targetCard) {
+        setOpenDay(targetCard.startDay);
+        const geom = gridRef.current ? measureZoom(gridRef.current, targetCard.startDay) : null;
+        setZoom(null);
+        if (geom) setZoom(geom);
+      }
+      // router.refresh() re-fetches data for the current URL without navigating — it is
+      // immune to the same-URL deduplication that makes router.replace(sameUrl) a no-op here.
+      // Does not change searchParams, so this effect cannot loop.
+      startTransition(() => router.refresh());
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -716,11 +796,19 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   // All hooks above this line. Early-return for the degraded state.
   if (!data.ok) {
     return (
-      <div className={s.page} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "40vh" }}>
-        <p style={{ color: "var(--mf-muted)", fontFamily: "var(--font-mono, var(--mono))", fontSize: 13 }}>
-          {data.unreachable ? "Backend unreachable — " : "Could not load events — "}
-          {data.message}
-        </p>
+      <div className={s.page}>
+        <div className={s.evErrorWrap}>
+          <div className={s.evError} role="alert">
+            <span aria-hidden="true" className={s.evErrorIcon}>⚠</span>
+            <span>
+              {data.unreachable ? "Backend unreachable — " : "Could not load events — "}
+              {data.message}
+            </span>
+            <button type="button" className={s.evRetryBtn} onClick={() => router.refresh()}>
+              Retry
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -735,26 +823,11 @@ export default function Explorer({ data }: { data: ExplorerData }) {
   const visibleSats = MISSION_ORDER
     .filter((m) => !view.missionsOff.has(m))
     .flatMap((m) => MISSIONS[m]);
-  const visibleSatsOnCount = visibleSats.filter((sat) => !view.satellitesOff.has(sat)).length;
-
-  const typeOnCount = CATEGORIES.length - view.typesOff.size;
-  const typeDisplayVal = view.typesOff.size === 0 ? "All" : `${typeOnCount}/${CATEGORIES.length}`;
-
-  const missionOnCount = MISSION_ORDER.length - view.missionsOff.size;
-  const missionDisplayVal = view.missionsOff.size === 0 ? "All" : `${missionOnCount}/${MISSION_ORDER.length}`;
-
-  const satDisplayVal =
-    visibleSatsOnCount === visibleSats.length
-      ? "All"
-      : `${visibleSatsOnCount}/${visibleSats.length}`;
+  const typeIds = selectedIds(CATEGORIES, view.typesOff);
+  const missionIds = selectedIds(MISSION_ORDER, view.missionsOff);
+  const satIds = selectedSatIds(visibleSats, view.satellitesOff);
 
   const satelliteDisabled = visibleSats.length < 2;
-
-  const dirty =
-    view.typesOff.size > 0 ||
-    view.missionsOff.size > 0 ||
-    view.satellitesOff.size > 0 ||
-    !!view.q;
 
   const satellitesMonitored = new Set(monthEvents.map((e) => e.satellite)).size;
 
@@ -890,11 +963,24 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => setOpenFilter((o) => (o === "type" ? null : "type"))}
               >
                 <span className={s.fdropLabel}>Event type</span>
-                <span className={s.fdropVal}>{typeDisplayVal}</span>
+                {isAllSelected(view.typesOff) && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
                 <div className={s.fdropInner}>
+                  {/* matches availability Explorer.tsx:886-901 */}
+                  <button
+                    type="button"
+                    className={s.ftypeItem}
+                    aria-pressed={isAllSelected(view.typesOff)}
+                    onClick={() => {
+                      if (!isAllSelected(view.typesOff)) {
+                        navigate({ ...view, typesOff: selectAll(), event: null });
+                      }
+                    }}
+                  >
+                    <u>All</u>
+                  </button>
                   {CATEGORIES.map((c) => {
                     const isOff = view.typesOff.has(c);
                     const color = isOff ? "#8A96A6" : CATEGORY_COLOR[c];
@@ -933,11 +1019,24 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => setOpenFilter((o) => (o === "mission" ? null : "mission"))}
               >
                 <span className={s.fdropLabel}>Mission</span>
-                <span className={s.fdropVal}>{missionDisplayVal}</span>
+                {isAllSelected(view.missionsOff) && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
                 <div className={s.fdropInner}>
+                  {/* matches availability Explorer.tsx:886-901 */}
+                  <button
+                    type="button"
+                    className={s.fmisItem}
+                    aria-pressed={isAllSelected(view.missionsOff)}
+                    onClick={() => {
+                      if (!isAllSelected(view.missionsOff)) {
+                        navigate({ ...view, missionsOff: selectAll(), event: null });
+                      }
+                    }}
+                  >
+                    <u>All</u>
+                  </button>
                   {MISSION_ORDER.map((m) => {
                     const isOff = view.missionsOff.has(m);
                     return (
@@ -975,11 +1074,24 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => !satelliteDisabled && setOpenFilter((o) => (o === "satellite" ? null : "satellite"))}
               >
                 <span className={s.fdropLabel}>Satellite</span>
-                <span className={s.fdropVal}>{satDisplayVal}</span>
+                {satIds === null && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
                 <div className={s.fdropInner}>
+                  {/* matches availability Explorer.tsx:886-901 */}
+                  <button
+                    type="button"
+                    className={s.fsatItem}
+                    aria-pressed={satIds === null}
+                    onClick={() => {
+                      if (satIds !== null) {
+                        navigate({ ...view, satellitesOff: selectAll(), event: null });
+                      }
+                    }}
+                  >
+                    <u>All</u>
+                  </button>
                   <div className={s.fsatRow}>
                     {visibleSats.map((sat) => {
                       const isOff = view.satellitesOff.has(sat);
@@ -1004,41 +1116,94 @@ export default function Explorer({ data }: { data: ExplorerData }) {
               </div>
             </div>
 
-            {/* Search */}
-            <div className={`${s.inline} ${s.inlineSearch}`}>
-              <Search size={13} aria-hidden />
-              <input
-                id="ef-search"
-                className={s.inlineInput}
-                type="search"
-                placeholder="Search"
-                aria-label="Search events"
-                value={view.q}
-                onChange={(e) => navigate({ ...view, q: e.target.value, event: null }, "replace")}
-              />
+            {/* Search + Reset — always wrap together */}
+            <div className={s.searchReset}>
+              <div className={`${s.inline} ${s.inlineSearch}`}>
+                <Search size={13} aria-hidden />
+                <input
+                  id="ef-search"
+                  className={s.inlineInput}
+                  type="search"
+                  placeholder="Search"
+                  aria-label="Search events"
+                  value={view.q}
+                  onChange={(e) => navigate({ ...view, q: e.target.value, event: null }, "replace")}
+                />
+              </div>
+              <a
+                href={withBasePath(viewHref(resetView(view), data.now))}
+                className={s.reset}
+                onClick={(e) => {
+                  if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    navigate(resetView(view));
+                    setOpenFilter(null);
+                  }
+                }}
+              >
+                Reset
+              </a>
             </div>
 
           </div>
-          {dirty && (
-            <button
-              type="button"
-              className={s.reset}
-              onClick={() => {
-                navigate({
-                  ...view,
-                  typesOff: new Set(),
-                  missionsOff: new Set(),
-                  satellitesOff: new Set(),
-                  q: "",
-                  event: null,
-                });
-                setOpenFilter(null);
-              }}
-            >
-              <RotateCcw size={12} aria-hidden /> Reset
-            </button>
-          )}
         </div>
+
+        {/* Filter summary row: shown only when at least one dropdown is partial */}
+        {/* matches availability Explorer.tsx:1035-1073 */}
+        {(typeIds !== null || missionIds !== null || satIds !== null) && (
+          <div className={s.fsummary} aria-live="polite">
+            {typeIds !== null && (
+              <span className={s.fsummaryItem}>
+                <span className={s.fdropLabel}>Event type:</span>
+                <span className={s.fsummaryChips}>
+                  {typeIds.length === 0 ? (
+                    <span className={s.fdropVal}>none</span>
+                  ) : (
+                    typeIds.map((c) => (
+                      <span key={c} className={s.fsummaryChip}>
+                        <i aria-hidden style={{ background: CATEGORY_COLOR[c] }} />
+                        <span className={s.fdropVal}>{c}</span>
+                      </span>
+                    ))
+                  )}
+                </span>
+              </span>
+            )}
+            {missionIds !== null && (
+              <span className={s.fsummaryItem}>
+                <span className={s.fdropLabel}>Mission:</span>
+                <span className={s.fsummaryChips}>
+                  {missionIds.length === 0 ? (
+                    <span className={s.fdropVal}>none</span>
+                  ) : (
+                    missionIds.map((m) => (
+                      <span key={m} className={s.fsummaryChip}>
+                        <i aria-hidden style={{ background: EVENTS_MISSION_COLOR[m] }} />
+                        <span className={s.fdropVal}>{MISSION_DISPLAY[m]}</span>
+                      </span>
+                    ))
+                  )}
+                </span>
+              </span>
+            )}
+            {satIds !== null && (
+              <span className={s.fsummaryItem}>
+                <span className={s.fdropLabel}>Satellite:</span>
+                <span className={s.fsummaryChips}>
+                  {satIds.length === 0 ? (
+                    <span className={s.fdropVal}>none</span>
+                  ) : (
+                    satIds.map((sat) => (
+                      <span key={sat} className={s.fsummaryChip}>
+                        <span className={s.fdropVal}>{sat}</span>
+                      </span>
+                    ))
+                  )}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Calendar */}
         <div className={s.calRow}>
@@ -1124,7 +1289,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
         {(() => {
           if (drawerSnap) {
             return (
-              <DayManifest dayEvents={drawerSnap.dayEvents} selectedId={drawerSnap.selectedId} onSelect={selectEventId} />
+              <DayManifest key={drawerSnap.dayEvents[0]?.startDate} dayEvents={drawerSnap.dayEvents} selectedId={drawerSnap.selectedId} onSelect={selectEventId} shouldFocusRef={shouldFocusDrawerRef} drawerTriggerRef={drawerTriggerRef} />
             );
           }
           if (openDay !== null)

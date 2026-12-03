@@ -58,7 +58,9 @@
 }
 
 @media (max-width: 900px) {
-  .counter { width: clamp(130px, 44vw, 200px); }
+  .counter { width: clamp(90px, 22vw, 200px); }
+  /* §13: satellite column narrower at iPad and below. */
+  .split { grid-template-columns: 32% 68%; }
 }
 
 /* Filter toolbar: one centred wrapping row, 49 px line. §3, Decision 1. */
@@ -124,10 +126,19 @@ details[open] .fdropHead .fdropLabel {
   color: color-mix(in srgb, var(--text) 92%, transparent);
 }
 
-/* Chevron: static, no rotation (Decision 3 — DA behaviour wins over §3.1 prototype value). */
+/* Chevron rotates 0° → 180° on details[open] (matches platform convention). */
 .fdropHead svg {
   flex-shrink: 0;
   color: color-mix(in srgb, var(--text) 85%, transparent);
+  transition: transform 0.3s ease;
+}
+
+details[open] > .fdropHead svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdropHead svg { transition: none; }
 }
 
 /* In-flow body: grid-template-rows 0fr → 1fr animates height without a fixed max-height.
@@ -186,6 +197,8 @@ details[open] .fdropBody {
 }
 
 .frangeBtn {
+  display: flex;
+  align-items: center;
   height: 49px;
   min-height: 49px;
   padding: 0 1px;
@@ -249,6 +262,24 @@ details[open] .fdropBody {
 
 .searchInput::-webkit-search-cancel-button {
   filter: invert(0.6);
+}
+
+/* Reset link: same as availability .freset. */
+.freset {
+  display: flex;
+  align-items: center;
+  height: 49px;
+  padding: 1px 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text);
+  transition: color 0.2s ease;
 }
 
 /* Two-area split: satellite (lcol) | timeline (proc) in overview,
@@ -990,7 +1021,7 @@ details[open] .fdropBody {
   padding: 0;
   border: 0;
   background: none;
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: color-mix(in srgb, var(--text) 85%, transparent);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.2em;
@@ -1249,10 +1280,12 @@ details[open] .fdropBody {
 
   .sheet { padding-left: 12px; }
 
+  /* DEVOCS-219 ITEM D: detail replaces the timeline while a release is open (≤1080px). */
   .split.focus {
     grid-template-columns: 100%;
-    grid-template-areas: "proc" "detail";
+    grid-template-areas: "detail";
   }
+  .split.focus .procpane { display: none; }
 
   /* In the stacked focus layout, hide the satellite entirely (no space for it). */
   .split.focus .lcol { display: none; }
@@ -1262,15 +1295,56 @@ details[open] .fdropBody {
   .split.focus .detailpane {
     padding: 4px 0 48px 0;
   }
+
+  /* scrollIntoView offset: keep the fixed nav (--nav-h = 68px) clear. */
+  .detailpane { scroll-margin-top: var(--nav-h); }
+  .procpane   { scroll-margin-top: var(--nav-h); }
 }
 
 @media (max-width: 640px) {
-  .split { grid-template-columns: 34% 66%; }
+  /* §13 / DEVOCS-219: stack timeline above satellite at mobile. */
+  .split {
+    grid-template-columns: 100%;
+    grid-template-areas: "proc" "lcol";
+  }
 
-  /* §13: satellite column right padding 10 px at ≤640. */
-  .lcol { padding-right: 10px; }
+  .lcol { margin-top: 16px; padding-right: 0; }
+
+  /* Smaller satellite below the timeline at mobile. */
+  .orbit { width: clamp(100px, 28vw, 160px); }
 
   .sheet { padding-left: 4px; }
+
+  /* Two per row: half the container, capped at the old 200px max (column-gap is 0). */
+  .counter { width: min(50%, 200px); }
+
+  /* Filter bar: single column at mobile. */
+  .filters { justify-content: flex-start; }
+  .fdrop { width: 100%; }
+  .frange { width: 100%; }
+  .search { flex: 1; width: auto; }
+
+}
+
+/* Filter bar: iPad two-row aligned grid (641px–999px).
+   At ≥1000px the flex default fits all five controls in one row.
+   The auto middle column sizes to .frange (~100 px); column-gap 26px and row-gap 2px
+   come from the base .filters { gap: 2px 26px } which applies in grid too. */
+@media (min-width: 641px) and (max-width: 999px) {
+  .filters {
+    display: grid;
+    grid-template-columns: 220px auto 220px;
+    justify-content: center;
+    align-items: start;
+  }
+  .search {
+    grid-column: 1 / 3;
+    width: auto;
+  }
+  .freset {
+    grid-column: 3;
+    justify-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
