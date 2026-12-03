@@ -977,3 +977,18 @@ convention on this page where "dimmed" means excluded by a filter (filter chips 
 change; no TSX edits. Deliberate deviation from the prototype (team instruction: adapt, not copy).
 **Consequences.** Computed contrast of the title at 0.75 is ~10:1 on dark — above WCAG AA. The
 0.25 gap from the selected occurrence (1.0) is enough to signal which one is active.
+
+## 2026-12-03 — Places for geographical search: one Natural Earth index, intersected by query (DEVOCS-287)
+
+**Context.** The chatbot must answer "datatakes over Germany between 20 and 25 July 2026". The
+plan footprints (`senti-footprint`) carry coordinates, not place names. The project manager: the
+chatbot reads OpenSearch and performs the intersection; Sentiboard stores the places.
+**Decision.** One index `senti-geo-place` for countries (outline) and cities (point), `geometry` as
+geo_shape, loaded once by `load_geo_places.py` from Natural Earth v5.1.2 (public domain): countries
+at 1:50m (finer outlines make Russia or Canada heavy for little gain), 7342 populated places.
+Country id = `ADM0_A3` (always set; `ISO_A3` is `-99` for France or Norway), city id `city-<ne_id>`.
+No footprint enrichment (no `countries` field computed at collect time): the intersection is a
+query, `indexed_shape` on the place id, so no collector compute and no reload when places change.
+**Consequences.** A one-off load per cluster, not a collector. The chatbot needs read on both
+indices and the query form (mapping `_meta`, README). Revisit with an enrichment step if the
+chatbot cannot build geo_shape queries.

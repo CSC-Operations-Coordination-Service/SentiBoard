@@ -2,6 +2,23 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Geographical search for the chatbot (DEVOCS-287, 2026-12-03, branch `feature/DEVOCS-287-Geographical-Data-Search`)
+
+Done: `senti-geo-place` template and `load_geo_places.py` (Natural Earth v5.1.2: 242 countries,
+7342 cities). Loaded locally without a rejected shape; the plans over Germany (indexed shape `DEU`)
+in a week answer in ~90 ms. Open:
+
+- **Load on dev/OER** (`setup_indices.py --apply`, then the loader; README).
+- **Footprint history:** one replay of the plan collectors from 2025-04 (S2) and 2026-02 (S1), the
+  oldest files still on the ESA pages, so that a question on July 2026 has plans to match.
+- **Chatbot:** read access on `senti-footprint` and `senti-geo-place` for its account, and how it
+  learns the indices (mapping `_meta` holds a description and the query).
+- **Plan revisions duplicate datatakes:** ESA renumbers a datatake between plan files and both ids
+  stay in `senti-footprint` (seen: S1C 85261 and 85265, same start and stop). Joined with the CDS
+  indices by datatake id only the real one matches. Fix if needed: id from satellite + observation
+  start in `collector/acquisition-plans.json` (then reload).
+- Plans cover S1/S2 only (no ESA plan files for S3/S5P).
+
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
 Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the same day: backend
