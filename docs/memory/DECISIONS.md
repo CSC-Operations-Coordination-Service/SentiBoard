@@ -992,3 +992,29 @@ to the panel rows.
 **Consequences.** The panel has 13 rows. To restore, add the rows back to the `rows` array in
 `DatatakePanel.tsx` once a real data source exists. Supersedes the "pending backend answers"
 note in the earlier DECISIONS entry (l.883–886); leave that entry unchanged.
+
+## 2026-12-03 — Data Availability: slices fetched in parallel, `/datatake/` pages dumped in one pass
+
+**Context.** On OER with real data (a copy of the production `cds-*`, about 39,000 datatakes over
+the page's three-month window), a cold load of `/availability` took about 16 s of backend time,
+measured from the frontend's node: 41 `/datatake/` requests one after another, i.e. 3 window builds
+of ~3.2 s (OpenSearch scan + status rules), ~0.1 s per cached page of 1000, and about one 0.75 s
+pause per slice (garbage collection; the backend process sits at ~457 of its 512 MiB). The page's
+`"use cache"` hides this for an hour after a load, so the first visitor after an idle hour or a
+frontend restart (every deploy) waits.
+
+**Decision.**
+- Frontend `features/availability/data.ts`: the slices are fetched with `Promise.all`, each still
+  page by page. The backend's window cache is per window, so three windows build side by side.
+- Backend `interface/routes.py`, `/datatake/` only: the page is validated from the domain
+  dataclasses by attribute and dumped to JSON in one pass by a `TypeAdapter(List[Datatake])`, and
+  returned as a `Response`. Before, each datatake went through `model_validate(asdict(d))` and
+  FastAPI then validated and encoded the list again for `response_model`. `response_model` stays,
+  so the OpenAPI contract is unchanged. The JSON is identical: checked against a real page from
+  OER, and pinned by `test_datatake_page_is_the_schema_encoding`. The other routes return small
+  lists and keep the old path.
+
+**Consequences.** Three windows are now built at the same time, so the backend's peak memory is
+higher during a cold load; its limit is set by the deployment (csc-ocs-ansible). Not addressed:
+the page still sends the whole window to the browser (13.3 MB of HTML, 877 KB gzipped, for the
+default 7-day view), and the 3.2 s window build is not profiled. See HANDOFF.md.

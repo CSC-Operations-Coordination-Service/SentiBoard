@@ -41,11 +41,15 @@ async function loadDatatakes(dayKey: string): Promise<Datatake[]> {
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("datatakes");
 
-  const records = [];
-  for (const { from, to } of windowSlices(dayKey)) {
-    // One slice at a time: the backend builds each window once and pages it from memory.
-    records.push(...(await fetchAll("/datatake/", { date_from: from, date_to: to })));
-  }
+  // The slices in parallel, each still read page by page: the backend builds a slice's window
+  // once (OpenSearch scan, ~3 s for 31 days of real data on OER) and serves its pages from memory
+  // (60 s cache, one entry per window). One slice after another, those builds added up to ~16 s
+  // on a cold load; in parallel the wait is about one slice. Promise.all keeps the slice order.
+  const records = (
+    await Promise.all(
+      windowSlices(dayKey).map(({ from, to }) => fetchAll("/datatake/", { date_from: from, date_to: to })),
+    )
+  ).flat();
   const { datatakes, skipped } = adaptDatatakes(records);
   if (skipped.length) {
     log.warn(`${skipped.length} of ${records.length} datatakes have no satellite or times and are not shown`, {
