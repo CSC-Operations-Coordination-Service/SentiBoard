@@ -52,6 +52,20 @@
 
    /* Uppercase "mission" label treatment (SpaceX-like) */
    --track: 0.18em;
+
+   /* z-index layers — one scale for the whole app.
+      Raw values are only here; every consumer uses var(--z-*).
+      Exception: the events hover tooltip inline style in Explorer.tsx keeps
+      a literal 10000 and carries a comment pointing to --z-events-tip. */
+   --z-nav:            100;   /* sticky navigation bar  (global.css) */
+   --z-nav-sub:        110;   /* nav dropdown sub-menu  (global.css) */
+   --z-avail-sheet-bd: 9550;  /* availability bottom-sheet backdrop (≤480 px) */
+   --z-avail-sheet:    9600;  /* availability bottom-sheet panel   (≤480 px) */
+   --z-events-stage:   9990;  /* events full-screen zoom stage */
+   --z-events-scrim:   9998;  /* events day-view scrim */
+   --z-events-drawer:  9999;  /* events day-detail drawer */
+   --z-events-tip:    10000;  /* events hover tooltip (portalled to body) */
+   --z-chat:          10001;  /* chat widget: above all full-screen overlays */
 }
 
 /* -------------------- DARK (default) — Pure Black & Neon Outline -------------------- */

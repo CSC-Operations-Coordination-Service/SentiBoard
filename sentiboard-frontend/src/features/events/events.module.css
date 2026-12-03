@@ -1103,7 +1103,7 @@ select.control {
 /* Only rendered when a star is hovered/focused (React-controlled), so no display:none needed. */
 .tipEl {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-events-tip);
   pointer-events: none;
   white-space: nowrap;
   display: flex;
@@ -1208,7 +1208,7 @@ select.control {
   --mf-scrim: rgba(3, 5, 10, 0.62);
   position: fixed;
   inset: 0;
-  z-index: 9998;
+  z-index: var(--z-events-scrim);
   border: 0;
   padding: 0;
   background: var(--mf-scrim);
@@ -1233,7 +1233,7 @@ select.control {
   right: 0;
   bottom: 0;
   overflow: hidden;
-  z-index: 9999;
+  z-index: var(--z-events-drawer);
   width: min(46vw, 540px);
   /* dark-stage tokens whatever the page theme; the light block below swaps them */
   --mf-text: #ffffff;
@@ -1947,7 +1947,7 @@ select.control {
 .stage {
   position: fixed;
   inset: 0;
-  z-index: 9990; /* above the sticky nav, below the drawer (9999) */
+  z-index: var(--z-events-stage);
   min-height: 0;
   overflow: hidden;
   background: transparent;

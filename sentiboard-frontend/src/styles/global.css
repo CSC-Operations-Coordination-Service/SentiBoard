@@ -109,7 +109,7 @@ p b {
 .nav {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: var(--z-nav);
   height: var(--nav-h);
   display: flex;
   align-items: center;
@@ -254,7 +254,7 @@ p b {
   background: var(--bg-1);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  z-index: 110;
+  z-index: var(--z-nav-sub);
 }
 
 .nav-sub.open {

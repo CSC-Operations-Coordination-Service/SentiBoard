@@ -125,20 +125,29 @@ export default function ChatWidget() {
   }
 
   // Latest handlers for the native key listener, which is attached once.
-  const keyHandlers = useRef({ send, close });
+  const keyHandlers = useRef({ send, close, open });
   useEffect(() => {
-    keyHandlers.current = { send, close };
+    keyHandlers.current = { send, close, open };
   });
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const onKey = (e: KeyboardEvent) => {
-      e.stopPropagation(); // keep page shortcuts out of the widget, see the header
       if (e.key === "Escape") {
-        e.preventDefault();
-        keyHandlers.current.close();
-      } else if (
+        if (keyHandlers.current.open) {
+          // Panel open: consume Escape so page shortcuts (e.g. Events day view) don't fire.
+          e.stopPropagation();
+          e.preventDefault();
+          keyHandlers.current.close();
+        }
+        // Panel closed (focus on launcher): let Escape reach the page so it can
+        // close an underlying overlay such as the Events day view.
+        return;
+      }
+      // All other keys: stop propagation to keep page shortcuts ([, ], Enter) out of the widget.
+      e.stopPropagation();
+      if (
         e.key === "Enter" &&
         !e.shiftKey &&
         !e.isComposing &&

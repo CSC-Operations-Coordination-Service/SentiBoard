@@ -1262,7 +1262,7 @@
 .sheetBackdrop {
   position: fixed;
   inset: 0;
-  z-index: 9550;
+  z-index: var(--z-avail-sheet-bd);
   background: rgba(0, 0, 0, 0.55);
 }
 
@@ -1275,7 +1275,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 9600;
+  z-index: var(--z-avail-sheet);
   background: var(--bg-2);
   border-radius: 16px 16px 0 0;
   max-height: 70vh;

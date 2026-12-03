@@ -1,12 +1,16 @@
 /* Floating assistant (ChatWidget.tsx).
-   z-index 9500: above the nav (100/110) and page overlays (≤ 55), below the events
-   zoom stage, scrim and drawer (9990-10000), which are modal while open. */
+   z-index var(--z-chat) = 10001: above the nav (--z-nav-sub: 110), the
+   availability bottom-sheet (--z-avail-sheet: 9600) and the events full-screen
+   overlays (stage 9990, scrim 9998, drawer 9999), so the launcher and open panel
+   are reachable on every page. The events hover tooltip (--z-events-tip: 10000)
+   is pointer-events:none and hover-only, so it appearing below the chat panel
+   has no functional impact. */
 
 .root {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  z-index: 9500;
+  z-index: var(--z-chat);
   display: flex;
   flex-direction: column;
   align-items: flex-end;

@@ -1340,7 +1340,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
             left: tipLeft,
             top: tipTop,
             transform: tipFlip ? "translateX(calc(-100% - 28px))" : undefined,
-            zIndex: 10000,
+            zIndex: 10000, // --z-events-tip; kept literal (reading CSS vars from JS needs getComputedStyle)
           }}
           aria-hidden
         >
