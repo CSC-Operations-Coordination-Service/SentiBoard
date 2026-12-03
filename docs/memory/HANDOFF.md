@@ -651,7 +651,7 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-02)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-03)
 
 Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-219-frontend-bugs was merged):
 - **ec6946f** `src/features/availability/url-state.ts` header comment was wrong (said range 1|7|30|null, default 30); corrected to range 1|7|30|90|null, default 7. Docs only, no logic change.
@@ -660,6 +660,12 @@ Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-
   - Only the first 3 news items are visible by default (rows 4-5 hidden via CSS, still in DOM).
   - Open animation uses `Math.min(window.innerHeight - 140, cssMaxHeight)` so the panel never jumps on release (`NewsBar.tsx`); after open the inline `overflow` is cleared so CSS governs (`.listOpen`: `overflow: visible` on desktop/tablet, `overflow-y: auto` on phones).
   - Desktop/tablet layout unchanged.
+- **6ac040d** Acquisitions: changing the day on staging led to "Page not found" — the address got the base path twice (`/sentiboard/frontend/sentiboard/frontend/…`). `pushDayRef` used `router.push(acqViewHref(..., window.location.pathname))`; `router.push` adds `basePath` itself. Now `usePathname()` (app-relative). Only visible with a base path: reproduce locally with
+  `cd sentiboard-frontend && BASE_PATH=/sentiboard/frontend pnpm build && BASE_PATH=/sentiboard/frontend pnpm start`
+  then open `http://localhost:3000/sentiboard/frontend/acquisitions-globe`.
+- **010dcce** Swath and Downlink volume rows removed from the Acquisitions datatake panel (see DECISIONS.md 2026-12-03).
+
+Before a delivery, also check navigation with a BASE_PATH build (plain `pnpm dev` has no base path).
 
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
