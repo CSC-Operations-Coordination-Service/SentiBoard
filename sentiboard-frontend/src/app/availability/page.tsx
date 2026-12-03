@@ -12,19 +12,28 @@ import {
 import Explorer from "@/features/availability/Explorer";
 import AvailabilitySkeleton from "@/features/availability/AvailabilitySkeleton";
 import { getDatatakes } from "@/features/availability/data";
-import { computeDataWindow, fmtDate } from "@/features/availability/model";
+import { computeDataWindow } from "@/features/availability/model";
+import { parseView, viewDataRange } from "@/features/availability/url-state";
 import s from "@/features/availability/availability.module.css";
 
 // Not ported yet (docs/memory/HANDOFF.md). ROUTES.availability.ported = false.
 export const metadata = comingSoonMetadata(ROUTES.availability);
 
 // Async server component: opts into dynamic rendering via connection() so `now`
-// is the actual request time, not the build-time snapshot. getDatatakes() is cached per day.
-async function AvailabilityData() {
+// is the actual request time, not the build-time snapshot. Loads only the datatakes of the
+// view in the URL (range, offset or custom dates), cached per range; Explorer asks for another
+// range through router.push. The key remounts Explorer when the range changes, so its state
+// (view, zoom, animation) starts from the new URL and data.
+async function AvailabilityData({
+  searchParams,
+}: {
+  searchParams: PageProps<"/availability">["searchParams"];
+}) {
   await connection();
   const now = new Date();
-  const result = await getDatatakes(fmtDate(now));
   const { windowStart, windowLast } = computeDataWindow(now);
+  const range = viewDataRange(parseView(await searchParams), windowStart, windowLast);
+  const result = await getDatatakes(range.from, range.to);
   const notice = result.ok
     ? undefined
     : result.kind === "unreachable"
@@ -32,7 +41,10 @@ async function AvailabilityData() {
       : "Could not load datatake data.";
   return (
     <Explorer
+      key={`${range.from}/${range.to}`}
       datatakes={result.ok ? result.datatakes : []}
+      dataFrom={range.from}
+      dataTo={range.to}
       windowStart={windowStart}
       windowLast={windowLast}
       notice={notice}
@@ -40,7 +52,7 @@ async function AvailabilityData() {
   );
 }
 
-export default function Page() {
+export default function Page(props: PageProps<"/availability">) {
   return (
     <>
       <div className={s.headArt}>
@@ -57,7 +69,7 @@ export default function Page() {
         {/* AvailabilityData calls connection() so it renders per-request, not at build time.
             Explorer reads useSearchParams(); Suspense is required for PPR prerendering. */}
         <Suspense fallback={<AvailabilitySkeleton />}>
-          <AvailabilityData />
+          <AvailabilityData searchParams={props.searchParams} />
         </Suspense>
       </section>
     </>

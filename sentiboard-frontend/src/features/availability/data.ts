@@ -9,7 +9,7 @@ import { fetchAll } from "@/lib/api/paginate";
 import { logger } from "@/lib/log";
 import { DAY_MS } from "@/lib/missions";
 import { adaptDatatakes } from "./adapter";
-import { computeDataWindow, type Datatake } from "./model";
+import type { Datatake } from "./model";
 
 export type DatatakesResult =
   | { ok: true; datatakes: Datatake[] }
@@ -20,13 +20,11 @@ const log = logger("availability");
 /** The backend serves at most 31 days per request. */
 const MAX_SLICE_MS = 31 * DAY_MS;
 
-/** The page's window for `dayKey` (YYYY-MM-DD, UTC) as [from, to) ISO strings, cut into slices
- *  the backend accepts: three months back to the end of tomorrow (model.ts computeDataWindow). */
-export function windowSlices(dayKey: string): { from: string; to: string }[] {
-  const { windowStart, windowLast } = computeDataWindow(new Date(`${dayKey}T12:00:00Z`));
-  const end = windowLast.getTime() + 1000; // windowLast is 23:59:59 → exclusive midnight
+/** [from, to) (ISO strings) cut into contiguous slices the backend accepts. None when empty. */
+export function rangeSlices(from: string, to: string): { from: string; to: string }[] {
+  const end = Date.parse(to);
   const slices: { from: string; to: string }[] = [];
-  for (let t = windowStart.getTime(); t < end; t += MAX_SLICE_MS) {
+  for (let t = Date.parse(from); t < end; t += MAX_SLICE_MS) {
     slices.push({
       from: new Date(t).toISOString(),
       to: new Date(Math.min(t + MAX_SLICE_MS, end)).toISOString(),
@@ -35,19 +33,23 @@ export function windowSlices(dayKey: string): { from: string; to: string }[] {
   return slices;
 }
 
-async function loadDatatakes(dayKey: string): Promise<Datatake[]> {
+async function loadDatatakes(from: string, to: string): Promise<Datatake[]> {
   "use cache";
   // Statuses move (PROCESSING → PUBLISHED) within hours: refresh as the other data pages do.
+  // Keyed by the range: the default view (last 7 days) is one entry per day for every visitor.
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("datatakes");
 
-  // The slices in parallel, each still read page by page: the backend builds a slice's window
-  // once (OpenSearch scan, ~3 s for 31 days of real data on OER) and serves its pages from memory
-  // (60 s cache, one entry per window). One slice after another, those builds added up to ~16 s
-  // on a cold load; in parallel the wait is about one slice. Promise.all keeps the slice order.
+  // Only the view's range (url-state.ts viewDataRange), not the whole three-month window: about
+  // 3,300 datatakes for the default 7 days instead of ~39,000 (13 MB of HTML on OER, 2026-12-03).
+  // A range longer than 31 days is read in slices, in parallel, each page by page: the backend
+  // builds a slice once (OpenSearch scan, ~3 s for 31 days of real data on OER) and serves its
+  // pages from memory (60 s cache). Promise.all keeps the slice order.
   const records = (
     await Promise.all(
-      windowSlices(dayKey).map(({ from, to }) => fetchAll("/datatake/", { date_from: from, date_to: to })),
+      rangeSlices(from, to).map((slice) =>
+        fetchAll("/datatake/", { date_from: slice.from, date_to: slice.to }),
+      ),
     )
   ).flat();
   const { datatakes, skipped } = adaptDatatakes(records);
@@ -59,10 +61,11 @@ async function loadDatatakes(dayKey: string): Promise<Datatake[]> {
   return datatakes;
 }
 
-/** Every datatake of the page's window, or the reason they could not be loaded. Never throws. */
-export async function getDatatakes(dayKey: string): Promise<DatatakesResult> {
+/** Every datatake whose observation starts in [from, to) (ISO strings), or the reason they could
+ *  not be loaded. Never throws. */
+export async function getDatatakes(from: string, to: string): Promise<DatatakesResult> {
   try {
-    return { ok: true, datatakes: await loadDatatakes(dayKey) };
+    return { ok: true, datatakes: await loadDatatakes(from, to) };
   } catch (err) {
     log.error("could not load datatakes", { err });
     if (err instanceof ApiError) return { ok: false, kind: err.kind, message: err.message };

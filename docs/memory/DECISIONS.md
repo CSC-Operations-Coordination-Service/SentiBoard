@@ -1018,3 +1018,31 @@ frontend restart (every deploy) waits.
 higher during a cold load; its limit is set by the deployment (csc-ocs-ansible). Not addressed:
 the page still sends the whole window to the browser (13.3 MB of HTML, 877 KB gzipped, for the
 default 7-day view), and the 3.2 s window build is not profiled. See HANDOFF.md.
+
+## 2026-12-03 — Data Availability loads only the selected range
+
+**Context.** The page loaded the whole three-month window whatever range was selected and filtered
+it in the browser: ~39,000 datatakes, 13.3 MB of HTML (877 KB gzipped) for the default 7-day view,
+and a cold load of 13 s on OER after the parallel slices above. The plan (features/data-availability-plan.md,
+"Server-side date filtering is mandatory") already called for the server to filter by date.
+
+**Decision.**
+- `url-state.ts` `viewDataRange(view, windowStart, windowLast)` gives the datatakes a view needs:
+  its strip's whole UTC days, clamped to the three-month data window, as [from, to) ISO strings.
+  `viewWindow` (was `computeWindow` in Explorer.tsx) moved there so the server and the Explorer
+  agree on the days.
+- `page.tsx` reads the view from `searchParams` and calls `getDatatakes(from, to)`. `data.ts` caches
+  per range (`"use cache"` keyed by the two strings; the default view is one entry per day for every
+  visitor) and still reads ranges over 31 days in parallel slices.
+- The Explorer gets `dataFrom` / `dataTo`. A view change whose range is inside them (a filter, a
+  shorter range, the search, a pick, a pager step into loaded days) stays client-side with
+  `history.pushState`, as before. One that needs other days goes through `router.push` in a
+  transition: the KPIs and strips keep the old view dimmed (`.dataPending`) and the toolbar shows the
+  requested range until the server answers. `page.tsx` keys the Explorer by the range, so it remounts
+  with the new URL and data.
+
+**Consequences.** Default view on OER: 3,314 datatakes, 93 KB gzipped. Widening the range (7D → 30D)
+costs one server round trip; narrowing it does not. The 3M view still loads three slices, as before.
+Without JavaScript every toolbar link is a full navigation, and the server renders the requested
+range. Checked in headless Chromium against the OER backend through a local build (no console error;
+server requests only when the range widens; Back/Forward without a request).

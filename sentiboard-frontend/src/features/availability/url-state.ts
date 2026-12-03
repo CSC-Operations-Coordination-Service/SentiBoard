@@ -15,7 +15,7 @@
    Decision #14: DELAYED is mapped to Processing before reaching the UI; this module only knows
    the five display statuses. */
 
-import { MISSION_ORDER, STATUS_ORDER, type MissionId, type Status } from "./model";
+import { DAY_MS, MISSION_ORDER, STATUS_ORDER, daysOf, type MissionId, type Status } from "./model";
 import { type ParamSource, reader, parseOffSet } from "@/lib/url-params";
 
 export type RangeId = 1 | 7 | 30 | 90;
@@ -140,4 +140,55 @@ export function clampCustomRange(
   const t = to > max ? max : to < min ? min : to;
   if (f > t) return { from: t, to: f };
   return { from: f, to: t };
+}
+
+/** The window a view shows, [from, to], as in the prototype: `range` days back from `windowLast`
+ *  shifted by `offset` days, three calendar months for 90, or the custom dates (a 30-day window
+ *  when one is missing). */
+export function viewWindow(view: AvailabilityView, windowLast: Date): { from: Date; to: Date } {
+  if (view.range === null) {
+    const to = view.customTo ? new Date(view.customTo + "T23:59:59Z") : windowLast;
+    const from = view.customFrom
+      ? new Date(view.customFrom + "T00:00:00Z")
+      : new Date(to.getTime() - 30 * DAY_MS);
+    return { from, to };
+  }
+  const to = new Date(windowLast.getTime() - view.offset * DAY_MS);
+  if (view.range === 90) {
+    const from = new Date(to);
+    from.setUTCMonth(from.getUTCMonth() - 3);
+    return { from, to };
+  }
+  return { from: new Date(to.getTime() - view.range * DAY_MS), to };
+}
+
+/** The datatakes a view needs, as [from, to) ISO strings: its strip domain (whole UTC days, the
+ *  same days as the axis and filterDatatakes) clamped to the data window [windowStart,
+ *  windowLast]. The server loads only this range; the Explorer compares it with the range it
+ *  holds to decide whether a view change needs the server. Empty (from = to) when the view lies
+ *  outside the data window. ISO strings so they can key the data cache. */
+export function viewDataRange(
+  view: AvailabilityView,
+  windowStart: Date,
+  windowLast: Date,
+): { from: string; to: string } {
+  const { from, to } = viewWindow(view, windowLast);
+  const days = daysOf(from, to);
+  const stripFrom = days.length ? days[0].getTime() : from.getTime();
+  const stripTo = days.length ? days[days.length - 1].getTime() + DAY_MS : from.getTime();
+  const lo = windowStart.getTime();
+  const hi = windowLast.getTime() + 1000; // windowLast is 23:59:59 → exclusive midnight
+  const f = Math.min(Math.max(stripFrom, lo), hi);
+  const t = Math.max(Math.min(stripTo, hi), f);
+  return { from: new Date(f).toISOString(), to: new Date(t).toISOString() };
+}
+
+/** True when the loaded range [dataFrom, dataTo) holds every datatake of `range`. */
+export function rangeCovered(
+  range: { from: string; to: string },
+  dataFrom: string,
+  dataTo: string,
+): boolean {
+  if (range.from === range.to) return true; // empty: nothing to load
+  return range.from >= dataFrom && range.to <= dataTo; // same ISO format: string order is time order
 }

@@ -2,7 +2,13 @@
 
 /* Interactive Data Availability explorer: toolbar, KPIs, strip bands, zoom, tooltip.
    Session 3: strips with folded bars, entrance animation, zoom, hover/focus tooltip.
-   Session 4 adds the datatake card; Session 5 replaces mock data with the real backend. */
+   Session 4 adds the datatake card; Session 5 replaces mock data with the real backend.
+
+   Data range: the server loads only the datatakes of the view's range (url-state.ts
+   viewDataRange), not the whole three-month window. A view change inside the loaded range (a
+   filter, a shorter range, the search, a pick) stays client-side with history.pushState; one that
+   needs other days goes through router.push, and the server renders the page with them. The page
+   remounts this component on a new range (key in page.tsx). DECISIONS.md 2026-12-03. */
 
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -12,6 +18,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  useTransition,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -46,8 +53,11 @@ import {
   RANGE_LABEL,
   clampCustomRange,
   parseView,
+  rangeCovered,
+  viewDataRange,
   viewHref,
   viewParams,
+  viewWindow,
   type AvailabilityView,
   type RangeId,
 } from "./url-state";
@@ -94,34 +104,6 @@ function Tip({ item }: { item: Datatake }): ReactNode {
       </div>
     </>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Window computation (matches the prototype's semantics)
-// ---------------------------------------------------------------------------
-
-function computeWindow(
-  view: AvailabilityView,
-  windowLast: Date,
-): { from: Date; to: Date } {
-  if (view.range === null) {
-    // Custom: use the stored dates (fall back to 30-day window if missing)
-    const to = view.customTo
-      ? new Date(view.customTo + "T23:59:59Z")
-      : windowLast;
-    const from = view.customFrom
-      ? new Date(view.customFrom + "T00:00:00Z")
-      : new Date(to.getTime() - 30 * DAY_MS);
-    return { from, to };
-  }
-  const to = new Date(windowLast.getTime() - view.offset * DAY_MS);
-  if (view.range === 90) {
-    const from = new Date(to);
-    from.setUTCMonth(from.getUTCMonth() - 3);
-    return { from, to };
-  }
-  const from = new Date(to.getTime() - view.range * DAY_MS);
-  return { from, to };
 }
 
 function toDateInput(d: Date): string {
@@ -255,11 +237,16 @@ type DropKey = "mission" | "status";
 
 export default function Explorer({
   datatakes,
+  dataFrom,
+  dataTo,
   windowStart,
   windowLast,
   notice,
 }: {
+  /** The datatakes of [dataFrom, dataTo) only (ISO strings, url-state.ts viewDataRange). */
   datatakes: Datatake[];
+  dataFrom: string;
+  dataTo: string;
   windowStart: Date;
   windowLast: Date;
   /** Shown in place of the strips when the data could not be loaded (degraded state). */
@@ -270,6 +257,10 @@ export default function Explorer({
   const [view, setView] = useState<AvailabilityView>(() =>
     parseView(searchParams),
   );
+  // A view whose days are not loaded yet: router.push in a transition. Until the server answers,
+  // the strips keep the current view (dimmed) and the toolbar shows the requested one.
+  const [isPending, startTransition] = useTransition();
+  const [pendingView, setPendingView] = useState<AvailabilityView | null>(null);
 
   // Dropdown state: one open at a time
   const [openDrop, setOpenDrop] = useState<DropKey | null>(null);
@@ -343,14 +334,24 @@ export default function Explorer({
   // Navigation
   // ---------------------------------------------------------------------------
 
-  const navigate = useCallback((next: AvailabilityView) => {
-    setView(next);
-    const qs = viewParams(next).toString();
-    const href = withBasePath(
-      qs ? `${AVAILABILITY_PATH}?${qs}` : AVAILABILITY_PATH,
-    );
-    history.pushState(null, "", href);
-  }, []);
+  const navigate = useCallback(
+    (next: AvailabilityView) => {
+      if (!rangeCovered(viewDataRange(next, windowStart, windowLast), dataFrom, dataTo)) {
+        setPendingView(next);
+        startTransition(() => {
+          router.push(viewHref(next), { scroll: false });
+        });
+        return;
+      }
+      setView(next);
+      const qs = viewParams(next).toString();
+      const href = withBasePath(
+        qs ? `${AVAILABILITY_PATH}?${qs}` : AVAILABILITY_PATH,
+      );
+      history.pushState(null, "", href);
+    },
+    [windowStart, windowLast, dataFrom, dataTo, router],
+  );
 
   // Animated navigation: sets animating=true (OK in event handler context) and restarts the
   // 900 ms turn-off timer so bars replay their entrance on the new view.
@@ -439,7 +440,7 @@ export default function Explorer({
   // ---------------------------------------------------------------------------
 
   const { from: winFrom, to: winTo } = useMemo(
-    () => computeWindow(view, windowLast),
+    () => viewWindow(view, windowLast),
     [view, windowLast],
   );
   const days = useMemo(() => daysOf(winFrom, winTo), [winFrom, winTo]);
@@ -611,10 +612,12 @@ export default function Explorer({
   const missionIds = selectedIds(MISSION_ORDER, view.missionsOff);
   const statusIds = selectedIds(STATUS_ORDER, view.statusesOff);
 
-  // Range heading and pager label
+  // Range heading and pager label: the requested view while its data loads
+  const shown = isPending && pendingView ? pendingView : view;
+  const shownWin = shown === view ? { from: winFrom, to: winTo } : viewWindow(shown, windowLast);
   const rangeHeading =
-    view.range === null ? RANGE_LABEL.custom : RANGE_LABEL[String(view.range)];
-  const pagerLabel = `${toDateInput(winFrom)} → ${toDateInput(winTo)}`;
+    shown.range === null ? RANGE_LABEL.custom : RANGE_LABEL[String(shown.range)];
+  const pagerLabel = `${toDateInput(shownWin.from)} → ${toDateInput(shownWin.to)}`;
 
   // Min/max for the date inputs
   const dateMin = toDateInput(dataStart);
@@ -680,7 +683,7 @@ export default function Explorer({
   return (
     <>
       {/* KPI counters — driven by URL state and mock data */}
-      <Reveal className={s.counters}>
+      <Reveal className={isPending ? `${s.counters} ${s.dataPending}` : s.counters}>
         <div className={s.counter}>
           <span className={s.counterV}>{notice ? "—" : kpiFmt(kpis.inRange)}</span>
           <span className={s.counterK}>Datatakes in range</span>
@@ -728,7 +731,7 @@ export default function Explorer({
                 }}
                 navigate={navigateWithAnim}
                 role="button"
-                aria-pressed={view.range === id}
+                aria-pressed={shown.range === id}
               >
                 {id === 90 ? "3M" : `${id}D`}
               </ViewLink>
@@ -743,7 +746,7 @@ export default function Explorer({
               }}
               navigate={navigateWithAnim}
               role="button"
-              aria-pressed={view.range === null}
+              aria-pressed={shown.range === null}
             >
               Custom
             </ViewLink>
@@ -754,7 +757,7 @@ export default function Explorer({
             Without JS: ‹ and › are <a href> links; disabled state is a <span> (non-navigable).
             Pager label button (📅) is JS-only (calls showPicker). Pager moves do NOT animate.
             Hidden in CUSTOM mode (view.range === null): FROM/TO row controls the range there. */}
-        {view.range !== null && <div className={s.pager}>
+        {shown.range !== null && <div className={s.pager}>
           {pagerPrevDisabled ? (
             <span
               className={s.pagerBtn}
@@ -803,7 +806,7 @@ export default function Explorer({
         </div>}
 
         {/* From / To — only visible in custom mode */}
-        {view.range === null && (
+        {shown.range === null && (
           <div className={s.fdates}>
             <label>
               <span className={s.fdate} style={{ "--lbl-w": "34px" } as CSSProperties}>
@@ -811,7 +814,7 @@ export default function Explorer({
                 <input
                   ref={fromInputRef}
                   type="date"
-                  value={view.customFrom ?? toDateInput(winFrom)}
+                  value={shown.customFrom ?? toDateInput(shownWin.from)}
                   min={dateMin}
                   max={dateMax}
                   onChange={(e) => onFromChange(e.target.value)}
@@ -831,7 +834,7 @@ export default function Explorer({
                 <span className={s.fdatesMicro}>To</span>
                 <input
                   type="date"
-                  value={view.customTo ?? toDateInput(winTo)}
+                  value={shown.customTo ?? toDateInput(shownWin.to)}
                   min={dateMin}
                   max={dateMax}
                   onChange={(e) => onToChange(e.target.value)}
@@ -1075,8 +1078,8 @@ export default function Explorer({
       )}
 
       {/* Strip bands: one per active mission, folded bars, shared axis */}
-      <Reveal className={s.panel}>
-        <div className={s.mapInner}>
+      <Reveal className={isPending ? `${s.panel} ${s.dataPending}` : s.panel}>
+        <div className={s.mapInner} aria-busy={isPending || undefined}>
           {datatakes.length === 0 ? (
             <div
               className={notice ? `${s.emptyData} ${s.emptyDataError}` : s.emptyData}
