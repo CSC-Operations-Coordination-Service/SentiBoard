@@ -2,35 +2,6 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
-## Events `day` param — Slice 2: chatbot wiring (2026-12-03, branch `feature/DEVOCS-263-chatbot-UI-integration`)
-
-Slice 1 (URL state) is done: `EventsView.day`, `parseDayParam`, `needsCanonicalisation`, `resolveView`,
-`viewParams`, and Explorer changes are merged. DECISIONS.md 2026-12-03.
-
-**Next — Slice 2:** wire `day` through the chatbot context pipeline. All three files are in
-`sentiboard-frontend/src/features/chat/`; do not change `src/features/events/` in this slice.
-
-1. **`page-context.ts`** (around line 68–82): after reading `v.event`, add `if (v.day) filters.day = v.day;`.
-   `v.day` is already parsed and validated by `parseView`/`resolveView`, no extra validation needed.
-
-2. **`context-filters.ts`** (around line 69): in the `events` case, after `if (v.event) out.event = v.event;`,
-   add `if (v.day) out.day = v.day;`.
-
-3. **`page-link.ts`** (around line 63, in the `events` case): add
-   `setIf(p, "day", parseDayParam(attrs.day ?? null));`
-   Import `parseDayParam` from `@/features/events/url-state`.
-   This validates the chatbot-supplied day before putting it in the URL — `parseDayParam` rejects
-   impossible dates and non-ISO formats; `setIf` skips null.
-
-4. **`context-filters.test.ts`** (round-trip tests): add cases for `day` in the events filter output.
-
-5. **`page-link.test.ts`**: add cases for `day` in `buildPageLink` events output.
-
-**Browser checklist for Slice 2** (use OER or dev with VPN):
-- Chatbot on the Events page with a day open → context JSON contains `day: "YYYY-MM-DD"`.
-- Chatbot generates a `<page-link page="events" day="2023-04-10">` → link opens `/events?day=2023-04-10`.
-- Chatbot with invalid `day="2026-02-30"` in the link → day silently dropped from the URL.
-
 ## Data Availability slow on a cold load (2026-12-03)
 
 Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,

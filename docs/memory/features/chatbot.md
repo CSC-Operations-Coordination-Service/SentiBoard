@@ -38,7 +38,7 @@ URL-state parser, missions normalised to `S1|S2|S3|S5P`:
 | Page                | filters                                                                         | selection  |
 | ------------------- | ------------------------------------------------------------------------------- | ---------- |
 | processors          | mission, range, baseline, search                                                | `release`  |
-| events              | year, month, categories_off, missions_off, satellites_off, search               | `event`    |
+| events              | year, month, categories_off, missions_off, satellites_off, search, day (UTC YYYY-MM-DD, only when a day is open) | `event`    |
 | acquisitions (both) | satellite (`all`), mission, day (today UTC by default)                          | `datatake` |
 | availability        | range_days (`custom`), offset_days, from/to, missions_off, statuses_off, search | `datatake` |
 | others              | —                                                                               | —          |
@@ -123,8 +123,9 @@ Source: SERCO's "SentiBoard Assistant - UI reference" + our spec
 
 ### To do
 
-- [ ] Events: `day` URL filter, set when an event or day is selected; in page context and links.
-      Start from the current `features/events/url-state.ts` (changed on develop).
+- [x] Events: `day` URL filter wired to page context and page-link (Slice 2, 2026-12-03,
+      `feature/DEVOCS-263-chatbot-UI-integration`). **Pending SERCO confirmation** before they
+      generate Events links with the `day` field — not yet in their OpenAPI spec.
 - [ ] News page (new on develop): add `news` to the page-link table (no filters; its only URL param
       is pagination) and to `LINKABLE` in `page-link.ts`; tell SERCO.
 - [ ] `page-context.ts`: filters in the link vocabulary.

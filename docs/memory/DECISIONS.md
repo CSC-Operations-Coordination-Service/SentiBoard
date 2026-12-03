@@ -1120,3 +1120,24 @@ so Back/Forward could not reopen a day drawer and the chatbot (Slice 2) could no
 - Filter toggles now also update the drawer content immediately (client-side, no round-trip).
 - `close()` push creates a Back entry; the old `history.replaceState` in `close()` is removed.
 
+
+## 2026-12-03 — Events: `day` URL param (Slice 2 of 2 — chatbot wiring)
+
+**Context.** Slice 1 landed `day: string | null` in `EventsView` and `parseDayParam` /
+`yearMonthFromDay` in `url-state.ts`. Slice 2 wires `day` through the two chatbot context
+pipelines and the page-link builder.
+**Decision.**
+- `page-context.ts` (current contract): adds `...(v.day && { day: v.day })` to the events
+  `filters` object alongside `year`/`month`. Safe: `SentiBoardContext.filters` is
+  `additionalProperties: true` (`api/chatbot-openapi.json`).
+- `context-filters.ts` (next contract, positive-list vocabulary): adds `if (v.day) out.day = v.day;`
+  after the existing `event` field.
+- `page-link.ts` events case: accepts `attrs.day`; validates with `parseDayParam`; when valid,
+  sets `day`, `year`, and `month` derived from day via `yearMonthFromDay` (overriding any
+  `attrs.year`/`attrs.month`); when invalid, drops silently and falls back to `attrs.year`/`attrs.month`.
+  `year`/`month` are included alongside `day` so the URL is self-describing and consistent with
+  what `viewParams` writes for a date in a past year/month.
+- Field name `day` mirrors the acquisitions page. **Pending SERCO confirmation** before they
+  generate Events links with this field (noted in `features/chatbot.md`).
+**Consequences.** When the user has a day open on the Events page and sends a chat message, the
+context includes the open day. Chatbot-generated links can open a specific day on the Events page.
