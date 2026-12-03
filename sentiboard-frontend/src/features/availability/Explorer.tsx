@@ -45,6 +45,7 @@ import {
   DEFAULT_VIEW,
   RANGE_LABEL,
   clampCustomRange,
+  computeWindow,
   parseView,
   viewHref,
   viewParams,
@@ -97,33 +98,6 @@ function Tip({ item }: { item: Datatake }): ReactNode {
 }
 
 // ---------------------------------------------------------------------------
-// Window computation (matches the prototype's semantics)
-// ---------------------------------------------------------------------------
-
-function computeWindow(
-  view: AvailabilityView,
-  windowLast: Date,
-): { from: Date; to: Date } {
-  if (view.range === null) {
-    // Custom: use the stored dates (fall back to 30-day window if missing)
-    const to = view.customTo
-      ? new Date(view.customTo + "T23:59:59Z")
-      : windowLast;
-    const from = view.customFrom
-      ? new Date(view.customFrom + "T00:00:00Z")
-      : new Date(to.getTime() - 30 * DAY_MS);
-    return { from, to };
-  }
-  const to = new Date(windowLast.getTime() - view.offset * DAY_MS);
-  if (view.range === 90) {
-    const from = new Date(to);
-    from.setUTCMonth(from.getUTCMonth() - 3);
-    return { from, to };
-  }
-  const from = new Date(to.getTime() - view.range * DAY_MS);
-  return { from, to };
-}
-
 function toDateInput(d: Date): string {
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");

@@ -15,7 +15,7 @@
    Decision #14: DELAYED is mapped to Processing before reaching the UI; this module only knows
    the five display statuses. */
 
-import { MISSION_ORDER, STATUS_ORDER, type MissionId, type Status } from "./model";
+import { MISSION_ORDER, STATUS_ORDER, DAY_MS, type MissionId, type Status } from "./model";
 import { type ParamSource, reader, parseOffSet } from "@/lib/url-params";
 
 export type RangeId = 1 | 7 | 30 | 90;
@@ -124,6 +124,31 @@ export const RANGE_LABEL: Record<string, string> = {
   "90": "Last 3 months",
   custom: "Custom range",
 };
+
+/**
+ * Resolve the effective display window for a given view and the data endpoint's last date.
+ * Extracted here (from Explorer.tsx) so it can be reused in context-filters without drift.
+ */
+export function computeWindow(
+  view: AvailabilityView,
+  windowLast: Date,
+): { from: Date; to: Date } {
+  if (view.range === null) {
+    const to = view.customTo ? new Date(view.customTo + "T23:59:59Z") : windowLast;
+    const from = view.customFrom
+      ? new Date(view.customFrom + "T00:00:00Z")
+      : new Date(to.getTime() - 30 * DAY_MS);
+    return { from, to };
+  }
+  const to = new Date(windowLast.getTime() - view.offset * DAY_MS);
+  if (view.range === 90) {
+    const from = new Date(to);
+    from.setUTCMonth(from.getUTCMonth() - 3);
+    return { from, to };
+  }
+  const from = new Date(to.getTime() - view.range * DAY_MS);
+  return { from, to };
+}
 
 /**
  * Clamp a custom date range to [min, max] and guarantee from ≤ to.
