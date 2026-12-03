@@ -2,6 +2,17 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Chatbot — next contract agreed with SERCO, not implemented (2026-12-03, branch `feature/DEVOCS-263-chatbot-UI-integration`)
+
+Details and to-do list: [features/chatbot.md](features/chatbot.md), "Next contract". Branch merged
+with develop on 2026-12-03 (1148 tests, type-check, lint clean). Waiting on:
+
+- **Giulia:** keep `<tabular>` / `<temporal-plot>` widgets (SERCO, MVP use cases) or Markdown tables
+  only (her system prompt)?
+- **Friday meeting with SERCO:** who provides `displayed` (KPIs, selected item): UI or backend.
+- **SERCO:** new OpenAPI with `actions` and `<TYPE ref="n" />` markers; whether the chatbot can get
+  the SentiBoard event id.
+
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
 Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the same day: backend
@@ -81,8 +92,6 @@ Slice 4 complete. New files: `calendar-model.ts`, `calendar-model.test.ts`, `Eve
 
 Done and verified, see [features/chatbot.md](features/chatbot.md). Open:
 
-- **Markdown.** The chatbot answers in Markdown; the widget shows plain text, so `**bold**` appears
-  literally. Next step: a small Markdown renderer with sanitising (no raw HTML).
 - **Tables and calendars.** `GET /chat/data/{data_id}?request_id=…` returns `TabularDataResponse` /
   `EventCalendarDataResponse`; the `data_id` is **not** a field on `ChatResponse` — it is embedded in
   the marker text inside `ChatResponse.response` and already extracted by `parseResponse` (into
@@ -154,13 +163,10 @@ network calls. All lint/type-check/test/build checks pass.
 
 - **Streaming endpoint (SSE)** — progress events over a streaming endpoint are planned but the
   endpoint is not available yet (not in OpenAPI v0.1.5).
-- **Marker delimiter may change** — the `<tag ... />` form clashes with `<` in prose and math;
-  `###`-style delimiters are being discussed. When the delimiter changes, only
-  `src/features/chat/marker-syntax.ts` and `marker-syntax.test.ts` need updating.
-- **UI components** — tabular now done (Slice 2 above). Remaining: temporal-plot, count-histogram,
-  event-calendar, kpi-artifact.
-- **KaTeX** — `$…$` and `$$…$$` math in markdown segments passes through `parseResponse`
-  unchanged; a KaTeX integration step is needed before rendering.
+- **Marker form decided (2026-12-03):** `<TYPE ref="n" />` with arguments in `actions` (next contract,
+  see features/chatbot.md). Only `marker-syntax.ts` and its tests know the delimiter.
+- **UI components** — table, temporal-plot, count-histogram and event-calendar done (Slices 2–4).
+  Remaining: artifact-backed KPI (no schema yet).
 
 ## Acquisitions — backend routes and real-data wiring (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`)
 
