@@ -136,6 +136,11 @@ describe("acqViewHref", () => {
     const href = acqViewHref(DEFAULT_ACQ_VIEW, "/acquisitions-globe");
     expect(href).toBe("/acquisitions-globe");
   });
+
+  it("accepts the globe path with a day query param", () => {
+    const href = acqViewHref({ ...DEFAULT_ACQ_VIEW, day: "2026-12-01" }, "/acquisitions-globe");
+    expect(href).toBe("/acquisitions-globe?day=2026-12-01");
+  });
 });
 
 // ---------------------------------------------------------------------------

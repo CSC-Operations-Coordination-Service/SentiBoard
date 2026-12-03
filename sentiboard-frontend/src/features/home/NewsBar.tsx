@@ -43,15 +43,19 @@ export default function NewsBar({ items }: Props) {
 
     if (open) {
       el.style.cssText = "height:0px;opacity:0;overflow:hidden;transition:none";
+      // Read the CSS max-height (e.g. 60dvh resolved to px); "none" → NaN means no CSS cap.
+      const cssMaxPx = parseFloat(getComputedStyle(el).maxHeight);
+      const effectiveMax = isNaN(cssMaxPx)
+        ? window.innerHeight - 140
+        : Math.min(window.innerHeight - 140, cssMaxPx);
       if (prefersReduced) {
         const natural = el.scrollHeight;
-        const max = window.innerHeight - 140;
-        if (natural > max) {
-          el.style.height = `${max}px`;
+        if (natural > effectiveMax) {
+          el.style.height = `${effectiveMax}px`;
           el.style.overflowY = "auto";
         } else {
           el.style.height = "auto";
-          el.style.overflow = "visible";
+          el.style.overflow = ""; // clear; CSS .listOpen { overflow: visible } takes over
         }
         el.style.opacity = "1";
       } else {
@@ -59,21 +63,22 @@ export default function NewsBar({ items }: Props) {
           raf2Ref.current = requestAnimationFrame(() => {
             if (!isOpenRef.current) return;
             const natural = el.scrollHeight;
-            const max = window.innerHeight - 140;
-            const h = Math.min(natural, max);
-            el.style.overflowY = natural > max ? "auto" : "hidden";
+            const h = Math.min(natural, effectiveMax);
+            el.style.overflowY = natural > effectiveMax ? "auto" : "hidden";
             el.style.transition =
               "height 520ms cubic-bezier(.2,.7,.2,1),opacity 360ms ease";
             el.style.height = `${h}px`;
             el.style.opacity = "1";
-            // Once the height animation ends, switch to auto so <details> cards can grow
+            // Once the height animation ends, release to auto so <details> cards can grow.
+            // Clear inline overflow so CSS decides: .listOpen { overflow: visible } on
+            // desktop/tablet; phones get overflow-y: auto from the 640px media block.
             const onDone = (evt: TransitionEvent) => {
               if (evt.propertyName !== "height") return;
               el.removeEventListener("transitionend", onDone);
               cleanupRef.current = null;
               if (!isOpenRef.current) return;
               el.style.height = "auto";
-              el.style.overflow = "visible";
+              el.style.overflow = "";
               el.style.overflowY = "";
               el.style.transition = "";
             };

@@ -651,7 +651,22 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-11-30)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-03)
+
+Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-219-frontend-bugs was merged):
+- **ec6946f** `src/features/availability/url-state.ts` header comment was wrong (said range 1|7|30|null, default 30); corrected to range 1|7|30|90|null, default 7. Docs only, no logic change.
+- **df8b923** Home news panel no longer covers the screen on phones (≤640px).
+  - Panel capped at `60dvh` (60vh fallback) with `overflow-y: auto` on phones; was uncapped and pushed visible page content to 28 px (375px) / 4 px (320px). After fix: 198 / 175 px visible below.
+  - Only the first 3 news items are visible by default (rows 4-5 hidden via CSS, still in DOM).
+  - Open animation uses `Math.min(window.innerHeight - 140, cssMaxHeight)` so the panel never jumps on release (`NewsBar.tsx`); after open the inline `overflow` is cleared so CSS governs (`.listOpen`: `overflow: visible` on desktop/tablet, `overflow-y: auto` on phones).
+  - Desktop/tablet layout unchanged.
+- **6ac040d** Acquisitions: changing the day on staging led to "Page not found" — the address got the base path twice (`/sentiboard/frontend/sentiboard/frontend/…`). `pushDayRef` used `router.push(acqViewHref(..., window.location.pathname))`; `router.push` adds `basePath` itself. Now `usePathname()` (app-relative). Only visible with a base path: reproduce locally with
+  `cd sentiboard-frontend && BASE_PATH=/sentiboard/frontend pnpm build && BASE_PATH=/sentiboard/frontend pnpm start`
+  then open `http://localhost:3000/sentiboard/frontend/acquisitions-globe`.
+- **010dcce** Swath and Downlink volume rows removed from the Acquisitions datatake panel (see DECISIONS.md 2026-12-03).
+
+Before a delivery, also check navigation with a BASE_PATH build (plain `pnpm dev` has no base path).
+
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
@@ -741,9 +756,11 @@ DA known issues:
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
 Open follow-ups (not yet done):
 - **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
-  whether a real value will be added; drop the Swath row if no data exists.
+  whether a real value will be added; drop the Swath row if no data exists. — resolved
+  2026-12-03: row removed (no data, no backend answer); see DECISIONS.md.
 - **Downlink volume row in datatake panel.** No volume field in the pass index. Confirm whether
-  a volume field will be added; drop the row if no data exists.
+  a volume field will be added; drop the row if no data exists. — resolved 2026-12-03: row
+  removed (no data, no backend answer); see DECISIONS.md.
 - **Dropdown dot colours duplicated.** Status dot colours in the datatake dropdown are
   hard-coded hex strings that duplicate `STATUS_HEX`; replace with a reference.
 - **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.
