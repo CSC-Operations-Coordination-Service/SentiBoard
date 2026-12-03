@@ -5,6 +5,7 @@
 
 import { ROUTES } from "@/lib/routes";
 import { MISSIONS as EVENT_MISSIONS } from "@/features/events/model";
+import { parseDayParam, yearMonthFromDay } from "@/features/events/url-state";
 
 type Attrs = Record<string, string | undefined>;
 
@@ -53,8 +54,16 @@ export function buildPageLink(attrs: Attrs, basePath = ""): string | null {
       break;
 
     case "events": {
-      setIf(p, "year", attrs.year);
-      setIf(p, "month", attrs.month);
+      const day = parseDayParam(attrs.day ?? null);
+      if (day) {
+        const { year, month } = yearMonthFromDay(day);
+        p.set("day", day);
+        p.set("year", String(year));
+        p.set("month", String(month));
+      } else {
+        setIf(p, "year", attrs.year);
+        setIf(p, "month", attrs.month);
+      }
       setIf(p, "typesOff", offSet(list(attrs.categories), CATEGORIES));
       const missions = list(attrs.missions)?.map((m) => m.toLowerCase()) ?? null; // Events uses s1, s2…
       setIf(p, "missionsOff", offSet(missions, MISSIONS.map((m) => m.toLowerCase())));

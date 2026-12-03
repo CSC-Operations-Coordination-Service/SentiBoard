@@ -67,6 +67,7 @@ export function buildContextFilters(
       }
       if (v.q) out.search = v.q;
       if (v.event) out.event = v.event;
+      if (v.day) out.day = v.day;
       break;
     }
 

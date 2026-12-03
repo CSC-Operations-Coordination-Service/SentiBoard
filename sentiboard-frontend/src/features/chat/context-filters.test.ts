@@ -114,6 +114,26 @@ describe("round-trip — events", () => {
       event: "ANO-42",
     });
   });
+
+  it("day round-trips", () => {
+    expect(rt({ page: "events", day: "2026-11-03" })).toMatchObject({ day: "2026-11-03" });
+  });
+
+  it("day without year/month attrs uses day's year/month", () => {
+    const filters = rt({ page: "events", day: "2025-03-15" });
+    expect(filters).toMatchObject({ year: "2025", month: "3", day: "2025-03-15" });
+  });
+
+  it("day plus event round-trip", () => {
+    expect(rt({ page: "events", day: "2026-11-03", event: "ANO-42" })).toMatchObject({
+      day: "2026-11-03",
+      event: "ANO-42",
+    });
+  });
+
+  it("absent day is absent in output", () => {
+    expect(rt({ page: "events", year: "2025", month: "6" })).not.toHaveProperty("day");
+  });
 });
 
 // ---------------------------------------------------------------------------

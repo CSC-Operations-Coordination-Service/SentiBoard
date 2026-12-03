@@ -31,3 +31,36 @@ describe("buildPageLink", () => {
     expect(buildPageLink({ page: "news" }, "/sentiboard")).toBe("/sentiboard/news");
   });
 });
+
+describe("buildPageLink — events day", () => {
+  it("valid day sets day, year, and month derived from it", () => {
+    const url = buildPageLink({ page: "events", day: "2023-04-10" })!;
+    const q = new URL(url, "http://x").searchParams;
+    expect(q.get("day")).toBe("2023-04-10");
+    expect(q.get("year")).toBe("2023");
+    expect(q.get("month")).toBe("4");
+  });
+
+  it("impossible day is silently dropped; year/month attrs still used", () => {
+    const url = buildPageLink({ page: "events", day: "2026-02-30", year: "2026", month: "2" })!;
+    const q = new URL(url, "http://x").searchParams;
+    expect(q.has("day")).toBe(false);
+    expect(q.get("year")).toBe("2026");
+    expect(q.get("month")).toBe("2");
+  });
+
+  it("valid day overrides year/month attrs", () => {
+    const url = buildPageLink({ page: "events", day: "2023-04-10", year: "2026", month: "11" })!;
+    const q = new URL(url, "http://x").searchParams;
+    expect(q.get("day")).toBe("2023-04-10");
+    expect(q.get("year")).toBe("2023");
+    expect(q.get("month")).toBe("4");
+  });
+
+  it("day with event: both appear in the URL", () => {
+    const url = buildPageLink({ page: "events", day: "2023-04-10", event: "ANO-42" })!;
+    const q = new URL(url, "http://x").searchParams;
+    expect(q.get("day")).toBe("2023-04-10");
+    expect(q.get("event")).toBe("ANO-42");
+  });
+});

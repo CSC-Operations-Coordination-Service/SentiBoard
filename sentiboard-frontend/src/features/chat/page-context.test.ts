@@ -120,6 +120,21 @@ describe("buildPageContext — events", () => {
     });
     expect(c.selection).toEqual({ event: "ANO-42" });
   });
+
+  it("includes day in filters when a day is open", () => {
+    const c = ctx("/events?day=2026-11-03");
+    expect(c.filters?.day).toBe("2026-11-03");
+  });
+
+  it("does not include day when no day is selected", () => {
+    expect(ctx("/events").filters).not.toHaveProperty("day");
+  });
+
+  it("drops an impossible day and derives year/month from the remaining params", () => {
+    const c = ctx("/events?year=2025&month=4&day=2026-02-30");
+    expect(c.filters).not.toHaveProperty("day");
+    expect(c.filters?.year).toBe(2025);
+  });
 });
 
 describe("buildPageContext — acquisitions", () => {

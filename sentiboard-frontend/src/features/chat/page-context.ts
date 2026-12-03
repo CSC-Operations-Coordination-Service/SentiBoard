@@ -76,6 +76,7 @@ function pageState(id: PageId | null, params: URLSearchParams, now: Date): PageS
           categories_off: sorted(v.typesOff),
           missions_off: sorted([...v.missionsOff].map(normaliseMission)),
           satellites_off: sorted(v.satellitesOff),
+          ...(v.day && { day: v.day }),
           ...(v.q && { search: v.q }),
         },
         selection: v.event ? { event: v.event } : null,
