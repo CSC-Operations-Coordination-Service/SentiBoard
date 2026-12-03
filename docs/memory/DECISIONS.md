@@ -1078,3 +1078,45 @@ frontend restart (every deploy) waits.
 higher during a cold load; its limit is set by the deployment (csc-ocs-ansible). Not addressed:
 the page still sends the whole window to the browser (13.3 MB of HTML, 877 KB gzipped, for the
 default 7-day view), and the 3.2 s window build is not profiled. See HANDOFF.md.
+
+## 2026-12-03 — Events: `day` URL param (Slice 1 of 2 — URL state + drawer fix)
+
+**Context.** The Events page tracked the open day as `openDay: number | null` (1–31) in React
+state, derived from the last-loaded `data.dayEvents`. This made the day invisible to the URL,
+so Back/Forward could not reopen a day drawer and the chatbot (Slice 2) could not link to a day.
+
+**Decision.**
+- `EventsView` gains `day: string | null` (UTC `YYYY-MM-DD`). `parseDayParam` validates via a
+  `utcDateStr` round-trip (rejects impossible dates such as 2026-02-30). `yearMonthFromDay`
+  extracts year/month. `parseView` reads `?day=`; a valid `day` overrides `?year/month`. Legacy
+  `?showDayEvents=YYYY-MM-DD` now sets `day` (unchanged guard: only when year/month are absent;
+  `?day=` wins when both present). `viewParams` emits `day` + derived `year/month`; never writes
+  `showDayEvents`. `resolveView`: event found → `day = event.startDate`; event not found → keep
+  day, clear event. `resetView` clears day. `needsCanonicalisation` detects when
+  `history.replaceState` is needed (legacy param, event without day, year/month mismatch).
+- `Explorer`: `openDay` is a derived constant `view.day ? parseInt(view.day.slice(8,10), 10) : null`
+  (no state). `selectEventId` sets `day` from card's `startDate`. `close()` uses `navigate(push)` so
+  Back re-opens the drawer. `stepMonth` clears day and event without calling `close()` (avoids the
+  double-navigate bug from `close()` seeing stale `view`). Mount and searchParams effects
+  canonicalize via `history.replaceState`; guarded by `data.ok` to avoid a loop.
+- **Drawer content bug fix (also in this slice).** Two bugs introduced by the `day` param:
+  (a) the drawer showed unfiltered server data after a client-side filter toggle;
+  (b) a day URL with no events matching the filters caused `drawerSnap` to stay `null` → "Loading…"
+  forever. Fix: `page.tsx` loads the **whole day unfiltered** and adds `dayEventsFor: targetDay`
+  (the YYYY-MM-DD the server loaded for). `DaySnap` gains a `forDay` field. A new pure function
+  `drawerContent(snap, viewDay, viewEvent, visibleDayIds)` in `drawer-state.ts` returns a
+  discriminated union (`loading | events | empty`). Highlight comes from `view.event` (URL), not
+  the snapshot — `selectedId = view.event` if visible, otherwise `null`. The `[data]` effect sets
+  the snapshot unconditionally when `data.dayEventsFor !== null` (even when `dayEvents = []`), so
+  an empty day shows "No events on this day" rather than hanging on "Loading…". Client-side
+  `visibleDayIds` is a `useMemo` over `monthEvents` (= `filterEvents(cards, view)`) so a filter
+  toggle immediately updates the drawer without a server round-trip.
+
+**Consequences.**
+- Slice 2 (chatbot integration: `page-context.ts`, `context-filters.ts`, `page-link.ts`) can now
+  read and write `day` from `EventsView`. See HANDOFF.md.
+- Back/Forward correctly restores the open day drawer.
+- `showDayEvents` legacy URLs are rewritten to `?day=` on first load via `history.replaceState`.
+- Filter toggles now also update the drawer content immediately (client-side, no round-trip).
+- `close()` push creates a Back entry; the old `history.replaceState` in `close()` is removed.
+
