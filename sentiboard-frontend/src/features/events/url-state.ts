@@ -2,6 +2,7 @@
 
      year           integer (≥ 2014)                    default: current UTC year
      month          1-12                                 default: current UTC month
+     day            UTC YYYY-MM-DD                       default: null (no day selected)
      typesOff       comma-separated EventCategory codes default: "" (all on)
      missionsOff    comma-separated MissionId codes      default: "" (all on)
      satellitesOff  comma-separated satellite codes      default: "" (all on)
@@ -16,11 +17,12 @@
      category=A,B    → typesOff = all categories not in {A,B}
      mission=s1      → missionsOff = all missions except s1
      satellite=S1A   → (used with mission=s1) satellitesOff = other satellites of s1
+     showDayEvents=YYYY-MM-DD → day=YYYY-MM-DD (only when year and month are absent)
 
    Defaults are left out of the URL. Unknown values fall back to defaults. When year differs from
    now, month is always included in the URL so links are stable across months. An event whose
-   startDate is not in the current year/month switches to that event's start month. Legacy
-   ?showDayEvents=<date> opens that date's month and highlights the day.
+   startDate is not in the current year/month switches to that event's start month. When day is
+   set, year and month are derived from it.
 */
 
 import type { EventCard } from "./model";
@@ -32,10 +34,13 @@ import {
   type EventCategory,
   type MissionId,
 } from "./model";
+import { utcDateStr } from "@/lib/utc-date";
 
 export interface EventsView {
   year: number;
   month: number;
+  /** UTC YYYY-MM-DD of the open day, or null. */
+  day: string | null;
   /** Categories currently OFF (toggled off by the user). Empty = all on. */
   typesOff: ReadonlySet<EventCategory>;
   /** Mission IDs currently OFF. Empty = all on. */
@@ -81,34 +86,42 @@ function parseOffSet<T extends string>(
   return new Set(raw.split(",").map((s) => s.trim()).filter((s): s is T => validate(s)));
 }
 
+/** Validate a raw "YYYY-MM-DD" day string. Returns null for invalid or impossible dates. */
+export function parseDayParam(raw: string | null): string | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  return utcDateStr(raw + "T00:00:00Z") === raw ? raw : null;
+}
+
+/** Extract { year, month } from a validated YYYY-MM-DD day string. */
+export function yearMonthFromDay(day: string): { year: number; month: number } {
+  return { year: parseInt(day.slice(0, 4), 10), month: parseInt(day.slice(5, 7), 10) };
+}
+
 export function parseView(src: ParamSource, now: { year: number; month: number }): EventsView {
   const get = reader(src);
   const { year: nowYear, month: nowMonth } = now;
 
-  const yearRaw = parseInt(get("year") ?? "", 10);
-  const monthRaw = parseInt(get("month") ?? "", 10);
-  const year = Number.isFinite(yearRaw) && yearRaw >= 2014 && yearRaw <= 2100 ? yearRaw : nowYear;
-  const month = Number.isFinite(monthRaw) && monthRaw >= 1 && monthRaw <= 12 ? monthRaw : nowMonth;
+  // Validate the explicit ?day param
+  const parsedDay = parseDayParam(get("day"));
 
-  // Legacy ?showDayEvents=YYYY-MM-DD: normalise to year/month
-  const showDay = get("showDayEvents");
-  if (showDay && !get("year") && !get("month")) {
-    const parts = showDay.split("-");
-    if (parts.length >= 2) {
-      const sy = parseInt(parts[0], 10);
-      const sm = parseInt(parts[1], 10);
-      if (Number.isFinite(sy) && Number.isFinite(sm) && sm >= 1 && sm <= 12) {
-        return {
-          year: sy,
-          month: sm,
-          typesOff: new Set(),
-          missionsOff: new Set(),
-          satellitesOff: new Set(),
-          q: get("q") ?? "",
-          event: get("event") || null,
-        };
-      }
-    }
+  // Legacy ?showDayEvents=YYYY-MM-DD → day (only when year/month absent and no explicit day)
+  let effectiveDay = parsedDay;
+  if (!parsedDay && !get("year") && !get("month")) {
+    const showDayRaw = get("showDayEvents");
+    if (showDayRaw) effectiveDay = parseDayParam(showDayRaw);
+  }
+
+  let year: number;
+  let month: number;
+  if (effectiveDay) {
+    const ym = yearMonthFromDay(effectiveDay);
+    year = ym.year;
+    month = ym.month;
+  } else {
+    const yearRaw = parseInt(get("year") ?? "", 10);
+    const monthRaw = parseInt(get("month") ?? "", 10);
+    year = Number.isFinite(yearRaw) && yearRaw >= 2014 && yearRaw <= 2100 ? yearRaw : nowYear;
+    month = Number.isFinite(monthRaw) && monthRaw >= 1 && monthRaw <= 12 ? monthRaw : nowMonth;
   }
 
   let typesOff: Set<EventCategory>;
@@ -171,6 +184,7 @@ export function parseView(src: ParamSource, now: { year: number; month: number }
   return {
     year,
     month,
+    day: effectiveDay,
     typesOff,
     missionsOff,
     satellitesOff,
@@ -180,15 +194,27 @@ export function parseView(src: ParamSource, now: { year: number; month: number }
 }
 
 /** Serialise a view to search params; defaults (empty off-sets) are left out.
+ *  When day is set, year/month are derived from it and never showDayEvents.
  *  When year differs from now, month is always included so the link means the same thing next month. */
 export function viewParams(view: EventsView, now: { year: number; month: number }): URLSearchParams {
   const { year: nowYear, month: nowMonth } = now;
   const p = new URLSearchParams();
-  if (view.year !== nowYear) {
-    p.set("year", String(view.year));
-    p.set("month", String(view.month));
-  } else if (view.month !== nowMonth) {
-    p.set("month", String(view.month));
+  if (view.day) {
+    p.set("day", view.day);
+    const ym = yearMonthFromDay(view.day);
+    if (ym.year !== nowYear) {
+      p.set("year", String(ym.year));
+      p.set("month", String(ym.month));
+    } else if (ym.month !== nowMonth) {
+      p.set("month", String(ym.month));
+    }
+  } else {
+    if (view.year !== nowYear) {
+      p.set("year", String(view.year));
+      p.set("month", String(view.month));
+    } else if (view.month !== nowMonth) {
+      p.set("month", String(view.month));
+    }
   }
   if (view.typesOff.size > 0) p.set("typesOff", [...view.typesOff].join(","));
   if (view.missionsOff.size > 0) p.set("missionsOff", [...view.missionsOff].join(","));
@@ -203,20 +229,19 @@ export function viewHref(view: EventsView, now: { year: number; month: number })
   return qs ? `${EVENTS_PATH}?${qs}` : EVENTS_PATH;
 }
 
-/** If `view.event` is not in the event's start month, switch to that start month.
- *  An unknown event id is dropped. */
+/** Reconcile event and day with the loaded event list.
+ *  - Event found → day = event.startDate; year/month derived from it.
+ *  - Event not found → clear event, keep day.
+ *  - No event (day-only view) → return as-is. */
 export function resolveView(view: EventsView, events: EventCard[]): EventsView {
   if (!view.event) return view;
   const ev = events.find((e) => e.id === view.event);
   if (!ev) return { ...view, event: null };
-  const [syStr, smStr] = ev.startDate.split("-");
-  const sy = parseInt(syStr, 10);
-  const sm = parseInt(smStr, 10);
-  if (view.year === sy && view.month === sm) return view;
-  return { ...view, year: sy, month: sm };
+  const ym = yearMonthFromDay(ev.startDate);
+  return { ...view, year: ym.year, month: ym.month, day: ev.startDate };
 }
 
-/** Returns a copy of view with all filters and search cleared, keeping year/month. */
+/** Returns a copy of view with all filters, search, day and event cleared, keeping year/month. */
 export function resetView(view: EventsView): EventsView {
   return {
     ...view,
@@ -224,8 +249,33 @@ export function resetView(view: EventsView): EventsView {
     missionsOff: new Set(),
     satellitesOff: new Set(),
     q: "",
+    day: null,
     event: null,
   };
+}
+
+/**
+ * Returns true when history.replaceState is needed to bring the URL into canonical form.
+ * Call only when data.ok — resolver needs complete event data to determine day from event.
+ */
+export function needsCanonicalisation(
+  parsed: EventsView,
+  resolved: EventsView,
+  rawGet: (name: string) => string | null,
+): boolean {
+  // showDayEvents legacy param was present → rewrite to ?day=
+  if (rawGet("showDayEvents")) return true;
+  // Cross-month: event's startDate moved year/month
+  if (parsed.year !== resolved.year || parsed.month !== resolved.month) return true;
+  // Event present but day absent → day needs to be added
+  if (resolved.event && !parsed.day) return true;
+  // Raw URL has year/month params that disagree with what day implies
+  if (resolved.day) {
+    const ym = yearMonthFromDay(resolved.day);
+    if (rawGet("year") !== null && rawGet("year") !== String(ym.year)) return true;
+    if (rawGet("month") !== null && rawGet("month") !== String(ym.month)) return true;
+  }
+  return false;
 }
 
 /** Filter EventCard[] to those that START in (year, month) and match the active toggle filters.

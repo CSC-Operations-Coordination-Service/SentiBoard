@@ -3,12 +3,15 @@ import {
   calendarCells,
   eventAlreadyLoaded,
   filterEvents,
+  needsCanonicalisation,
+  parseDayParam,
   parseView,
   resetView,
   resolveView,
   selectedSatIds,
   viewHref,
   viewParams,
+  yearMonthFromDay,
   type EventsView,
 } from "./url-state";
 import { adaptEvents, toEventCard } from "./adapter";
@@ -150,10 +153,11 @@ describe("parseView", () => {
     expect(v.typesOff).toEqual(new Set(["Calibration"]));
   });
 
-  it("normalises ?showDayEvents=YYYY-MM-DD to year/month", () => {
+  it("normalises ?showDayEvents=YYYY-MM-DD to day param", () => {
     const v = parseView(params("showDayEvents=2022-11-15"), { year: 2023, month: 1 });
     expect(v.year).toBe(2022);
     expect(v.month).toBe(11);
+    expect(v.day).toBe("2022-11-15");
     expect(v.typesOff.size).toBe(0);
   });
 
@@ -161,6 +165,7 @@ describe("parseView", () => {
     const v = parseView(params("year=2023&month=4&showDayEvents=2022-11-15"), { year: 2023, month: 1 });
     expect(v.year).toBe(2023);
     expect(v.month).toBe(4);
+    expect(v.day).toBeNull();
   });
 
   it("parses event param", () => {
@@ -178,6 +183,7 @@ describe("viewParams / viewHref round-trip", () => {
     const view: EventsView = {
       year: ym.year,
       month: ym.month,
+      day: null,
       typesOff: new Set(),
       missionsOff: new Set(),
       satellitesOff: new Set(),
@@ -193,6 +199,7 @@ describe("viewParams / viewHref round-trip", () => {
     const view: EventsView = {
       year: 2023,
       month: 4,
+      day: null,
       typesOff: new Set(["Calibration"] as const),
       missionsOff: new Set(["s2", "s3"] as const),
       satellitesOff: new Set(["S1C"]),
@@ -217,6 +224,7 @@ describe("viewParams / viewHref round-trip", () => {
     const view: EventsView = {
       year: 2025,
       month: 10,
+      day: null,
       typesOff: new Set(),
       missionsOff: new Set(),
       satellitesOff: new Set(),
@@ -232,6 +240,7 @@ describe("viewParams / viewHref round-trip", () => {
     const view: EventsView = {
       year: 2023,
       month: 4,
+      day: null,
       typesOff: new Set(["Production", "Satellite"] as const),
       missionsOff: new Set(["s3", "s5p"] as const),
       satellitesOff: new Set(["S1C"]),
@@ -254,7 +263,7 @@ describe("viewParams / viewHref round-trip", () => {
 
 describe("resolveView", () => {
   const baseView: EventsView = {
-    year: 2023, month: 4,
+    year: 2023, month: 4, day: null,
     typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
     q: "", event: null,
   };
@@ -268,12 +277,13 @@ describe("resolveView", () => {
     expect(resolveView(v, allCards).event).toBeNull();
   });
 
-  it("keeps the view when the event belongs to the current month", () => {
+  it("keeps the view when the event belongs to the current month, sets day", () => {
     const v = { ...baseView, event: "EVT-001" };
     const resolved = resolveView(v, allCards);
     expect(resolved.year).toBe(2023);
     expect(resolved.month).toBe(4);
     expect(resolved.event).toBe("EVT-001");
+    expect(resolved.day).toBe("2023-04-10"); // EVT-001 startDate
   });
 
   it("switches to the event's start month when the current month is not the start month", () => {
@@ -281,6 +291,7 @@ describe("resolveView", () => {
     const resolved = resolveView(v, allCards);
     expect(resolved.year).toBe(2023);
     expect(resolved.month).toBe(4);
+    expect(resolved.day).toBe("2023-04-10");
   });
 
   it("switches to the event's start month for a cross-month event viewed in a later month", () => {
@@ -289,6 +300,7 @@ describe("resolveView", () => {
     expect(resolved.year).toBe(2023);
     expect(resolved.month).toBe(4);
     expect(resolved.event).toBe("EVT-003");
+    expect(resolved.day).toBe("2023-04-27"); // EVT-003 startDate
   });
 });
 
@@ -296,7 +308,7 @@ describe("resolveView", () => {
 
 describe("filterEvents", () => {
   const baseView: EventsView = {
-    year: 2023, month: 4,
+    year: 2023, month: 4, day: null,
     typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
     q: "", event: null,
   };
@@ -361,7 +373,7 @@ describe("dayEvents pipeline: filterEvents + startDate join", () => {
     const allDetails = adaptEvents(RECORDS).events;
     const allCards = allDetails.map(toEventCard);
     const view: EventsView = {
-      year: 2023, month: 4,
+      year: 2023, month: 4, day: null,
       typesOff: new Set(["Production", "Manoeuvre", "Calibration", "Satellite"] as const),
       missionsOff: new Set(), satellitesOff: new Set(),
       q: "", event: "EVT-001",
@@ -411,6 +423,7 @@ describe("calendarCells", () => {
 describe("resetView", () => {
   const dirty: EventsView = {
     year: 2026, month: 11,
+    day: "2026-11-05",
     typesOff: new Set(["Acquisition"] as const),
     missionsOff: new Set(["s1"] as const),
     satellitesOff: new Set(["S1A"]),
@@ -418,12 +431,13 @@ describe("resetView", () => {
     event: "abc",
   };
 
-  it("clears typesOff, missionsOff, satellitesOff, q, and event", () => {
+  it("clears typesOff, missionsOff, satellitesOff, q, day, and event", () => {
     const r = resetView(dirty);
     expect(r.typesOff.size).toBe(0);
     expect(r.missionsOff.size).toBe(0);
     expect(r.satellitesOff.size).toBe(0);
     expect(r.q).toBe("");
+    expect(r.day).toBeNull();
     expect(r.event).toBeNull();
   });
 
@@ -439,14 +453,16 @@ describe("resetView", () => {
     expect(dirty.missionsOff.size).toBe(1);
     expect(dirty.satellitesOff.size).toBe(1);
     expect(dirty.q).toBe("hello");
+    expect(dirty.day).toBe("2026-11-05");
     expect(dirty.event).toBe("abc");
   });
 
-  it("viewHref(resetView(view), now) contains year/month and no filter or search params", () => {
+  it("viewHref(resetView(view), now) contains year/month and no filter, day, or search params", () => {
     // now.year differs from view.year → viewParams emits both year and month
     const now = { year: 2025, month: 10 };
     const view: EventsView = {
       year: 2026, month: 11,
+      day: "2026-11-15",
       typesOff: new Set(["Acquisition"] as const),
       missionsOff: new Set(["s1"] as const),
       satellitesOff: new Set(["S1A"]),
@@ -458,7 +474,7 @@ describe("resetView", () => {
     // year/month preserved (year differs from now so both are emitted)
     expect(qs.get("year")).toBe("2026");
     expect(qs.get("month")).toBe("11");
-    // only year and month — no filter or search params
+    // only year and month — no filter, day, or search params
     expect([...qs.keys()].sort()).toEqual(["month", "year"]);
   });
 });
@@ -486,7 +502,7 @@ describe("legacy URL backward compatibility", () => {
 
   it("viewParams never emits legacy category/mission/satellite params", () => {
     const view: EventsView = {
-      year: 2023, month: 4,
+      year: 2023, month: 4, day: null,
       typesOff: new Set(["Calibration"] as const),
       missionsOff: new Set(["s2"] as const),
       satellitesOff: new Set(["S1C"]),
@@ -538,5 +554,233 @@ describe("eventAlreadyLoaded", () => {
   });
   it("returns true for a single matching entry", () => {
     expect(eventAlreadyLoaded([{ id: "EVT-1" }], "EVT-1")).toBe(true);
+  });
+});
+
+/* ---- parseDayParam ---- */
+
+describe("parseDayParam", () => {
+  it("returns valid YYYY-MM-DD unchanged", () => {
+    expect(parseDayParam("2026-04-10")).toBe("2026-04-10");
+  });
+
+  it("returns null for null input", () => {
+    expect(parseDayParam(null)).toBeNull();
+  });
+
+  it("returns null for non-ISO format", () => {
+    expect(parseDayParam("10-04-2026")).toBeNull();
+    expect(parseDayParam("2026/04/10")).toBeNull();
+  });
+
+  it("returns null for impossible date Feb 30", () => {
+    expect(parseDayParam("2026-02-30")).toBeNull();
+  });
+
+  it("returns null for impossible month 13", () => {
+    expect(parseDayParam("2026-13-01")).toBeNull();
+  });
+
+  it("returns null for empty string", () => {
+    expect(parseDayParam("")).toBeNull();
+  });
+});
+
+/* ---- yearMonthFromDay ---- */
+
+describe("yearMonthFromDay", () => {
+  it("extracts year and month from YYYY-MM-DD", () => {
+    expect(yearMonthFromDay("2023-04-10")).toEqual({ year: 2023, month: 4 });
+    expect(yearMonthFromDay("2026-12-01")).toEqual({ year: 2026, month: 12 });
+  });
+});
+
+/* ---- parseView with day param ---- */
+
+describe("parseView — day param", () => {
+  it("parses a valid day param and derives year/month from it", () => {
+    const v = parseView(params("day=2023-04-10"), { year: 2026, month: 1 });
+    expect(v.day).toBe("2023-04-10");
+    expect(v.year).toBe(2023);
+    expect(v.month).toBe(4);
+  });
+
+  it("day wins over explicit year/month params", () => {
+    const v = parseView(params("day=2023-04-10&year=2026&month=1"), { year: 2026, month: 1 });
+    expect(v.day).toBe("2023-04-10");
+    expect(v.year).toBe(2023);
+    expect(v.month).toBe(4);
+  });
+
+  it("ignores an impossible day (Feb 30) and falls back to explicit year/month", () => {
+    const v = parseView(params("day=2026-02-30&year=2026&month=1"), { year: 2026, month: 6 });
+    expect(v.day).toBeNull();
+    expect(v.year).toBe(2026);
+    expect(v.month).toBe(1);
+  });
+
+  it("day wins when both day and showDayEvents are present", () => {
+    const v = parseView(params("day=2023-04-10&showDayEvents=2022-11-15"), { year: 2026, month: 1 });
+    expect(v.day).toBe("2023-04-10");
+    expect(v.year).toBe(2023);
+    expect(v.month).toBe(4);
+  });
+
+  it("preserves event param alongside day", () => {
+    const v = parseView(params("day=2023-04-10&event=EVT-001"), { year: 2026, month: 1 });
+    expect(v.day).toBe("2023-04-10");
+    expect(v.event).toBe("EVT-001");
+  });
+
+  it("day=null when no day param", () => {
+    const v = parseView(params("year=2023&month=4"), { year: 2026, month: 1 });
+    expect(v.day).toBeNull();
+  });
+});
+
+/* ---- viewParams with day ---- */
+
+describe("viewParams — day param", () => {
+  const now = { year: 2026, month: 10 };
+
+  it("emits day and derives year/month from it", () => {
+    const view: EventsView = {
+      year: 2023, month: 4, day: "2023-04-10",
+      typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
+      q: "", event: null,
+    };
+    const p = viewParams(view, now);
+    expect(p.get("day")).toBe("2023-04-10");
+    expect(p.get("year")).toBe("2023");
+    expect(p.get("month")).toBe("4");
+  });
+
+  it("omits year/month when day is in the current year/month", () => {
+    const view: EventsView = {
+      year: 2026, month: 10, day: "2026-10-15",
+      typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
+      q: "", event: null,
+    };
+    const p = viewParams(view, now);
+    expect(p.get("day")).toBe("2026-10-15");
+    expect(p.get("year")).toBeNull();
+    expect(p.get("month")).toBeNull();
+  });
+
+  it("never emits showDayEvents", () => {
+    const view: EventsView = {
+      year: 2023, month: 4, day: "2023-04-10",
+      typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
+      q: "", event: null,
+    };
+    const p = viewParams(view, now);
+    expect(p.get("showDayEvents")).toBeNull();
+  });
+
+  it("round-trips a view with day through viewParams → parseView", () => {
+    const view: EventsView = {
+      year: 2023, month: 4, day: "2023-04-10",
+      typesOff: new Set(["Calibration"] as const),
+      missionsOff: new Set(["s2"] as const),
+      satellitesOff: new Set(),
+      q: "test", event: "EVT-001",
+    };
+    const back = parseView(viewParams(view, now), now);
+    expect(back.day).toBe("2023-04-10");
+    expect(back.year).toBe(2023);
+    expect(back.month).toBe(4);
+    expect(back.event).toBe("EVT-001");
+    expect(back.q).toBe("test");
+  });
+});
+
+/* ---- resolveView with day ---- */
+
+describe("resolveView — day", () => {
+  const base: EventsView = {
+    year: 2023, month: 4, day: null,
+    typesOff: new Set(), missionsOff: new Set(), satellitesOff: new Set(),
+    q: "", event: null,
+  };
+
+  it("day-only view (no event) is returned unchanged", () => {
+    const v = { ...base, day: "2023-04-10" };
+    expect(resolveView(v, allCards)).toEqual(v);
+  });
+
+  it("event found without day → day gets set to event.startDate", () => {
+    const v = { ...base, event: "EVT-002" };
+    const resolved = resolveView(v, allCards);
+    expect(resolved.day).toBe("2023-04-11");
+    expect(resolved.event).toBe("EVT-002");
+  });
+
+  it("unknown event → clears event, keeps day", () => {
+    const v = { ...base, day: "2023-04-10", event: "UNKNOWN" };
+    const resolved = resolveView(v, allCards);
+    expect(resolved.event).toBeNull();
+    expect(resolved.day).toBe("2023-04-10");
+  });
+
+  it("unknown event without day → clears event, day stays null", () => {
+    const v = { ...base, event: "UNKNOWN" };
+    const resolved = resolveView(v, allCards);
+    expect(resolved.event).toBeNull();
+    expect(resolved.day).toBeNull();
+  });
+});
+
+/* ---- needsCanonicalisation ---- */
+
+describe("needsCanonicalisation", () => {
+  const now = { year: 2026, month: 10 };
+  const noGet: (name: string) => string | null = () => null;
+
+  it("returns true when showDayEvents is in the raw URL", () => {
+    const v = parseView(params("showDayEvents=2022-11-15"), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams("showDayEvents=2022-11-15").get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
+  });
+
+  it("returns true when event is present but day is absent", () => {
+    const v = parseView(params("event=EVT-001&year=2023&month=4"), now);
+    const resolved = resolveView(v, allCards);
+    expect(needsCanonicalisation(v, resolved, noGet)).toBe(true);
+  });
+
+  it("returns false after canonicalisation (no loop): event+day already present", () => {
+    // Canonical URL: ?day=2023-04-10&year=2023&month=4&event=EVT-001
+    const qs = "day=2023-04-10&year=2023&month=4&event=EVT-001";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(false);
+  });
+
+  it("returns true when raw URL has year/month inconsistent with day", () => {
+    // day=2023-04-10 implies month=4; raw URL has month=1
+    const qs = "day=2023-04-10&year=2023&month=1";
+    const v = parseView(params(qs), now);  // day wins → year=2023, month=4
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
+  });
+
+  it("returns false for a plain year/month view with no day or event", () => {
+    const qs = "year=2023&month=4";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(false);
+  });
+
+  it("returns true when event is in a different month than the URL", () => {
+    // EVT-001 is in 2023-04; URL says month=12
+    const qs = "event=EVT-001&year=2023&month=12";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
   });
 });
