@@ -10,7 +10,8 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import TypeAdapter
 
 from application import acquisitions
 from application.cache import TtlCache
@@ -45,8 +46,18 @@ def _window(date_from: datetime, date_to: datetime) -> tuple[datetime, datetime]
     return date_from, date_to
 
 
-def _datatake_out(datatake) -> Datatake:
-    return Datatake.model_validate(asdict(datatake))
+# /datatake/ pages are large (1000 datatakes, ~1.3 MB, and the Data Availability page reads ~40
+# of them). The old path, model_validate(asdict(d)) per datatake and then FastAPI validating and
+# encoding the list again for response_model, cost ~0.1 s a page on OER plus garbage-collector
+# pauses. This validates the domain dataclasses by attribute and dumps the JSON in one pass
+# (pydantic-core). Returning a Response skips FastAPI's second pass; response_model stays on the
+# route for the OpenAPI contract. Same JSON as before, checked on a real page.
+_DATATAKE_PAGE = TypeAdapter(List[Datatake])
+
+
+def _datatake_page(datatakes) -> Response:
+    page = _DATATAKE_PAGE.validate_python(datatakes, from_attributes=True)
+    return Response(_DATATAKE_PAGE.dump_json(page), media_type="application/json")
 
 
 @router.get("/datatake/", response_model=List[Datatake], tags=["datatake"])
@@ -60,7 +71,7 @@ def list_datatake(
     source: DatatakeSource = Depends(dependencies.datatake_source),
     now: datetime = Depends(dependencies.utc_now),
     cache: TtlCache = Depends(dependencies.datatake_cache),
-) -> List[Datatake]:
+) -> Response:
     """Datatakes whose observation starts in the window, from the MAAS-CDS completeness indices,
     by observation start. Each carries its products, per-level completeness and the ACQ/PUB
     completeness status (legacy rules, evaluated when the window is built). The built window is
@@ -73,7 +84,7 @@ def list_datatake(
             source, date_from, date_to, now, missions=missions, satellite=satellite,
         ),
     )
-    return [_datatake_out(d) for d in datatakes[offset: offset + limit]]
+    return _datatake_page(datatakes[offset: offset + limit])
 
 
 @router.get("/acquisition-pass/", response_model=List[AcquisitionPass], tags=["acquisition-pass"])
