@@ -16,10 +16,13 @@ one uvicorn worker and the build is mostly Python, so parallel builds share one 
 ~37 remaining pages and the render take the other ~7 s. More workers would not help as is: the
 window cache is per process, so pages of one window would rebuild it in each worker. Open:
 
-- **The page sends the whole three-month window to the browser** whatever range is selected:
-  13.3 MB of HTML (877 KB gzipped) for 39,171 datatakes. Loading only the selected range, or a
-  slimmer timeline payload (no products), would remove both the cold wait and the payload. Needs a
-  change of how `Explorer` gets its data (it filters client-side today).
+- **Done 2026-12-03 (branch `feat/DEVOCS-219-availability-range`): only the selected range is
+  loaded** (DECISIONS.md 2026-12-03). Default 7-day view: 3,314 datatakes, 93 KB gzipped, against
+  39,171 and 877 KB. Still open: measure its cold load on OER once deployed; the 3M view loads the
+  three slices as before; a slimmer timeline payload (no products) would shrink every range.
+- **The API client's 10 s timeout covers the body.** On OER three parallel slice builds take ~6.3 s
+  (3M view, cold); from a workstation over the VPN they pass 10 s and the page shows its degraded
+  notice. Not seen inside the cluster, but the margin is small.
 - **The window build (~3.2 s for 31 days) is not profiled:** how it splits between the OpenSearch
   scrolls (default page of 1000: ~13 pages of datatake documents and ~43 of S3/S5 product
   documents per slice) and the Python status rules is unknown.
