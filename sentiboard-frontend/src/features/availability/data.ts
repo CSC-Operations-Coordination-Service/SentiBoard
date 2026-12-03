@@ -8,6 +8,7 @@ import { ApiError, type ApiErrorKind } from "@/lib/api/client";
 import { fetchAll } from "@/lib/api/paginate";
 import { logger } from "@/lib/log";
 import { DAY_MS } from "@/lib/missions";
+import { BLOCK_DAYS } from "./url-state";
 import { adaptDatatakes } from "./adapter";
 import type { Datatake } from "./model";
 
@@ -17,41 +18,37 @@ export type DatatakesResult =
 
 const log = logger("availability");
 
-/** The backend serves at most 31 days per request. */
-const MAX_SLICE_MS = 31 * DAY_MS;
-
-/** [from, to) (ISO strings) cut into contiguous slices the backend accepts. None when empty. */
-export function rangeSlices(from: string, to: string): { from: string; to: string }[] {
+/** [from, to) (ISO strings) cut into contiguous blocks of BLOCK_DAYS from `from`, the last one
+ *  cut at `to`. None when empty. viewDataRange gives block-aligned ranges, so these are the data
+ *  window's own blocks. */
+export function rangeBlocks(from: string, to: string): { from: string; to: string }[] {
+  const step = BLOCK_DAYS * DAY_MS;
   const end = Date.parse(to);
-  const slices: { from: string; to: string }[] = [];
-  for (let t = Date.parse(from); t < end; t += MAX_SLICE_MS) {
-    slices.push({
+  const blocks: { from: string; to: string }[] = [];
+  for (let t = Date.parse(from); t < end; t += step) {
+    blocks.push({
       from: new Date(t).toISOString(),
-      to: new Date(Math.min(t + MAX_SLICE_MS, end)).toISOString(),
+      to: new Date(Math.min(t + step, end)).toISOString(),
     });
   }
-  return slices;
+  return blocks;
 }
 
-async function loadDatatakes(from: string, to: string): Promise<Datatake[]> {
+/** Blocks read at once. The backend runs one worker and its window build is mostly Python, so
+ *  more at a time does not finish sooner, and every request must answer within the API client's
+ *  10 s (body included): the 3M view's 14 blocks all at once would come close. */
+const BLOCK_CONCURRENCY = 3;
+
+/** One block's datatakes, read page by page: the backend builds the block's window once
+ *  (OpenSearch scan) and serves its pages from memory (60 s cache). Cached per block, so the
+ *  ranges that share it (7D, 30D, a pager step) share the entry. */
+async function loadBlock(from: string, to: string): Promise<Datatake[]> {
   "use cache";
   // Statuses move (PROCESSING → PUBLISHED) within hours: refresh as the other data pages do.
-  // Keyed by the range: the default view (last 7 days) is one entry per day for every visitor.
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("datatakes");
 
-  // Only the view's range (url-state.ts viewDataRange), not the whole three-month window: about
-  // 3,300 datatakes for the default 7 days instead of ~39,000 (13 MB of HTML on OER, 2026-12-03).
-  // A range longer than 31 days is read in slices, in parallel, each page by page: the backend
-  // builds a slice once (OpenSearch scan, ~3 s for 31 days of real data on OER) and serves its
-  // pages from memory (60 s cache). Promise.all keeps the slice order.
-  const records = (
-    await Promise.all(
-      rangeSlices(from, to).map((slice) =>
-        fetchAll("/datatake/", { date_from: slice.from, date_to: slice.to }),
-      ),
-    )
-  ).flat();
+  const records = await fetchAll("/datatake/", { date_from: from, date_to: to });
   const { datatakes, skipped } = adaptDatatakes(records);
   if (skipped.length) {
     log.warn(`${skipped.length} of ${records.length} datatakes have no satellite or times and are not shown`, {
@@ -59,6 +56,27 @@ async function loadDatatakes(from: string, to: string): Promise<Datatake[]> {
     });
   }
   return datatakes;
+}
+
+/** Run `fn` over `items`, at most `limit` at a time; results in the order of `items`. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** The datatakes of [from, to): its blocks, oldest first. Each block is sorted by the adapter and
+ *  the blocks are contiguous, so the whole list is in observation order. */
+async function loadDatatakes(from: string, to: string): Promise<Datatake[]> {
+  const blocks = await mapLimit(rangeBlocks(from, to), BLOCK_CONCURRENCY, (b) => loadBlock(b.from, b.to));
+  return blocks.flat();
 }
 
 /** Every datatake whose observation starts in [from, to) (ISO strings), or the reason they could

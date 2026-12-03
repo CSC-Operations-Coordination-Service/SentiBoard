@@ -162,11 +162,20 @@ export function viewWindow(view: AvailabilityView, windowLast: Date): { from: Da
   return { from: new Date(to.getTime() - view.range * DAY_MS), to };
 }
 
-/** The datatakes a view needs, as [from, to) ISO strings: its strip domain (whole UTC days, the
- *  same days as the axis and filterDatatakes) clamped to the data window [windowStart,
- *  windowLast]. The server loads only this range; the Explorer compares it with the range it
- *  holds to decide whether a view change needs the server. Empty (from = to) when the view lies
- *  outside the data window. ISO strings so they can key the data cache. */
+/** The data window is loaded in blocks of this many days, counted from its start. */
+export const BLOCK_DAYS = 7;
+
+/** The datatakes a view needs, as [from, to) ISO strings: the 7-day blocks of the data window
+ *  (counted from windowStart, the last one cut at windowLast) that its strip touches. The strip
+ *  is whole UTC days, the same days as the axis and filterDatatakes.
+ *
+ *  Blocks rather than the strip's exact days: a pager step inside the loaded blocks stays in the
+ *  browser, and the backend and the frontend cache only ever see one fixed set of windows per day
+ *  (at most 14), not one per range and offset. Exact ranges cost a cold backend build per step
+ *  (~5 s for 30 days on OER) and left a window in the backend's cache for each, 2026-12-03.
+ *  Empty (from = to) when the view lies outside the data window. ISO strings so they can key a
+ *  cache. The server loads this range (data.ts); the Explorer compares it with the range it holds
+ *  to decide whether a view change needs the server. */
 export function viewDataRange(
   view: AvailabilityView,
   windowStart: Date,
@@ -180,7 +189,11 @@ export function viewDataRange(
   const hi = windowLast.getTime() + 1000; // windowLast is 23:59:59 → exclusive midnight
   const f = Math.min(Math.max(stripFrom, lo), hi);
   const t = Math.max(Math.min(stripTo, hi), f);
-  return { from: new Date(f).toISOString(), to: new Date(t).toISOString() };
+  if (t === f) return { from: new Date(f).toISOString(), to: new Date(f).toISOString() };
+  const block = BLOCK_DAYS * DAY_MS;
+  const blockFrom = lo + Math.floor((f - lo) / block) * block;
+  const blockTo = Math.min(lo + Math.ceil((t - lo) / block) * block, hi);
+  return { from: new Date(blockFrom).toISOString(), to: new Date(blockTo).toISOString() };
 }
 
 /** True when the loaded range [dataFrom, dataTo) holds every datatake of `range`. */

@@ -1046,3 +1046,21 @@ costs one server round trip; narrowing it does not. The 3M view still loads thre
 Without JavaScript every toolbar link is a full navigation, and the server renders the requested
 range. Checked in headless Chromium against the OER backend through a local build (no console error;
 server requests only when the range widens; Back/Forward without a request).
+
+## 2026-12-03 — Data Availability: the range is loaded in 7-day blocks
+
+**Context.** Loading the strip's exact days (entry above) made every pager step out of the loaded
+days a new backend window: on OER, five steps back on 30D took ~5 s each and left the backend at
+598 of 768 MiB a minute later (its window cache keeps up to 16 entries, expired ones included, until
+it evicts by count). The frontend cache got one entry per range and offset too.
+
+**Decision.** `viewDataRange` snaps the range to 7-day blocks of the data window, counted from
+`windowStart` (the last block cut at `windowLast`). `data.ts` reads and caches each block
+separately (`loadBlock`, `"use cache"` per block), at most three at a time (`BLOCK_CONCURRENCY`: the
+backend has one worker, and each request must answer within the client's 10 s). The Explorer's rule
+is unchanged: a view inside the loaded blocks stays in the browser.
+
+**Consequences.** At most 14 windows per day, for the backend and the frontend cache alike; the
+ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
+Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
+headless Chromium on a local build against the OER backend: four steps back, one server request.

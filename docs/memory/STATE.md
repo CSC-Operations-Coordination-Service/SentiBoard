@@ -85,7 +85,7 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
 - **Data Availability — real data wired (2026-11-17):** `getDatatakes(dayKey)` reads `GET /datatake/`
   in ≤ 31-day slices; real ACQ/PUB on the card; degraded notice. 574/574 tests, lint, type-check,
   build clean; checked in headless Chromium against the OER dev backend. Since 2026-12-03 it loads
-  only the selected range (`getDatatakes(from, to)`, `url-state.ts viewDataRange`); a wider range
+  only the 7-day blocks the selected range touches (`getDatatakes(from, to)`, `url-state.ts viewDataRange`, cached per block); a wider range
   goes through `router.push` (DECISIONS.md 2026-12-03).
 - **Acquisitions — real data wired (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`):**
   `data.ts` reads `GET /datatake/`, `/acquisition-pass/`, `/orbit/`; `adapter.ts` places each

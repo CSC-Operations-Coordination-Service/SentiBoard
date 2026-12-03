@@ -4,9 +4,10 @@
    Session 3: strips with folded bars, entrance animation, zoom, hover/focus tooltip.
    Session 4 adds the datatake card; Session 5 replaces mock data with the real backend.
 
-   Data range: the server loads only the datatakes of the view's range (url-state.ts
-   viewDataRange), not the whole three-month window. A view change inside the loaded range (a
-   filter, a shorter range, the search, a pick) stays client-side with history.pushState; one that
+   Data range: the server loads only the 7-day blocks of the data window that the view touches
+   (url-state.ts viewDataRange), not the whole three-month window. A view change inside the loaded
+   blocks (a filter, a shorter range, the search, a pick, a pager step) stays client-side with
+   history.pushState; one that
    needs other days goes through router.push, and the server renders the page with them. The page
    remounts this component on a new range (key in page.tsx). DECISIONS.md 2026-12-03. */
 

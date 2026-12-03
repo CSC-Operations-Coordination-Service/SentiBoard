@@ -23,6 +23,9 @@ window cache is per process, so pages of one window would rebuild it in each wor
   three slices). Still open: the 3M and 30D cold loads; a slimmer timeline payload (no products)
   would shrink every range. The range switch was checked in headless Chromium on a local build,
   not yet in a browser on OER.
+- **Pager cost found after that deploy, fixed by 7-day blocks** (DECISIONS.md 2026-12-03, branch
+  `feat/DEVOCS-219-availability-blocks`): exact ranges made each pager step a ~5 s backend build and
+  grew the backend to 598 MiB. Measure on OER once deployed: default view cold, pager steps, memory.
 - **`/readyz` 503 under load:** seen three times on OER, each during a slow load or a deploy, then
   200 again. It only pings OpenSearch, so a ping timing out while the cluster serves the slice scans
   fits, but the cause is not verified.
