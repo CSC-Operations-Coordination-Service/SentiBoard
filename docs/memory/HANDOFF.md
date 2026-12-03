@@ -2,6 +2,22 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Data Availability slow on a cold load (2026-12-03)
+
+Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,
+from 41 sequential `/datatake/` requests. Fixed in part: slices in parallel (frontend), one-pass
+page serialization (backend). Open:
+
+- **Measure the cold load again on OER** after both images are deployed.
+- **The page sends the whole three-month window to the browser** whatever range is selected:
+  13.3 MB of HTML (877 KB gzipped) for 39,171 datatakes. Loading only the selected range, or a
+  slimmer timeline payload (no products), would remove both the cold wait and the payload. Needs a
+  change of how `Explorer` gets its data (it filters client-side today).
+- **The window build (~3.2 s for 31 days) is not profiled:** how it splits between the OpenSearch
+  scrolls (default page of 1000: ~13 pages of datatake documents and ~43 of S3/S5 product
+  documents per slice) and the Python status rules is unknown.
+- **Backend memory:** ~457 of 512 MiB on OER before this change.
+
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
 Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the same day: backend
