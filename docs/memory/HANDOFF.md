@@ -6,9 +6,16 @@ Open work and known issues, newest first. Remove an item when it is resolved.
 
 Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,
 from 41 sequential `/datatake/` requests. Fixed in part: slices in parallel (frontend), one-pass
-page serialization (backend). Open:
+page serialization (backend), both in 4f1f57f.
 
-- **Measure the cold load again on OER** after both images are deployed.
+**Re-measured on OER 2026-12-03** (frontend and backend `sha-4f1f57f`, backend limit 768M, curl
+from the application node with both caches empty): **13.0 s cold**, 2.0–2.3 s warm, 877 KB gzip.
+The gain is smaller than expected: the three slice builds, timed on `/datatake/` with an expired
+window cache, take 6.3 s in parallel against 9.0 s one after another (~3 s each). The backend runs
+one uvicorn worker and the build is mostly Python, so parallel builds share one core (GIL). The
+~37 remaining pages and the render take the other ~7 s. More workers would not help as is: the
+window cache is per process, so pages of one window would rebuild it in each worker. Open:
+
 - **The page sends the whole three-month window to the browser** whatever range is selected:
   13.3 MB of HTML (877 KB gzipped) for 39,171 datatakes. Loading only the selected range, or a
   slimmer timeline payload (no products), would remove both the cold wait and the payload. Needs a
@@ -16,7 +23,8 @@ page serialization (backend). Open:
 - **The window build (~3.2 s for 31 days) is not profiled:** how it splits between the OpenSearch
   scrolls (default page of 1000: ~13 pages of datatake documents and ~43 of S3/S5 product
   documents per slice) and the Python status rules is unknown.
-- **Backend memory:** ~457 of 512 MiB on OER before this change.
+- **Backend memory:** ~457 of 512 MiB on OER before this change; the OER limit is 768M since
+  2026-12-03 (277 MiB used right after a cold load).
 
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
