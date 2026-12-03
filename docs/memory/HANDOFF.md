@@ -750,9 +750,11 @@ DA known issues:
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
 Open follow-ups (not yet done):
 - **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
-  whether a real value will be added; drop the Swath row if no data exists.
+  whether a real value will be added; drop the Swath row if no data exists. — resolved
+  2026-12-03: row removed (no data, no backend answer); see DECISIONS.md.
 - **Downlink volume row in datatake panel.** No volume field in the pass index. Confirm whether
-  a volume field will be added; drop the row if no data exists.
+  a volume field will be added; drop the row if no data exists. — resolved 2026-12-03: row
+  removed (no data, no backend answer); see DECISIONS.md.
 - **Dropdown dot colours duplicated.** Status dot colours in the datatake dropdown are
   hard-coded hex strings that duplicate `STATUS_HEX`; replace with a reference.
 - **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.

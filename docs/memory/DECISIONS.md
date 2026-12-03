@@ -977,3 +977,18 @@ convention on this page where "dimmed" means excluded by a filter (filter chips 
 change; no TSX edits. Deliberate deviation from the prototype (team instruction: adapt, not copy).
 **Consequences.** Computed contrast of the title at 0.75 is ~10:1 on dark — above WCAG AA. The
 0.25 gap from the selected occurrence (1.0) is enough to signal which one is active.
+
+## 2026-12-03 — Acquisitions datatake panel: Swath and Downlink volume rows removed (DEVOCS-219)
+
+**Context.** The mock-up has both rows; DatatakePanel showed them as hard-coded "NA":
+`/datatake/` `instrument_swath` returns `'0'`, and no downlink volume field exists in
+`/datatake/` or `/acquisition-pass/`. Asked the backend team on 2026-12-01; no answer by
+2026-12-03.
+
+**Decision.** Both rows removed from the panel. Deliberate deviation from the mock-up.
+`swathKm` on `AcqDatatake` is kept: it drives the footprint geometry on the globe, unrelated
+to the panel rows.
+
+**Consequences.** The panel has 13 rows. To restore, add the rows back to the `rows` array in
+`DatatakePanel.tsx` once a real data source exists. Supersedes the "pending backend answers"
+note in the earlier DECISIONS entry (l.883–886); leave that entry unchanged.
