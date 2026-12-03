@@ -25,7 +25,11 @@ window cache is per process, so pages of one window would rebuild it in each wor
   not yet in a browser on OER.
 - **Pager cost found after that deploy, fixed by 7-day blocks** (DECISIONS.md 2026-12-03, branch
   `feat/DEVOCS-219-availability-blocks`): exact ranges made each pager step a ~5 s backend build and
-  grew the backend to 598 MiB. Measure on OER once deployed: default view cold, pager steps, memory.
+  grew the backend to 598 MiB. **Deployed on OER 2026-12-03 (frontend `sha-401cd04`):** 7D 1.2 s
+  cold; 7D pager steps 0.2–0.3 s, 1.7 s when one crosses into an older block; 30D pager steps
+  0.6 s (5 s each before); 3M 8.7 s cold (12.6 s); backend memory flat (598 → 585 MiB, still what
+  the exact-range test left: Python keeps it until a restart). The frontend held all 14 blocks
+  after the run, 217 MiB of 512 (heap limit 259 MB): watch it for `Exited (139)`.
 - **`/readyz` 503 under load:** seen three times on OER, each during a slow load or a deploy, then
   200 again. It only pings OpenSearch, so a ping timing out while the cluster serves the slice scans
   fits, but the cause is not verified.
