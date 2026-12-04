@@ -1187,3 +1187,15 @@ is unchanged: a view inside the loaded blocks stays in the browser.
 ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
 Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
 headless Chromium on a local build against the OER backend: four steps back, one server request.
+
+## 2026-12-04 — Configurable backend request timeout (BACKEND_TIMEOUT_MS)
+
+**Context.** `src/lib/api/client.ts` used a hardcoded `TIMEOUT_MS = 10_000`. Locally over the VPN,
+parallel 3-month DA blocks take ~6.3 s inside the cluster but consistently exceed 10 s from a
+workstation, surfacing as `ApiError "parse"` (see HANDOFF.md "DA /datatake/ 10 s timeout").
+**Decision.** `BACKEND_TIMEOUT_MS` is an optional server-only env variable read per request by
+`parseTimeoutMs` (`src/lib/api/timeout.ts`). Parsing rules: a positive integer (ms) → use it;
+missing, empty, whitespace, zero, negative, float, or non-numeric → 10 000 (the previous hardcoded
+value). Read at request time, not at build time, so it can be changed with a restart.
+**Consequences.** Default behaviour is identical to before. Local dev over VPN: set
+`BACKEND_TIMEOUT_MS=30000` in `.env.local`.

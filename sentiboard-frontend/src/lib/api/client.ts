@@ -11,9 +11,7 @@
 import "server-only";
 import { context, propagation } from "@opentelemetry/api";
 import type { paths } from "./schema";
-
-/** A hung backend must degrade the page, not hold the request open. */
-const TIMEOUT_MS = 10_000;
+import { parseTimeoutMs } from "./timeout";
 
 /** Base URL for every call, e.g. http://localhost:8000. Read per call so a missing variable fails
  *  the request (degraded state), not the module import. */
@@ -96,7 +94,7 @@ export async function apiGet<P extends GetPath>(
   try {
     res = await fetch(url, {
       headers,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(parseTimeoutMs(process.env.BACKEND_TIMEOUT_MS)),
       // Caching is decided by the caller's "use cache" scope, not by fetch.
       cache: "no-store",
     });
