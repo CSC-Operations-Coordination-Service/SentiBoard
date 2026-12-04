@@ -72,9 +72,6 @@ export default function ChatWidget() {
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const lastAnswerRef = useRef<HTMLDivElement | null>(null);
-  const scrolledUpRef = useRef(false);    // did the user scroll up after the last send?
-  const suppressScrollRef = useRef(0);    // >0 while a programmatic scroll is in flight
   const nextId = useRef(1);
   const panelId = useId();
   const titleId = useId();
@@ -165,50 +162,11 @@ export default function ChatWidget() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  /** Set log.scrollTop programmatically without triggering the user-scroll guard. */
-  function scrollLog(top: number) {
-    const log = logRef.current;
-    if (!log) return;
-    suppressScrollRef.current++;
-    log.scrollTop = top;
-    queueMicrotask(() => { suppressScrollRef.current--; });
-  }
-
-  // Attach a scroll listener to track whether the user scrolled up after a send.
+  // Keep the newest message in view.
   useEffect(() => {
     const log = logRef.current;
-    if (!log) return;
-    const onScroll = () => {
-      if (suppressScrollRef.current > 0) return;
-      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-      if (!nearBottom) scrolledUpRef.current = true;
-    };
-    log.addEventListener("scroll", onScroll, { passive: true });
-    return () => log.removeEventListener("scroll", onScroll);
-  }, [hydrated]);
-
-  // Scroll to the bottom when the panel opens.
-  useEffect(() => {
-    if (!open) return;
-    scrollLog(logRef.current?.scrollHeight ?? 0);
-  }, [open]);
-
-  // When a user message is added: always scroll to bottom (show their message).
-  useEffect(() => {
-    if (messages.at(-1)?.role !== "user") return;
-    scrolledUpRef.current = false;
-    scrollLog(logRef.current?.scrollHeight ?? 0);
-  }, [messages]);
-
-  // When an assistant answer arrives: scroll so the top of the new answer is
-  // visible at the top of the log, unless the user scrolled up after sending.
-  useEffect(() => {
-    if (messages.at(-1)?.role !== "assistant") return;
-    if (scrolledUpRef.current) return;
-    const el = lastAnswerRef.current;
-    if (!el) return;
-    scrollLog(el.offsetTop);
-  }, [messages]);
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages, pending, failure, open]);
 
   // Server HTML and hydration render nothing: the widget needs JavaScript to work.
   if (!hydrated) return null;
@@ -269,11 +227,9 @@ export default function ChatWidget() {
             const hasDataWidget = segments.some(
               (seg) => seg.kind === "widget" && seg.marker.kind !== "kpi-direct",
             );
-            const isLast = m === messages.at(-1);
             return (
               <div
                 key={m.id}
-                ref={isLast ? lastAnswerRef : null}
                 className={hasDataWidget ? s.answerWide : s.answer}
               >
                 <span className={s.srOnly}>Assistant: </span>
