@@ -6,17 +6,41 @@ Open work and known issues, newest first. Remove an item when it is resolved.
 
 Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,
 from 41 sequential `/datatake/` requests. Fixed in part: slices in parallel (frontend), one-pass
-page serialization (backend). Open:
+page serialization (backend), both in 4f1f57f.
 
-- **Measure the cold load again on OER** after both images are deployed.
-- **The page sends the whole three-month window to the browser** whatever range is selected:
-  13.3 MB of HTML (877 KB gzipped) for 39,171 datatakes. Loading only the selected range, or a
-  slimmer timeline payload (no products), would remove both the cold wait and the payload. Needs a
-  change of how `Explorer` gets its data (it filters client-side today).
+**Re-measured on OER 2026-12-03** (frontend and backend `sha-4f1f57f`, backend limit 768M, curl
+from the application node with both caches empty): **13.0 s cold**, 2.0–2.3 s warm, 877 KB gzip.
+The gain is smaller than expected: the three slice builds, timed on `/datatake/` with an expired
+window cache, take 6.3 s in parallel against 9.0 s one after another (~3 s each). The backend runs
+one uvicorn worker and the build is mostly Python, so parallel builds share one core (GIL). The
+~37 remaining pages and the render take the other ~7 s. More workers would not help as is: the
+window cache is per process, so pages of one window would rebuild it in each worker. Open:
+
+- **Done 2026-12-03 (branch `feat/DEVOCS-219-availability-range`): only the selected range is
+  loaded** (DECISIONS.md 2026-12-03). Default 7-day view: 3,314 datatakes, 93 KB gzipped, against
+  39,171 and 877 KB. **Deployed on OER 2026-12-03 (frontend `sha-98a290c`), cold loads from the
+  application node:** 7D 1.5 s (13.0 s before), 1D 0.2 s, 30D 5.5 s, 3M 12.6 s (as before: same
+  three slices). Still open: the 3M and 30D cold loads; a slimmer timeline payload (no products)
+  would shrink every range. The range switch was checked in headless Chromium on a local build,
+  not yet in a browser on OER.
+- **Pager cost found after that deploy, fixed by 7-day blocks** (DECISIONS.md 2026-12-03, branch
+  `feat/DEVOCS-219-availability-blocks`): exact ranges made each pager step a ~5 s backend build and
+  grew the backend to 598 MiB. **Deployed on OER 2026-12-03 (frontend `sha-401cd04`):** 7D 1.2 s
+  cold; 7D pager steps 0.2–0.3 s, 1.7 s when one crosses into an older block; 30D pager steps
+  0.6 s (5 s each before); 3M 8.7 s cold (12.6 s); backend memory flat (598 → 585 MiB, still what
+  the exact-range test left: Python keeps it until a restart). The frontend held all 14 blocks
+  after the run, 217 MiB of 512 (heap limit 259 MB): watch it for `Exited (139)`.
+- **`/readyz` 503 under load:** seen three times on OER, each during a slow load or a deploy, then
+  200 again. It only pings OpenSearch, so a ping timing out while the cluster serves the slice scans
+  fits, but the cause is not verified.
+- **The API client's 10 s timeout covers the body.** On OER three parallel slice builds take ~6.3 s
+  (3M view, cold); from a workstation over the VPN they pass 10 s and the page shows its degraded
+  notice. Not seen inside the cluster, but the margin is small.
 - **The window build (~3.2 s for 31 days) is not profiled:** how it splits between the OpenSearch
   scrolls (default page of 1000: ~13 pages of datatake documents and ~43 of S3/S5 product
   documents per slice) and the Python status rules is unknown.
-- **Backend memory:** ~457 of 512 MiB on OER before this change.
+- **Backend memory:** ~457 of 512 MiB on OER before this change; the OER limit is 768M since
+  2026-12-03 (277 MiB used right after a cold load).
 
 ## Chatbot — next contract agreed with SERCO, not implemented (2026-12-03, branch `feature/DEVOCS-263-chatbot-UI-integration`)
 

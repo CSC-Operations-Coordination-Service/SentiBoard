@@ -13,7 +13,7 @@
 import { parseView as parseProcessorsView } from "@/features/processors/url-state";
 import { parseView as parseEventsView } from "@/features/events/url-state";
 import { parseView as parseAvailabilityView } from "@/features/availability/url-state";
-import { computeWindow } from "@/features/availability/url-state";
+import { viewWindow } from "@/features/availability/url-state";
 import { computeDataWindow } from "@/features/availability/model";
 import { parseAcqView } from "@/features/acquisitions/url-state";
 import { CATEGORIES, ALL_SATELLITES } from "@/features/events/model";
@@ -89,7 +89,7 @@ export function buildContextFilters(
       } else if (v.offset > 0) {
         // paged back: resolve to the effective window so the chatbot sees actual dates
         const { windowLast } = computeDataWindow(now);
-        const { from, to } = computeWindow(v, windowLast);
+        const { from, to } = viewWindow(v, windowLast);
         out.from = from.toISOString().slice(0, 10);
         out.to = to.toISOString().slice(0, 10);
       } else {

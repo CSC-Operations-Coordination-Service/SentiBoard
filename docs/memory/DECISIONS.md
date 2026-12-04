@@ -1141,3 +1141,49 @@ pipelines and the page-link builder.
   generate Events links with this field (noted in `features/chatbot.md`).
 **Consequences.** When the user has a day open on the Events page and sends a chat message, the
 context includes the open day. Chatbot-generated links can open a specific day on the Events page.
+
+## 2026-12-03 — Data Availability loads only the selected range
+
+**Context.** The page loaded the whole three-month window whatever range was selected and filtered
+it in the browser: ~39,000 datatakes, 13.3 MB of HTML (877 KB gzipped) for the default 7-day view,
+and a cold load of 13 s on OER after the parallel slices above. The plan (features/data-availability-plan.md,
+"Server-side date filtering is mandatory") already called for the server to filter by date.
+
+**Decision.**
+- `url-state.ts` `viewDataRange(view, windowStart, windowLast)` gives the datatakes a view needs:
+  its strip's whole UTC days, clamped to the three-month data window, as [from, to) ISO strings.
+  `viewWindow` (was `computeWindow` in Explorer.tsx) moved there so the server and the Explorer
+  agree on the days.
+- `page.tsx` reads the view from `searchParams` and calls `getDatatakes(from, to)`. `data.ts` caches
+  per range (`"use cache"` keyed by the two strings; the default view is one entry per day for every
+  visitor) and still reads ranges over 31 days in parallel slices.
+- The Explorer gets `dataFrom` / `dataTo`. A view change whose range is inside them (a filter, a
+  shorter range, the search, a pick, a pager step into loaded days) stays client-side with
+  `history.pushState`, as before. One that needs other days goes through `router.push` in a
+  transition: the KPIs and strips keep the old view dimmed (`.dataPending`) and the toolbar shows the
+  requested range until the server answers. `page.tsx` keys the Explorer by the range, so it remounts
+  with the new URL and data.
+
+**Consequences.** Default view on OER: 3,314 datatakes, 93 KB gzipped. Widening the range (7D → 30D)
+costs one server round trip; narrowing it does not. The 3M view still loads three slices, as before.
+Without JavaScript every toolbar link is a full navigation, and the server renders the requested
+range. Checked in headless Chromium against the OER backend through a local build (no console error;
+server requests only when the range widens; Back/Forward without a request).
+
+## 2026-12-03 — Data Availability: the range is loaded in 7-day blocks
+
+**Context.** Loading the strip's exact days (entry above) made every pager step out of the loaded
+days a new backend window: on OER, five steps back on 30D took ~5 s each and left the backend at
+598 of 768 MiB a minute later (its window cache keeps up to 16 entries, expired ones included, until
+it evicts by count). The frontend cache got one entry per range and offset too.
+
+**Decision.** `viewDataRange` snaps the range to 7-day blocks of the data window, counted from
+`windowStart` (the last block cut at `windowLast`). `data.ts` reads and caches each block
+separately (`loadBlock`, `"use cache"` per block), at most three at a time (`BLOCK_CONCURRENCY`: the
+backend has one worker, and each request must answer within the client's 10 s). The Explorer's rule
+is unchanged: a view inside the loaded blocks stays in the browser.
+
+**Consequences.** At most 14 windows per day, for the backend and the frontend cache alike; the
+ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
+Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
+headless Chromium on a local build against the OER backend: four steps back, one server request.

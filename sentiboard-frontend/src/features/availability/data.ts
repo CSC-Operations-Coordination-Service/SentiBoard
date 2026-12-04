@@ -8,8 +8,9 @@ import { ApiError, type ApiErrorKind } from "@/lib/api/client";
 import { fetchAll } from "@/lib/api/paginate";
 import { logger } from "@/lib/log";
 import { DAY_MS } from "@/lib/missions";
+import { BLOCK_DAYS } from "./url-state";
 import { adaptDatatakes } from "./adapter";
-import { computeDataWindow, type Datatake } from "./model";
+import type { Datatake } from "./model";
 
 export type DatatakesResult =
   | { ok: true; datatakes: Datatake[] }
@@ -17,39 +18,37 @@ export type DatatakesResult =
 
 const log = logger("availability");
 
-/** The backend serves at most 31 days per request. */
-const MAX_SLICE_MS = 31 * DAY_MS;
-
-/** The page's window for `dayKey` (YYYY-MM-DD, UTC) as [from, to) ISO strings, cut into slices
- *  the backend accepts: three months back to the end of tomorrow (model.ts computeDataWindow). */
-export function windowSlices(dayKey: string): { from: string; to: string }[] {
-  const { windowStart, windowLast } = computeDataWindow(new Date(`${dayKey}T12:00:00Z`));
-  const end = windowLast.getTime() + 1000; // windowLast is 23:59:59 → exclusive midnight
-  const slices: { from: string; to: string }[] = [];
-  for (let t = windowStart.getTime(); t < end; t += MAX_SLICE_MS) {
-    slices.push({
+/** [from, to) (ISO strings) cut into contiguous blocks of BLOCK_DAYS from `from`, the last one
+ *  cut at `to`. None when empty. viewDataRange gives block-aligned ranges, so these are the data
+ *  window's own blocks. */
+export function rangeBlocks(from: string, to: string): { from: string; to: string }[] {
+  const step = BLOCK_DAYS * DAY_MS;
+  const end = Date.parse(to);
+  const blocks: { from: string; to: string }[] = [];
+  for (let t = Date.parse(from); t < end; t += step) {
+    blocks.push({
       from: new Date(t).toISOString(),
-      to: new Date(Math.min(t + MAX_SLICE_MS, end)).toISOString(),
+      to: new Date(Math.min(t + step, end)).toISOString(),
     });
   }
-  return slices;
+  return blocks;
 }
 
-async function loadDatatakes(dayKey: string): Promise<Datatake[]> {
+/** Blocks read at once. The backend runs one worker and its window build is mostly Python, so
+ *  more at a time does not finish sooner, and every request must answer within the API client's
+ *  10 s (body included): the 3M view's 14 blocks all at once would come close. */
+const BLOCK_CONCURRENCY = 3;
+
+/** One block's datatakes, read page by page: the backend builds the block's window once
+ *  (OpenSearch scan) and serves its pages from memory (60 s cache). Cached per block, so the
+ *  ranges that share it (7D, 30D, a pager step) share the entry. */
+async function loadBlock(from: string, to: string): Promise<Datatake[]> {
   "use cache";
   // Statuses move (PROCESSING → PUBLISHED) within hours: refresh as the other data pages do.
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("datatakes");
 
-  // The slices in parallel, each still read page by page: the backend builds a slice's window
-  // once (OpenSearch scan, ~3 s for 31 days of real data on OER) and serves its pages from memory
-  // (60 s cache, one entry per window). One slice after another, those builds added up to ~16 s
-  // on a cold load; in parallel the wait is about one slice. Promise.all keeps the slice order.
-  const records = (
-    await Promise.all(
-      windowSlices(dayKey).map(({ from, to }) => fetchAll("/datatake/", { date_from: from, date_to: to })),
-    )
-  ).flat();
+  const records = await fetchAll("/datatake/", { date_from: from, date_to: to });
   const { datatakes, skipped } = adaptDatatakes(records);
   if (skipped.length) {
     log.warn(`${skipped.length} of ${records.length} datatakes have no satellite or times and are not shown`, {
@@ -59,10 +58,32 @@ async function loadDatatakes(dayKey: string): Promise<Datatake[]> {
   return datatakes;
 }
 
-/** Every datatake of the page's window, or the reason they could not be loaded. Never throws. */
-export async function getDatatakes(dayKey: string): Promise<DatatakesResult> {
+/** Run `fn` over `items`, at most `limit` at a time; results in the order of `items`. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** The datatakes of [from, to): its blocks, oldest first. Each block is sorted by the adapter and
+ *  the blocks are contiguous, so the whole list is in observation order. */
+async function loadDatatakes(from: string, to: string): Promise<Datatake[]> {
+  const blocks = await mapLimit(rangeBlocks(from, to), BLOCK_CONCURRENCY, (b) => loadBlock(b.from, b.to));
+  return blocks.flat();
+}
+
+/** Every datatake whose observation starts in [from, to) (ISO strings), or the reason they could
+ *  not be loaded. Never throws. */
+export async function getDatatakes(from: string, to: string): Promise<DatatakesResult> {
   try {
-    return { ok: true, datatakes: await loadDatatakes(dayKey) };
+    return { ok: true, datatakes: await loadDatatakes(from, to) };
   } catch (err) {
     log.error("could not load datatakes", { err });
     if (err instanceof ApiError) return { ok: false, kind: err.kind, message: err.message };
