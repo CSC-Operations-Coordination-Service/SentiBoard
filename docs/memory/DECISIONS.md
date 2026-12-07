@@ -1188,6 +1188,28 @@ ranges that share a block share its entry. The default 7-day view loads two bloc
 Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
 headless Chromium on a local build against the OER backend: four steps back, one server request.
 
+## 2026-12-03 — Chat widget z-index: named scale in tokens.css (66d7e9f)
+
+**Context.** The chat launcher was hidden behind the Events day-view (stage/scrim/drawer) and the Data Availability phone sheet. The chat must stay reachable on every page because its context includes what the user is currently looking at (e.g. the open day).
+
+**Decision.** Page-level layers use `var(--z-*)` from `src/styles/tokens.css`; raw values appear only there. Small local values inside components (e.g. `z-index: 1` in `.stageGrid`, up to 50 in acq-globe) stay as plain numbers. The scale as committed:
+
+- `--z-nav: 100` — sticky navigation bar
+- `--z-nav-sub: 110` — nav dropdown sub-menu
+- `--z-avail-sheet-bd: 9550` — availability bottom-sheet backdrop (≤480 px)
+- `--z-avail-sheet: 9600` — availability bottom-sheet panel (≤480 px)
+- `--z-events-stage: 9990` — events full-screen zoom stage
+- `--z-events-scrim: 9998` — events day-view scrim
+- `--z-events-drawer: 9999` — events day-detail drawer
+- `--z-events-tip: 10000` — events hover tooltip (portalled to body)
+- `--z-chat: 10001` — chat widget, above all full-screen overlays
+
+**Exception:** the events hover tooltip in `Explorer.tsx` keeps a literal `10000` on the portalled inline style, with a comment pointing to `--z-events-tip`. This is the only raw page-level value outside `tokens.css`.
+
+**Rule:** a new full-screen layer gets its own variable in the scale and must stay below `--z-chat`.
+
+**Escape key:** closes only the chat while its panel is open; with the panel closed, Escape reaches the page shortcuts normally.
+
 ## 2026-12-04 — Configurable backend request timeout (BACKEND_TIMEOUT_MS)
 
 **Context.** `src/lib/api/client.ts` used a hardcoded `TIMEOUT_MS = 10_000`. Locally over the VPN,
