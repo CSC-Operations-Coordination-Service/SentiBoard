@@ -16,11 +16,17 @@ in a week answer in ~90 ms. Open:
 - **PR** to review and merge (the template is already on the cluster: the loader installed it).
 - **Chatbot:** read access on `senti-footprint` and `senti-geo-place` for its account, and how it
   learns the indices (mapping `_meta` holds a description and the query).
-- **Plan revisions duplicate datatakes:** ESA renumbers a datatake between plan files and both ids
-  stay in `senti-footprint` (seen: S1C 85261 and 85265, same start and stop). Joined with the CDS
-  indices by datatake id only the real one matches. Fix if needed: id from satellite + observation
-  start in `collector/acquisition-plans.json`, then empty `senti-footprint` and rerun the history
-  (~25 min) while ESA still lists the files.
+- **Plan revisions duplicate datatakes (code done 2026-12-07):** ESA renumbers a datatake between
+  plan files and both ids stayed. Project manager: keep the datatake id, the plan file date is the
+  authority, erase the past as CDS's CONSOLIDATE_MP_FILE does: `consolidate_footprints.py`. Needs
+  maas-collector branch `feature/simplehttp-links-report-name` (links mode stores the file name as
+  `reportName`; HTTP collectors honour `force_update`, set in `acquisition-plans.json`).
+  Done on the 19201 cluster 2026-12-07: history reloaded with `force_update` (161966 docs, all with
+  a file name), then `--apply` deleted 33164 superseded plans: 128802 left, no S1C start time held
+  twice, Germany 2026-07-20..25 = 25 datatakes (was 33 with duplicates). Open: the maas-collector
+  PR merged and deployed on OER (until then the daily run writes the page URL as `reportName` for
+  new plans, which the script skips); `consolidate_footprints.py --apply` scheduled after each
+  collect.
 - Plans cover S1/S2 only (no ESA plan files for S3/S5P).
 
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)

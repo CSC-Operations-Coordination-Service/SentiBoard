@@ -992,3 +992,20 @@ query, `indexed_shape` on the place id, so no collector compute and no reload wh
 **Consequences.** A one-off load per cluster, not a collector. The chatbot needs read on both
 indices and the query form (mapping `_meta`, README). Revisit with an enrichment step if the
 chatbot cannot build geo_shape queries.
+
+## 2026-12-07 — Superseded acquisition plans erased by plan file date (DEVOCS-287)
+
+**Context.** ESA renumbers datatakes between plan versions, so `senti-footprint` kept both ids for
+one acquisition. Project manager: keep the datatake id as identifier; the date in the MP file name
+is the authority; erase the past as the CDS `CONSOLIDATE_MP_FILE` engine does.
+**Decision.** `consolidate_footprints.py`: per satellite, an older plan file's documents inside the
+span a newer file covers (its first to its last observation start) are deleted (`reportName` = file
+name, sorted by name). Unlike CDS, the span ends: short plans (~6 days) exist and must not erase
+what an older, longer plan has after them. Needs maas-collector's links mode to store the linked file name as `reportName` (it stored
+`product_url`; branch `feature/simplehttp-links-report-name`). Documents whose `reportName` is not
+a plan file name are left alone. A separate script, not a collector feature, as CDS does it in an
+engine after collection. The plan collectors set `force_update` (honoured by HTTP collectors on the
+same maas-collector branch): the collector's unchanged check ignores `reportName`, so without it a
+datatake a newer file repeats unchanged keeps the older file's name and would be deleted.
+**Consequences.** Run after each collect (hourly is fine, it is idempotent). The id stays
+satellite + datatake id, so no reload for the id; one reload is needed for the file names.
