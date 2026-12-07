@@ -67,6 +67,18 @@ python load_geo_places.py ne_50m_admin_0_countries.geojson ne_10m_populated_plac
   `"indexed_shape": {"index": "senti-geo-place", "id": "DEU", "path": "geometry"}`, next to a
   `range` on `observation_time_start`.
 
+### Superseded acquisition plans (`senti-footprint`)
+
+ESA reissues plan files and the newest one is the authority (the date in its name): a newer file
+replaces what older ones planned over the span it covers (first to last datatake), as CDS's
+`CONSOLIDATE_MP_FILE` does (CDS has no end to the span).
+Run after each collect:
+
+```
+python consolidate_footprints.py            # dry run: counts per plan file
+python consolidate_footprints.py --apply    # delete them
+```
+
 Check it worked:
 
 ```
