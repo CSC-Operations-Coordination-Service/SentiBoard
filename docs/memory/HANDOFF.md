@@ -8,15 +8,19 @@ Done: `senti-geo-place` template and `load_geo_places.py` (Natural Earth v5.1.2:
 7342 cities). Loaded locally without a rejected shape; the plans over Germany (indexed shape `DEU`)
 in a week answer in ~90 ms. Open:
 
-- **Load on dev/OER** (`setup_indices.py --apply`, then the loader; README).
-- **Footprint history:** one replay of the plan collectors from 2025-04 (S2) and 2026-02 (S1), the
-  oldest files still on the ESA pages, so that a question on July 2026 has plans to match.
+- Loaded 2026-12-07 on the cluster the OER collector writes to: `senti-geo-place` 7584 docs, and
+  the footprint history (~162k docs, S1 from 2026-02-10, S2 from 2025-04-16, the oldest on the ESA
+  pages). Germany 2026-07-20..25: 33 plans. The history was a one-off run of a copy of
+  `acquisition-plans.json` with `_HISTORY` interface names and `refresh_interval` 1000 days, not a
+  `--replay-*` run (replays write `maas-collector-replay-journal`, which the user cannot write).
+- **PR** to review and merge (the template is already on the cluster: the loader installed it).
 - **Chatbot:** read access on `senti-footprint` and `senti-geo-place` for its account, and how it
   learns the indices (mapping `_meta` holds a description and the query).
 - **Plan revisions duplicate datatakes:** ESA renumbers a datatake between plan files and both ids
   stay in `senti-footprint` (seen: S1C 85261 and 85265, same start and stop). Joined with the CDS
   indices by datatake id only the real one matches. Fix if needed: id from satellite + observation
-  start in `collector/acquisition-plans.json` (then reload).
+  start in `collector/acquisition-plans.json`, then empty `senti-footprint` and rerun the history
+  (~25 min) while ESA still lists the files.
 - Plans cover S1/S2 only (no ESA plan files for S3/S5P).
 
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
