@@ -3,5 +3,3 @@
 # setup.cfg: .dev0 lets pip take the dev index's develop builds (pre-releases); an exact pin finds none.
 maas-model[api]>=3.3.0.dev0,<4
 uvicorn==0.53.0
-# bson reader for the Config Tools Mongo dump (migrate_processors.py)
-pymongo==4.15.3

@@ -992,3 +992,18 @@ query, `indexed_shape` on the place id, so no collector compute and no reload wh
 **Consequences.** A one-off load per cluster, not a collector. The chatbot needs read on both
 indices and the query form (mapping `_meta`, README). Revisit with an enrichment step if the
 chatbot cannot build geo_shape queries.
+
+## 2026-12-07 — Processor releases synced from the Config Tool, read-only in Sentiboard
+
+**Context.** Upper management: processor information keeps coming from the Config Tool, as in the
+legacy Sentiboard (which proxied its public `/rest/api/baseline/processors-releases` on every page
+view). `ocs-processor` had been filled once from a Mongo dump (2026-10-23 entry), so new releases
+never appeared.
+**Decision.** `sync_processors.py` (was `migrate_processors.py`) reads that endpoint
+(`CONFIG_TOOL_URL`, default production `https://configuration.copernicus.eu`) and makes
+`ocs-processor` match it: index by Config Tool id, delete ids it no longer has; nothing written on a
+validation error or an empty answer. Meant to run hourly as its own service. `/processor/` keeps its
+two GETs only (POST/PUT/DELETE removed: a sync would overwrite them). `pymongo` dropped.
+**Consequences.** Releases are edited only in the Config Tool (its Jira IPF collector feeds it), so
+Sentiboard needs no Jira access for processors. The page is at most an hour plus its 300 s cache
+behind. Needs outbound HTTPS from the service to the Config Tool.

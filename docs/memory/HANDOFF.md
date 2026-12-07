@@ -2,6 +2,16 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Processor releases synced from the Config Tool (2026-12-07)
+
+Code done (`sync_processors.py`, `/processor/` read-only; DECISIONS.md 2026-12-07). Dry run against
+the production Config Tool: 245 releases, 0 validation errors. Open:
+
+- **Schedule:** an hourly service in the Swarm stack running `python sync_processors.py --apply`
+  with the backend image and its OpenSearch settings (Ansible, project manager). Needs outbound
+  HTTPS to `configuration.copernicus.eu` (assumed reachable, not checked).
+- **First run on the cluster:** dry run first; it deletes releases the Config Tool no longer has.
+
 ## Geographical search for the chatbot (DEVOCS-287, 2026-12-03, branch `feature/DEVOCS-287-Geographical-Data-Search`)
 
 Done: `senti-geo-place` template and `load_geo_places.py` (Natural Earth v5.1.2: 242 countries,
