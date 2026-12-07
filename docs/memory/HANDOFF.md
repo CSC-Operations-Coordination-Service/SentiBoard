@@ -940,6 +940,7 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
   (~3.5 MB / ~14.5 s per month from outside the server) consistently exceeds this.
   The abort surfaces as `ApiError "parse"`. Staging OK today (frontend next to
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
+  Local runs: set `BACKEND_TIMEOUT_MS=30000` in `.env.local` (2026-12-04, see DECISIONS.md); staging and production keep 10 s.
   Open follow-ups (not yet done):
 - **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
   whether a real value will be added; drop the Swath row if no data exists. — resolved
