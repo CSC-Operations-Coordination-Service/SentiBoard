@@ -265,6 +265,8 @@ export function needsCanonicalisation(
 ): boolean {
   // showDayEvents legacy param was present → rewrite to ?day=
   if (rawGet("showDayEvents")) return true;
+  // Event value changed (unknown id cleared, or cross-month correction) — rewrite either way
+  if (parsed.event !== resolved.event) return true;
   // Cross-month: event's startDate moved year/month
   if (parsed.year !== resolved.year || parsed.month !== resolved.month) return true;
   // Event present but day absent → day needs to be added

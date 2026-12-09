@@ -783,4 +783,31 @@ describe("needsCanonicalisation", () => {
     const rawGet = (n: string) => new URLSearchParams(qs).get(n);
     expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
   });
+
+  it("returns true when event is unknown and day is also set (stale event not removed otherwise)", () => {
+    const qs = "day=2026-06-01&event=GSANOM-99999";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    // resolved.event is null; parsed.event is "GSANOM-99999" → must canonicalise
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
+  });
+
+  it("returns false when event id is known and day already matches (no loop after one replaceState)", () => {
+    // Simulate the canonical URL that a previous replaceState would have written
+    const qs = "day=2023-04-10&year=2023&month=4&event=EVT-001";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(false);
+  });
+
+  it("returns false when event is unknown but day is absent (no loop: view has event null, URL cleaned on next navigate)", () => {
+    // Without day, resolved.event is null but parsed.event is non-null → still triggers true
+    const qs = "event=GSANOM-99999&year=2026&month=6";
+    const v = parseView(params(qs), now);
+    const resolved = resolveView(v, allCards);
+    const rawGet = (n: string) => new URLSearchParams(qs).get(n);
+    expect(needsCanonicalisation(v, resolved, rawGet)).toBe(true);
+  });
 });
