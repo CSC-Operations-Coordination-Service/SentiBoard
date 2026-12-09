@@ -93,7 +93,6 @@ export default function DatatakePanel({
     ["Satellite ID", dt.unit || "NA"],
     ["Datatake ID", dt.id],
     ["Mode", mode],
-    ["Swath", "NA"],
     ["Polarisation", pol],
     ["Observation time start", start],
     ["Observation time stop", isoPlus(start, dt.sensingS)],
@@ -104,7 +103,6 @@ export default function DatatakePanel({
     ["Publication status", pubStatus],
     ["Downlink station", stationLabel],
     ["Downlink time", downlinkTime],
-    ["Downlink volume", "NA"],
   ];
 
   return (

@@ -5,7 +5,7 @@ import type { ApiDatatake } from "./adapter";
 // under test runs uncached, which is what these tests want.
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 
-const { getDatatakes, windowSlices } = await import("./data");
+const { getDatatakes, rangeBlocks } = await import("./data");
 
 /** A hostname that cannot resolve: should a test ever reach the network, it fails. */
 const BACKEND = "http://backend.invalid.test";
@@ -38,46 +38,77 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
-describe("windowSlices", () => {
-  it("covers three months back to the end of tomorrow in slices of at most 31 days", () => {
-    const slices = windowSlices("2026-11-17");
-    expect(slices[0].from).toBe("2026-08-17T00:00:00.000Z");
-    expect(slices.at(-1)!.to).toBe("2026-11-19T00:00:00.000Z");
-    for (let i = 0; i < slices.length; i++) {
-      const span = Date.parse(slices[i].to) - Date.parse(slices[i].from);
-      expect(span).toBeGreaterThan(0);
-      expect(span).toBeLessThanOrEqual(31 * 86_400_000);
-      if (i > 0) expect(slices[i].from).toBe(slices[i - 1].to); // contiguous, no overlap
-    }
-    expect(slices).toHaveLength(4); // 94 days: 31 + 31 + 31 + 1
+const FROM = "2026-08-17T00:00:00.000Z";
+const TO = "2026-11-19T00:00:00.000Z";
+
+describe("rangeBlocks", () => {
+  it("cuts a range into contiguous 7-day blocks, the last one cut at the end", () => {
+    const blocks = rangeBlocks(FROM, TO);
+    expect(blocks).toHaveLength(14); // 94 days: 13 × 7 + 3
+    expect(blocks[0]).toEqual({ from: FROM, to: "2026-08-24T00:00:00.000Z" });
+    expect(blocks.at(-1)).toEqual({ from: "2026-11-16T00:00:00.000Z", to: TO });
+    for (let i = 1; i < blocks.length; i++) expect(blocks[i].from).toBe(blocks[i - 1].to);
+  });
+
+  it("gives none for an empty range", () => {
+    expect(rangeBlocks(TO, TO)).toEqual([]);
   });
 });
 
 describe("getDatatakes", () => {
-  it("reads every slice and returns the adapted datatakes, oldest first", async () => {
+  /** The backend: the records whose observation starts in the asked window. */
+  const serve = (records: ApiDatatake[]) =>
     fetchMock.mockImplementation(async (url: string) => {
-      const from = new URL(url).searchParams.get("date_from")!;
-      return json(from.startsWith("2026-10-18") ? [record("b", "2026-11-16T10:00:00Z"), record("a", "2026-11-01T10:00:00Z")] : []);
+      const q = new URL(url).searchParams;
+      const from = Date.parse(q.get("date_from")!);
+      const to = Date.parse(q.get("date_to")!);
+      return json(records.filter((r) => {
+        const t = Date.parse(r.observation_time_start!);
+        return t >= from && t < to;
+      }));
     });
 
-    const result = await getDatatakes("2026-11-17");
+  it("reads every block of the range and returns the datatakes, oldest first", async () => {
+    serve([record("c", "2026-11-17T10:00:00Z"), record("b", "2026-11-01T10:00:00Z"), record("a", "2026-08-20T10:00:00Z")]);
+
+    const result = await getDatatakes(FROM, TO);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.datatakes.map((d) => d.id)).toEqual(["a", "b"]);
+    expect(result.datatakes.map((d) => d.id)).toEqual(["a", "b", "c"]);
     expect(result.datatakes[0]).toMatchObject({ missionId: "S2", status: "Acquired", completeness: 100 });
-    const paths = fetchMock.mock.calls.map(([u]) => new URL(u as string));
-    expect(paths.every((u) => u.pathname === "/datatake/")).toBe(true);
-    expect(paths).toHaveLength(windowSlices("2026-11-17").length);
+    const asked = fetchMock.mock.calls.map(([u]) => new URL(u as string));
+    expect(asked.every((u) => u.pathname === "/datatake/")).toBe(true);
+    expect(asked.map((u) => u.searchParams.get("date_from")).sort()).toEqual(rangeBlocks(FROM, TO).map((b) => b.from));
+  });
+
+  it("reads at most three blocks at a time", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    fetchMock.mockImplementation(async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return json([]);
+    });
+    expect((await getDatatakes(FROM, TO)).ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(14);
+    expect(peak).toBe(3);
+  });
+
+  it("returns no datatakes for an empty range without calling the backend", async () => {
+    expect(await getDatatakes(TO, TO)).toEqual({ ok: true, datatakes: [] });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("degrades when the backend cannot be reached", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
-    expect(await getDatatakes("2026-11-17")).toMatchObject({ ok: false, kind: "unreachable" });
+    expect(await getDatatakes(FROM, TO)).toMatchObject({ ok: false, kind: "unreachable" });
   });
 
   it("degrades on an HTTP error", async () => {
     fetchMock.mockResolvedValue(json({ detail: "the window may span at most 31 days" }, 422));
-    expect(await getDatatakes("2026-11-17")).toMatchObject({ ok: false, kind: "http" });
+    expect(await getDatatakes(FROM, TO)).toMatchObject({ ok: false, kind: "http" });
   });
 });

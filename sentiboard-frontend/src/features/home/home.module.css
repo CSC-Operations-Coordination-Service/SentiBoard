@@ -159,6 +159,10 @@
 
 .listOpen {
   visibility: visible;
+  /* Desktop/tablet: allow focus-ring outlines to paint outside the box and let
+     opened <details> cards grow the panel. Overrides .list { overflow: hidden }.
+     Phones (≤ 640px) override this with overflow-y: auto in the media block below. */
+  overflow: visible;
   transition:
     height 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
     opacity 360ms ease,
@@ -218,6 +222,27 @@
   }
   .listOpen .newsRow {
     animation: none !important;
+  }
+}
+
+/* ── News list — phones ──────────────────────────────────── */
+
+/* At ≤ 640px: show only the first 3 cards so the open panel leaves part of the
+   page visible below it. Items stay in the DOM (safe with the open/close animation
+   and the "one open at a time" group); display:none removes them from the tab order.
+   max-height is a safety net: if a card body is opened and grows the panel past
+   60dvh, overflow-y: auto on .listOpen lets the panel scroll rather than overflow.
+   The JS animation target also reads this value (NewsBar.tsx: effectiveMax). */
+@media (max-width: 640px) {
+  .newsRow:nth-child(n+4) {
+    display: none;
+  }
+  .list {
+    max-height: 60vh;
+    max-height: 60dvh;
+  }
+  .listOpen {
+    overflow-y: auto; /* overrides .listOpen { overflow: visible } above */
   }
 }
 

@@ -1424,3 +1424,18 @@
 .skLastRow {
   margin-bottom: 0;
 }
+
+/* A range whose datatakes are being loaded (Explorer: router.push in a transition): the KPIs and
+   strips still show the previous range, dimmed and inert, until the server answers. On the
+   children: the global .reveal.in sets the container's own opacity and would win. */
+.dataPending > * {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dataPending > * {
+    transition: none;
+  }
+}

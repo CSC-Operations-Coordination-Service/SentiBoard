@@ -3,18 +3,21 @@
 No OpenSearch and no network: the ports are replaced through `app.dependency_overrides`.
 """
 
+from dataclasses import asdict
 from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 import main
+from application import acquisitions
 from application.cache import TtlCache
 from domain.acquisition_pass import pass_from_document
 from domain.acquisition_plan import plan_from_document
 from domain.orbit import parse_tle
 from domain.ports import OrbitsUnavailable
 from interface import dependencies
+from interface.schemas import Datatake
 
 S1A = (
     "SENTINEL-1A\n"
@@ -108,6 +111,29 @@ def override(dependency, value):
 def test_routes_are_in_the_contract(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/datatake/", "/acquisition-pass/", "/acquisition-plan/", "/orbit/"} <= set(paths)
+
+
+def test_datatake_page_is_the_schema_encoding(client):
+    # /datatake/ dumps its page in one pass and returns a Response (routes._datatake_page). The
+    # JSON must stay what the schema gave before: each datatake validated from its dataclass.
+    override(dependencies.datatake_source, FakeDatatakeSource())
+    override(dependencies.utc_now, NOW)
+    window = (
+        datetime(2026, 11, 16, tzinfo=timezone.utc), datetime(2026, 11, 18, tzinfo=timezone.utc)
+    )
+    expected = [
+        Datatake.model_validate(asdict(d)).model_dump(mode="json")
+        for d in acquisitions.list_datatakes(FakeDatatakeSource(), *window, NOW)
+    ]
+
+    res = client.get("/datatake/", params=WINDOW)
+
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/json"
+    assert res.json() == expected
+    # The contract still describes the body: a list of Datatake.
+    schema = client.get("/openapi.json").json()["paths"]["/datatake/"]["get"]["responses"]["200"]
+    assert schema["content"]["application/json"]["schema"]["items"]["$ref"].endswith("/Datatake")
 
 
 def test_list_datatakes(client):
