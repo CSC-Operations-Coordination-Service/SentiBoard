@@ -978,32 +978,89 @@ change; no TSX edits. Deliberate deviation from the prototype (team instruction:
 **Consequences.** Computed contrast of the title at 0.75 is ~10:1 on dark — above WCAG AA. The
 0.25 gap from the selected occurrence (1.0) is enough to signal which one is active.
 
-## 2026-12-03 — Places for geographical search: one Natural Earth index, intersected by query (DEVOCS-287)
+## 2026-12-03 — Acquisitions datatake panel: Swath and Downlink volume rows removed (DEVOCS-219)
 
-**Context.** The chatbot must answer "datatakes over Germany between 20 and 25 July 2026". The
-plan footprints (`senti-footprint`) carry coordinates, not place names. The project manager: the
-chatbot reads OpenSearch and performs the intersection; Sentiboard stores the places.
-**Decision.** One index `senti-geo-place` for countries (outline) and cities (point), `geometry` as
-geo_shape, loaded once by `load_geo_places.py` from Natural Earth v5.1.2 (public domain): countries
-at 1:50m (finer outlines make Russia or Canada heavy for little gain), 7342 populated places.
-Country id = `ADM0_A3` (always set; `ISO_A3` is `-99` for France or Norway), city id `city-<ne_id>`.
-No footprint enrichment (no `countries` field computed at collect time): the intersection is a
-query, `indexed_shape` on the place id, so no collector compute and no reload when places change.
-**Consequences.** A one-off load per cluster, not a collector. The chatbot needs read on both
-indices and the query form (mapping `_meta`, README). Revisit with an enrichment step if the
-chatbot cannot build geo_shape queries.
+**Context.** The mock-up has both rows; DatatakePanel showed them as hard-coded "NA":
+`/datatake/` `instrument_swath` returns `'0'`, and no downlink volume field exists in
+`/datatake/` or `/acquisition-pass/`. Asked the backend team on 2026-12-01; no answer by
+2026-12-03.
 
-## 2026-12-07 — Processor releases synced from the Config Tool, read-only in Sentiboard
+**Decision.** Both rows removed from the panel. Deliberate deviation from the mock-up.
+`swathKm` on `AcqDatatake` is kept: it drives the footprint geometry on the globe, unrelated
+to the panel rows.
 
-**Context.** Upper management: processor information keeps coming from the Config Tool, as in the
-legacy Sentiboard (which proxied its public `/rest/api/baseline/processors-releases` on every page
-view). `ocs-processor` had been filled once from a Mongo dump (2026-10-23 entry), so new releases
-never appeared.
-**Decision.** `sync_processors.py` (was `migrate_processors.py`) reads that endpoint
-(`CONFIG_TOOL_URL`, default production `https://configuration.copernicus.eu`) and makes
-`ocs-processor` match it: index by Config Tool id, delete ids it no longer has; nothing written on a
-validation error or an empty answer. Meant to run hourly as its own service. `/processor/` keeps its
-two GETs only (POST/PUT/DELETE removed: a sync would overwrite them). `pymongo` dropped.
-**Consequences.** Releases are edited only in the Config Tool (its Jira IPF collector feeds it), so
-Sentiboard needs no Jira access for processors. The page is at most an hour plus its 300 s cache
-behind. Needs outbound HTTPS from the service to the Config Tool.
+**Consequences.** The panel has 13 rows. To restore, add the rows back to the `rows` array in
+`DatatakePanel.tsx` once a real data source exists. Supersedes the "pending backend answers"
+note in the earlier DECISIONS entry (l.883–886); leave that entry unchanged.
+
+## 2026-12-03 — Data Availability: slices fetched in parallel, `/datatake/` pages dumped in one pass
+
+**Context.** On OER with real data (a copy of the production `cds-*`, about 39,000 datatakes over
+the page's three-month window), a cold load of `/availability` took about 16 s of backend time,
+measured from the frontend's node: 41 `/datatake/` requests one after another, i.e. 3 window builds
+of ~3.2 s (OpenSearch scan + status rules), ~0.1 s per cached page of 1000, and about one 0.75 s
+pause per slice (garbage collection; the backend process sits at ~457 of its 512 MiB). The page's
+`"use cache"` hides this for an hour after a load, so the first visitor after an idle hour or a
+frontend restart (every deploy) waits.
+
+**Decision.**
+- Frontend `features/availability/data.ts`: the slices are fetched with `Promise.all`, each still
+  page by page. The backend's window cache is per window, so three windows build side by side.
+- Backend `interface/routes.py`, `/datatake/` only: the page is validated from the domain
+  dataclasses by attribute and dumped to JSON in one pass by a `TypeAdapter(List[Datatake])`, and
+  returned as a `Response`. Before, each datatake went through `model_validate(asdict(d))` and
+  FastAPI then validated and encoded the list again for `response_model`. `response_model` stays,
+  so the OpenAPI contract is unchanged. The JSON is identical: checked against a real page from
+  OER, and pinned by `test_datatake_page_is_the_schema_encoding`. The other routes return small
+  lists and keep the old path.
+
+**Consequences.** Three windows are now built at the same time, so the backend's peak memory is
+higher during a cold load; its limit is set by the deployment (csc-ocs-ansible). Not addressed:
+the page still sends the whole window to the browser (13.3 MB of HTML, 877 KB gzipped, for the
+default 7-day view), and the 3.2 s window build is not profiled. See HANDOFF.md.
+
+## 2026-12-03 — Data Availability loads only the selected range
+
+**Context.** The page loaded the whole three-month window whatever range was selected and filtered
+it in the browser: ~39,000 datatakes, 13.3 MB of HTML (877 KB gzipped) for the default 7-day view,
+and a cold load of 13 s on OER after the parallel slices above. The plan (features/data-availability-plan.md,
+"Server-side date filtering is mandatory") already called for the server to filter by date.
+
+**Decision.**
+- `url-state.ts` `viewDataRange(view, windowStart, windowLast)` gives the datatakes a view needs:
+  its strip's whole UTC days, clamped to the three-month data window, as [from, to) ISO strings.
+  `viewWindow` (was `computeWindow` in Explorer.tsx) moved there so the server and the Explorer
+  agree on the days.
+- `page.tsx` reads the view from `searchParams` and calls `getDatatakes(from, to)`. `data.ts` caches
+  per range (`"use cache"` keyed by the two strings; the default view is one entry per day for every
+  visitor) and still reads ranges over 31 days in parallel slices.
+- The Explorer gets `dataFrom` / `dataTo`. A view change whose range is inside them (a filter, a
+  shorter range, the search, a pick, a pager step into loaded days) stays client-side with
+  `history.pushState`, as before. One that needs other days goes through `router.push` in a
+  transition: the KPIs and strips keep the old view dimmed (`.dataPending`) and the toolbar shows the
+  requested range until the server answers. `page.tsx` keys the Explorer by the range, so it remounts
+  with the new URL and data.
+
+**Consequences.** Default view on OER: 3,314 datatakes, 93 KB gzipped. Widening the range (7D → 30D)
+costs one server round trip; narrowing it does not. The 3M view still loads three slices, as before.
+Without JavaScript every toolbar link is a full navigation, and the server renders the requested
+range. Checked in headless Chromium against the OER backend through a local build (no console error;
+server requests only when the range widens; Back/Forward without a request).
+
+## 2026-12-03 — Data Availability: the range is loaded in 7-day blocks
+
+**Context.** Loading the strip's exact days (entry above) made every pager step out of the loaded
+days a new backend window: on OER, five steps back on 30D took ~5 s each and left the backend at
+598 of 768 MiB a minute later (its window cache keeps up to 16 entries, expired ones included, until
+it evicts by count). The frontend cache got one entry per range and offset too.
+
+**Decision.** `viewDataRange` snaps the range to 7-day blocks of the data window, counted from
+`windowStart` (the last block cut at `windowLast`). `data.ts` reads and caches each block
+separately (`loadBlock`, `"use cache"` per block), at most three at a time (`BLOCK_CONCURRENCY`: the
+backend has one worker, and each request must answer within the client's 10 s). The Explorer's rule
+is unchanged: a view inside the loaded blocks stays in the browser.
+
+**Consequences.** At most 14 windows per day, for the backend and the frontend cache alike; the
+ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
+Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
+headless Chromium on a local build against the OER backend: four steps back, one server request.

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, useTransition } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
@@ -210,6 +210,7 @@ export default function AcquisitionsGlobe({
   const view: AcqView = useMemo(() => parseAcqView(searchParams), [searchParams]);
 
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const pushDayRef = useRef<(nextDayKey: string) => void>(() => {});
 
@@ -399,12 +400,12 @@ export default function AcquisitionsGlobe({
         datatake: null,
       };
       startTransition(() => {
-        router.push(acqViewHref(target, window.location.pathname));
+        router.push(acqViewHref(target, pathname));
       });
     };
     urlViewRef.current = view;
     satDayDatatakesRef.current = satDayDatatakes;
-  }, [view, satDayDatatakes, todayKey, router]);
+  }, [view, satDayDatatakes, todayKey, router, pathname]);
 
   // Keep simDayMsRef in sync with the rendered simDayMs so the rAF always
   // reads the correct acquisition day for the shader and date text.

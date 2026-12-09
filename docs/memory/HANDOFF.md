@@ -2,36 +2,45 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
-## Processor releases synced from the Config Tool (2026-12-07)
+## Data Availability slow on a cold load (2026-12-03)
 
-Code done (`sync_processors.py`, `/processor/` read-only; DECISIONS.md 2026-12-07). Dry run against
-the production Config Tool: 245 releases, 0 validation errors. Open:
+Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,
+from 41 sequential `/datatake/` requests. Fixed in part: slices in parallel (frontend), one-pass
+page serialization (backend), both in 4f1f57f.
 
-- **Schedule:** an hourly service in the Swarm stack running `python sync_processors.py --apply`
-  with the backend image and its OpenSearch settings (Ansible, project manager). Needs outbound
-  HTTPS to `configuration.copernicus.eu` (assumed reachable, not checked).
-- **First run on the cluster:** dry run first; it deletes releases the Config Tool no longer has.
+**Re-measured on OER 2026-12-03** (frontend and backend `sha-4f1f57f`, backend limit 768M, curl
+from the application node with both caches empty): **13.0 s cold**, 2.0–2.3 s warm, 877 KB gzip.
+The gain is smaller than expected: the three slice builds, timed on `/datatake/` with an expired
+window cache, take 6.3 s in parallel against 9.0 s one after another (~3 s each). The backend runs
+one uvicorn worker and the build is mostly Python, so parallel builds share one core (GIL). The
+~37 remaining pages and the render take the other ~7 s. More workers would not help as is: the
+window cache is per process, so pages of one window would rebuild it in each worker. Open:
 
-## Geographical search for the chatbot (DEVOCS-287, 2026-12-03, branch `feature/DEVOCS-287-Geographical-Data-Search`)
-
-Done: `senti-geo-place` template and `load_geo_places.py` (Natural Earth v5.1.2: 242 countries,
-7342 cities). Loaded locally without a rejected shape; the plans over Germany (indexed shape `DEU`)
-in a week answer in ~90 ms. Open:
-
-- Loaded 2026-12-07 on the cluster the OER collector writes to: `senti-geo-place` 7584 docs, and
-  the footprint history (~162k docs, S1 from 2026-02-10, S2 from 2025-04-16, the oldest on the ESA
-  pages). Germany 2026-07-20..25: 33 plans. The history was a one-off run of a copy of
-  `acquisition-plans.json` with `_HISTORY` interface names and `refresh_interval` 1000 days, not a
-  `--replay-*` run (replays write `maas-collector-replay-journal`, which the user cannot write).
-- **PR** to review and merge (the template is already on the cluster: the loader installed it).
-- **Chatbot:** read access on `senti-footprint` and `senti-geo-place` for its account, and how it
-  learns the indices (mapping `_meta` holds a description and the query).
-- **Plan revisions duplicate datatakes:** ESA renumbers a datatake between plan files and both ids
-  stay in `senti-footprint` (seen: S1C 85261 and 85265, same start and stop). Joined with the CDS
-  indices by datatake id only the real one matches. Fix if needed: id from satellite + observation
-  start in `collector/acquisition-plans.json`, then empty `senti-footprint` and rerun the history
-  (~25 min) while ESA still lists the files.
-- Plans cover S1/S2 only (no ESA plan files for S3/S5P).
+- **Done 2026-12-03 (branch `feat/DEVOCS-219-availability-range`): only the selected range is
+  loaded** (DECISIONS.md 2026-12-03). Default 7-day view: 3,314 datatakes, 93 KB gzipped, against
+  39,171 and 877 KB. **Deployed on OER 2026-12-03 (frontend `sha-98a290c`), cold loads from the
+  application node:** 7D 1.5 s (13.0 s before), 1D 0.2 s, 30D 5.5 s, 3M 12.6 s (as before: same
+  three slices). Still open: the 3M and 30D cold loads; a slimmer timeline payload (no products)
+  would shrink every range. The range switch was checked in headless Chromium on a local build,
+  not yet in a browser on OER.
+- **Pager cost found after that deploy, fixed by 7-day blocks** (DECISIONS.md 2026-12-03, branch
+  `feat/DEVOCS-219-availability-blocks`): exact ranges made each pager step a ~5 s backend build and
+  grew the backend to 598 MiB. **Deployed on OER 2026-12-03 (frontend `sha-401cd04`):** 7D 1.2 s
+  cold; 7D pager steps 0.2–0.3 s, 1.7 s when one crosses into an older block; 30D pager steps
+  0.6 s (5 s each before); 3M 8.7 s cold (12.6 s); backend memory flat (598 → 585 MiB, still what
+  the exact-range test left: Python keeps it until a restart). The frontend held all 14 blocks
+  after the run, 217 MiB of 512 (heap limit 259 MB): watch it for `Exited (139)`.
+- **`/readyz` 503 under load:** seen three times on OER, each during a slow load or a deploy, then
+  200 again. It only pings OpenSearch, so a ping timing out while the cluster serves the slice scans
+  fits, but the cause is not verified.
+- **The API client's 10 s timeout covers the body.** On OER three parallel slice builds take ~6.3 s
+  (3M view, cold); from a workstation over the VPN they pass 10 s and the page shows its degraded
+  notice. Not seen inside the cluster, but the margin is small.
+- **The window build (~3.2 s for 31 days) is not profiled:** how it splits between the OpenSearch
+  scrolls (default page of 1000: ~13 pages of datatake documents and ~43 of S3/S5 product
+  documents per slice) and the Python status rules is unknown.
+- **Backend memory:** ~457 of 512 MiB on OER before this change; the OER limit is 768M since
+  2026-12-03 (277 MiB used right after a cold load).
 
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
@@ -682,7 +691,22 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
   (`["S1_L0:1.0", "S1_L0:1.1"]`) would still give two releases with the same id. Not present in
   the feed on 2026-10-22; decide the intended meaning before handling it.
 
-## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-11-30)
+## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-03)
+
+Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-219-frontend-bugs was merged):
+- **ec6946f** `src/features/availability/url-state.ts` header comment was wrong (said range 1|7|30|null, default 30); corrected to range 1|7|30|90|null, default 7. Docs only, no logic change.
+- **df8b923** Home news panel no longer covers the screen on phones (≤640px).
+  - Panel capped at `60dvh` (60vh fallback) with `overflow-y: auto` on phones; was uncapped and pushed visible page content to 28 px (375px) / 4 px (320px). After fix: 198 / 175 px visible below.
+  - Only the first 3 news items are visible by default (rows 4-5 hidden via CSS, still in DOM).
+  - Open animation uses `Math.min(window.innerHeight - 140, cssMaxHeight)` so the panel never jumps on release (`NewsBar.tsx`); after open the inline `overflow` is cleared so CSS governs (`.listOpen`: `overflow: visible` on desktop/tablet, `overflow-y: auto` on phones).
+  - Desktop/tablet layout unchanged.
+- **6ac040d** Acquisitions: changing the day on staging led to "Page not found" — the address got the base path twice (`/sentiboard/frontend/sentiboard/frontend/…`). `pushDayRef` used `router.push(acqViewHref(..., window.location.pathname))`; `router.push` adds `basePath` itself. Now `usePathname()` (app-relative). Only visible with a base path: reproduce locally with
+  `cd sentiboard-frontend && BASE_PATH=/sentiboard/frontend pnpm build && BASE_PATH=/sentiboard/frontend pnpm start`
+  then open `http://localhost:3000/sentiboard/frontend/acquisitions-globe`.
+- **010dcce** Swath and Downlink volume rows removed from the Acquisitions datatake panel (see DECISIONS.md 2026-12-03).
+
+Before a delivery, also check navigation with a BASE_PATH build (plain `pnpm dev` has no base path).
+
 Done on bugfix/DEVOCS-219-frontend-bugs:
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
@@ -772,9 +796,11 @@ DA known issues:
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
 Open follow-ups (not yet done):
 - **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
-  whether a real value will be added; drop the Swath row if no data exists.
+  whether a real value will be added; drop the Swath row if no data exists. — resolved
+  2026-12-03: row removed (no data, no backend answer); see DECISIONS.md.
 - **Downlink volume row in datatake panel.** No volume field in the pass index. Confirm whether
-  a volume field will be added; drop the row if no data exists.
+  a volume field will be added; drop the row if no data exists. — resolved 2026-12-03: row
+  removed (no data, no backend answer); see DECISIONS.md.
 - **Dropdown dot colours duplicated.** Status dot colours in the datatake dropdown are
   hard-coded hex strings that duplicate `STATUS_HEX`; replace with a reference.
 - **S3 swath per mode.** SRA (altimeter) uses the same 1270 km swath as the wide-swath modes.
