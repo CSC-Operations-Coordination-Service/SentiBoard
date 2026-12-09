@@ -1,0 +1,34 @@
+{
+    "aliases": {
+        "senti-geo-place": {}
+    },
+    "index_patterns": [
+        "senti-geo-place-*"
+    ],
+    "settings": {
+        "index": {
+            "number_of_shards": 1,
+            "number_of_replicas": 1
+        }
+    },
+    "mappings": {
+        "_meta": {
+            "description": "Countries (outline) and cities (point) from Natural Earth, loaded by load_geo_places.py. Country ids are ISO 3166 alpha-3 like codes (e.g. DEU), city ids city-<ne_id>. To find the acquisition plans over a place, query senti-footprint with a geo_shape filter on footprint using indexed_shape {index: senti-geo-place, id: <id>, path: geometry}."
+        },
+        "properties": {
+            "type": { "type": "keyword", "meta": { "description": "country or city" } },
+            "name": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+            "aliases": {
+                "type": "text",
+                "fields": { "keyword": { "type": "keyword" } },
+                "meta": { "optional": true, "description": "other names: long, formal, translated, ascii" }
+            },
+            "iso2": { "type": "keyword", "meta": { "optional": true } },
+            "iso3": { "type": "keyword", "meta": { "optional": true, "description": "a city's country" } },
+            "region": { "type": "keyword", "meta": { "optional": true, "description": "a city's first-level region" } },
+            "population": { "type": "long", "meta": { "optional": true } },
+            "capital": { "type": "boolean", "meta": { "optional": true } },
+            "geometry": { "type": "geo_shape" }
+        }
+    }
+}
