@@ -82,9 +82,12 @@ Contract file: `docs/design/chatbot-contract-v3.md` (partner's version 3, 9 Dec 
   contract vocabulary; maps `acquisitionsEarth` → `acquisitionsGlobe`; omits context entirely for
   pages outside the five the contract understands (home, availability, events, processors,
   acquisitionsGlobe).
-- **`context.url` = full `window.location.href`, `description = ""`; `context.selection` removed
-  from the wire.** `validContext` now accepts `page_id`, `filters`, `url`, `description`; rejects
-  `selection` and non-string filter values.
+- **`context.url` and `context.description` no longer sent** (staging returns 422
+  "extra_forbidden" for both, tested 2026-12-10; both are optional in the contract). `validContext`
+  still accepts `url` and `description` from the client. `context.selection` was already removed.
+- **`request_id` on assistant messages is behind `CHATBOT_SEND_REQUEST_ID`** (default `false`,
+  stripped before the chatbot call). Set to `"true"` once SERCO deploys the contract-v3 version
+  that accepts it, then remove the setting. Staging returns 422 "extra_forbidden" for it.
 - **`validMessages` and `validContext` moved to `request-validation.ts`** so they can be tested
   without the `"use server"` restriction of `actions.ts`.
 - **Local types in `src/lib/chatbot/client.ts`** replace the generated schema aliases for

@@ -28,6 +28,7 @@ let logged: string[];
 beforeEach(() => {
   vi.stubEnv("CHATBOT_ENABLED", "true");
   vi.stubEnv("CHATBOT_URL", "http://chatbot.invalid.test");
+  vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "");
   postChat.mockReset();
   logged = [];
   for (const level of ["debug", "info", "warn", "error", "log"] as const) {
@@ -117,6 +118,49 @@ describe("sendChatMessage — validation", () => {
       ],
     });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("sendChatMessage — request_id stripping", () => {
+  const historyWithRequestId: ChatInput = {
+    messages: [
+      { role: "user", content: "first question" },
+      { role: "assistant", content: "first answer", request_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+      { role: "user", content: "follow-up" },
+    ],
+  };
+
+  it("strips request_id from assistant messages when CHATBOT_SEND_REQUEST_ID is off (default)", async () => {
+    postChat.mockResolvedValueOnce(ANSWER);
+    await sendChatMessage(historyWithRequestId);
+    const sent = postChat.mock.calls[0][0].messages;
+    expect(sent[1]).not.toHaveProperty("request_id");
+    expect(sent[1]).toEqual({ role: "assistant", content: "first answer" });
+  });
+
+  it('strips request_id when CHATBOT_SEND_REQUEST_ID is "false"', async () => {
+    vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "false");
+    postChat.mockResolvedValueOnce(ANSWER);
+    await sendChatMessage(historyWithRequestId);
+    const sent = postChat.mock.calls[0][0].messages;
+    expect(sent[1]).not.toHaveProperty("request_id");
+  });
+
+  it('keeps request_id when CHATBOT_SEND_REQUEST_ID is "true"', async () => {
+    vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "true");
+    postChat.mockResolvedValueOnce(ANSWER);
+    await sendChatMessage(historyWithRequestId);
+    const sent = postChat.mock.calls[0][0].messages;
+    expect(sent[1]).toHaveProperty("request_id", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  });
+
+  it("does not alter role, content, or message count when stripping", async () => {
+    postChat.mockResolvedValueOnce(ANSWER);
+    await sendChatMessage(historyWithRequestId);
+    const sent = postChat.mock.calls[0][0].messages;
+    expect(sent).toHaveLength(3);
+    expect(sent[0]).toEqual({ role: "user", content: "first question" });
+    expect(sent[2]).toEqual({ role: "user", content: "follow-up" });
   });
 });
 

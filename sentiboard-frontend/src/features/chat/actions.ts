@@ -7,11 +7,12 @@
    Logs carry the request id, model, duration and token totals, never the message text. */
 
 import { ApiError } from "@/lib/api/client";
-import { chatbotEnabled, chatbotUrl } from "@/lib/chatbot/config";
+import { chatbotEnabled, chatbotUrl, chatbotSendRequestId } from "@/lib/chatbot/config";
 import { postChat, type ChatMessage } from "@/lib/chatbot/client";
 import { logger } from "@/lib/log";
 import type { TabularPayload, TemporalRow } from "./types";
 import type { WireMessage, WireContext } from "./build-request";
+import { stripRequestIds } from "./build-request";
 import { isPlainObject, validMessages, validContext } from "./request-validation";
 
 const log = logger("chat");
@@ -129,9 +130,10 @@ export async function sendChatMessage(input: ChatInput): Promise<ChatResult> {
     }
     return { role: m.role, content: m.content };
   });
+  const toSend = chatbotSendRequestId() ? messages : stripRequestIds(messages);
   const started = Date.now();
   try {
-    const res = await postChat({ messages, context: input.context ?? null });
+    const res = await postChat({ messages: toSend, context: input.context ?? null });
     log.info("chat answered", {
       request_id: res.request_id,
       model: res.model_name,

@@ -16,10 +16,12 @@ export interface WireMessage {
   request_id?: string;
 }
 
-/** Page context on the wire (contract v3 §1). */
+/** Page context on the wire (contract v3 §1).
+ *  url and description are accepted from the client (the contract allows them) but are
+ *  never produced by buildChatContext: the staging chatbot returns 422 for them. */
 export interface WireContext {
   page_id: string;
-  url: string;
+  url?: string;
   description?: string;
   /** Present only when the page has filters to report. */
   filters?: Record<string, string>;
@@ -87,13 +89,11 @@ export function buildRequestMessages(history: MessageInput[]): WireMessage[] {
  * @param pageId   route key from ROUTES (src/lib/routes.ts), or null for an unknown path
  * @param params   the page's current URL search params
  * @param now      the user's current time
- * @param url      full browser URL (window.location.href), sent as context.url
  */
 export function buildChatContext(
   pageId: PageId | null,
   params: URLSearchParams,
   now: Date,
-  url: string,
 ): WireContext | null {
   const pid = contractPageId(pageId);
   if (pid === null) return null;
@@ -102,7 +102,21 @@ export function buildChatContext(
   const effectiveId = (pageId === "acquisitionsEarth" ? "acquisitionsGlobe" : pageId) as PageId;
   const filters = buildContextFilters(effectiveId, params, now);
 
-  const ctx: WireContext = { page_id: pid, url, description: "" };
+  const ctx: WireContext = { page_id: pid };
   if (Object.keys(filters).length > 0) ctx.filters = filters;
   return ctx;
+}
+
+/**
+ * Remove request_id from every message.
+ * Used in actions.ts when CHATBOT_SEND_REQUEST_ID is false.
+ */
+export function stripRequestIds<T extends { request_id?: string }>(
+  messages: T[],
+): Omit<T, "request_id">[] {
+  return messages.map((m) => {
+    const copy = { ...m } as Record<string, unknown>;
+    delete copy.request_id;
+    return copy as Omit<T, "request_id">;
+  });
 }

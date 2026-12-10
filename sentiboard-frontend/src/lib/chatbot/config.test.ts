@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chatbotEnabled,
+  chatbotSendRequestId,
   chatbotTimeoutMs,
   chatbotUrl,
   resetChatbotConfigWarnings,
@@ -13,6 +14,7 @@ beforeEach(() => {
   vi.stubEnv("CHATBOT_ENABLED", "");
   vi.stubEnv("CHATBOT_URL", "");
   vi.stubEnv("CHATBOT_TIMEOUT_MS", "");
+  vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "");
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -51,6 +53,27 @@ describe("chatbotUrl", () => {
     expect(chatbotUrl()).toBeNull();
     vi.stubEnv("CHATBOT_URL", "   ");
     expect(chatbotUrl()).toBeNull();
+  });
+});
+
+describe("chatbotSendRequestId", () => {
+  it("is false by default (unset)", () => {
+    expect(chatbotSendRequestId()).toBe(false);
+  });
+
+  it('is false for ""', () => {
+    vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "");
+    expect(chatbotSendRequestId()).toBe(false);
+  });
+
+  it.each(["false", "TRUE", "1", "yes"])("is false for %j", (value) => {
+    vi.stubEnv("CHATBOT_SEND_REQUEST_ID", value);
+    expect(chatbotSendRequestId()).toBe(false);
+  });
+
+  it('is true for exactly "true"', () => {
+    vi.stubEnv("CHATBOT_SEND_REQUEST_ID", "true");
+    expect(chatbotSendRequestId()).toBe(true);
   });
 });
 

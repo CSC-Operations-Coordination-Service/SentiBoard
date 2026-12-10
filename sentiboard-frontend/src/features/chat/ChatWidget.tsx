@@ -58,7 +58,7 @@ function currentContext() {
   if (BASE_PATH && (path === BASE_PATH || path.startsWith(`${BASE_PATH}/`))) {
     path = path.slice(BASE_PATH.length) || "/";
   }
-  return buildChatContext(pageIdOf(path), loc.searchParams, new Date(), href);
+  return buildChatContext(pageIdOf(path), loc.searchParams, new Date());
 }
 
 export default function ChatWidget() {

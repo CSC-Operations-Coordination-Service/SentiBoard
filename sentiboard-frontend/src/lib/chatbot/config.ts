@@ -40,6 +40,12 @@ export function chatbotTimeoutMs(): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_TIMEOUT_MS;
 }
 
+/** True when CHATBOT_SEND_REQUEST_ID is exactly "true". Default false.
+ *  Set to "true" once SERCO deploys the contract-v3 version that accepts request_id; then remove. */
+export function chatbotSendRequestId(): boolean {
+  return process.env.CHATBOT_SEND_REQUEST_ID === "true";
+}
+
 /** For tests: forget that the missing-URL warning was logged. */
 export function resetChatbotConfigWarnings(): void {
   warnedMissingUrl = false;
