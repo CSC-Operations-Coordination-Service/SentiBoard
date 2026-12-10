@@ -10,10 +10,11 @@ import { ApiError } from "@/lib/api/client";
 import { chatbotEnabled, chatbotUrl, chatbotSendRequestId } from "@/lib/chatbot/config";
 import { postChat, type ChatMessage } from "@/lib/chatbot/client";
 import { logger } from "@/lib/log";
-import type { TabularPayload, TemporalRow } from "./types";
+import type { TabularPayload, TemporalRow, LinkAction } from "./types";
 import type { WireMessage, WireContext } from "./build-request";
 import { stripRequestIds } from "./build-request";
 import { isPlainObject, validMessages, validContext } from "./request-validation";
+import { validateActions } from "./response-validation";
 
 const log = logger("chat");
 
@@ -27,7 +28,7 @@ export interface ChatInput {
 }
 
 export type ChatResult =
-  | { ok: true; answer: string; requestId: string }
+  | { ok: true; answer: string; requestId: string; actions: LinkAction[] }
   | { ok: false; kind: "disabled" | "invalid" | "unreachable" | "error" };
 
 export type ChatDataResult =
@@ -144,7 +145,13 @@ export async function sendChatMessage(input: ChatInput): Promise<ChatResult> {
       output_tokens: res.token_usage?.output_tokens ?? null,
       duration_ms: Date.now() - started,
     });
-    return { ok: true, answer: res.response, requestId: res.request_id };
+    const rawActions = (res as unknown as Record<string, unknown>).actions;
+    return {
+      ok: true,
+      answer: res.response,
+      requestId: res.request_id,
+      actions: validateActions(rawActions),
+    };
   } catch (err) {
     log.warn("chat failed", { err, duration_ms: Date.now() - started });
     if (err instanceof ApiError && err.kind === "unreachable") {

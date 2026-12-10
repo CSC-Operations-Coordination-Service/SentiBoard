@@ -14,6 +14,7 @@ const TAG_NAMES = [
   "temporal-plot",
   "count-histogram",
   "kpi",
+  "link",
 ] as const;
 
 // Quote-aware: "..." absorbs any character including ">", so ">" inside a value does not

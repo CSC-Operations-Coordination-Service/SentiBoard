@@ -21,6 +21,8 @@ import { pageIdOf } from "./page-context";
 import { buildRequestMessages, buildChatContext } from "./build-request";
 import { HISTORY_SENT, MAX_CONTENT_CHARS } from "./limits";
 import { parseResponse } from "./parse-response";
+import { buildPageLink } from "./page-link";
+import type { LinkAction } from "./types";
 import AssistantAnswer from "./AssistantAnswer";
 import s from "./chat-widget.module.css";
 
@@ -30,6 +32,7 @@ interface Message {
   role: Role;
   content: string;
   requestId?: string;
+  actions?: LinkAction[];
 }
 
 /** Pure helper: creates an assistant Message from a successful chat result. */
@@ -37,8 +40,9 @@ export function makeAssistantMessage(
   id: number,
   answer: string,
   requestId: string,
+  actions: LinkAction[],
 ): Message {
-  return { id, role: "assistant", content: answer, requestId };
+  return { id, role: "assistant", content: answer, requestId, actions };
 }
 type FailureKind = Extract<ChatResult, { ok: false }>["kind"];
 
@@ -89,7 +93,7 @@ export default function ChatWidget() {
     if (result.ok) {
       setMessages((m) => [
         ...m,
-        makeAssistantMessage(nextId.current++, result.answer, result.requestId),
+        makeAssistantMessage(nextId.current++, result.answer, result.requestId, result.actions),
       ]);
     } else {
       setFailure(result.kind);
@@ -224,7 +228,13 @@ export default function ChatWidget() {
                 </div>
               );
             }
-            const segments = parseResponse(m.content);
+            const actionsMap = new Map((m.actions ?? []).map((a) => [a.ref, a]));
+            const links = Object.fromEntries(
+              (m.actions ?? [])
+                .filter((a) => a.action.type === "link")
+                .map((a) => [a.ref, buildPageLink(a.action.args)]),
+            );
+            const segments = parseResponse(m.content, actionsMap);
             const hasDataWidget = segments.some(
               (seg) => seg.kind === "widget" && seg.marker.kind !== "kpi-direct",
             );
@@ -234,7 +244,7 @@ export default function ChatWidget() {
                 className={hasDataWidget ? s.answerWide : s.answer}
               >
                 <span className={s.srOnly}>Assistant: </span>
-                <AssistantAnswer segments={segments} requestId={m.requestId} />
+                <AssistantAnswer segments={segments} requestId={m.requestId} links={links} />
               </div>
             );
           })}

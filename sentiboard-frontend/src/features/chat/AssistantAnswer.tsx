@@ -17,14 +17,16 @@ const MarkdownContent = dynamic(() => import("./MarkdownContent"), {
 interface Props {
   segments: Segment[];
   requestId?: string;
+  /** ref → href (bare path, no base path) or null for unknown pages */
+  links?: Record<string, string | null>;
 }
 
-export default function AssistantAnswer({ segments, requestId }: Props) {
+export default function AssistantAnswer({ segments, requestId, links }: Props) {
   return (
     <>
       {segments.map((seg, i) => {
         if (seg.kind === "markdown") {
-          return <MarkdownContent key={i} text={seg.text} />;
+          return <MarkdownContent key={i} text={seg.text} links={links} />;
         }
         if (seg.kind === "invalid-marker") {
           return <MarkerPlaceholder key={i} invalid={seg} />;

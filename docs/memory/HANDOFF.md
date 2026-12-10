@@ -2,6 +2,24 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Chatbot — inline link actions rendered (2026-12-10, branch `feature/DEVOCS-263-chatbot-UI-integration`)
+
+`<link ref="n" />` markers are replaced inline with the action text and a URL built by
+`buildPageLink`. Links open the named page in the same tab via `next/link` (soft navigation);
+the chat panel stays open with the conversation intact because the root layout is never
+unmounted.
+
+**Staging does not send `actions` yet.** The contract fixture in
+`__fixtures__/contract-v3-sample.json` was used for tests. Real end-to-end test pending
+SERCO's next version, together with setting `CHATBOT_SEND_REQUEST_ID=true`.
+
+**Datatake links need `from`/`to`** around the observation date ± 3 days (contract §4).
+Told Hector 2026-12-10. If the Availability page can open a datatake by id alone, those
+dates can be dropped — pending confirmation (contract §4).
+
+**Dev backend has datatakes only from 10 Sep 2026**, so links to older datatakes open an
+empty period with no datatake selected. Product decision pending (Giulia, Salvatore).
+
 ## Chatbot — event-calendar widget removed (2026-12-10, branch `feature/DEVOCS-263-chatbot-UI-integration`)
 
 Per contract v3 §2.2: `<event-calendar>` is no longer a marker; answers link to the Events page

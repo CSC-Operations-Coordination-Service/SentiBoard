@@ -1,4 +1,4 @@
-import type { Segment, WidgetMarker } from "./types";
+import type { Segment, WidgetMarker, LinkAction } from "./types";
 import { findMarkerCandidates, parseAttributes } from "./marker-syntax";
 import { logger } from "@/lib/log";
 
@@ -7,9 +7,19 @@ const log = logger("chat");
 // Tag names the partner chatbot is expected to emit. Unknown tag names stay as literal text so
 // they remain visible (the guide's "fails visibly" design for developer debugging). Known tag
 // names that fail validation emit an invalid-marker segment and never leak raw XML to the user.
+// "link" is intentionally absent: it is handled inline (never becomes a segment) and a marker
+// with a missing/wrong-type action is silently dropped rather than showing a placeholder block.
 const KNOWN_TAG_NAMES = new Set([
   "kpi", "tabular", "temporal-plot", "count-histogram",
 ]);
+
+/**
+ * Escapes Markdown special characters in `text` so the string is rendered literally.
+ * Covers all characters that remark/CommonMark treat as delimiters.
+ */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\*_[\]()~`|#>!<]/g, "\\$&");
+}
 
 // Maximum length for text attributes (label, value, title, delta).
 // The guide says "length-bounded" but gives no limit — 200 chars is a named assumption.
@@ -230,8 +240,12 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
  *
  * Adjacent markdown pieces merge into one segment; whitespace-only segments are dropped.
  * Math ($$…$$ or $…$) is left inside markdown segments for later KaTeX rendering.
+ *
+ * Link markers (<link ref="n" />) are replaced inline in the pending Markdown text using
+ * `actions`. A valid ref with a link action becomes [escaped text](senti-link:<ref>).
+ * A marker with no matching action or wrong attributes is silently dropped.
  */
-export function parseResponse(raw: string): Segment[] {
+export function parseResponse(raw: string, actions?: ReadonlyMap<string, LinkAction>): Segment[] {
   const candidates = findMarkerCandidates(raw);
   const segments: Segment[] = [];
   let pos = 0;
@@ -246,6 +260,21 @@ export function parseResponse(raw: string): Segment[] {
     pending += raw.slice(pos, candidate.start);
 
     const attrs = parseAttributes(candidate.rawAttrBody);
+
+    if (candidate.tagName === "link") {
+      // Inline: never becomes a segment. Valid ref with a link action → Markdown link token.
+      // Any other case → silently dropped (nothing shown, surrounding text kept).
+      const ref = attrs?.get("ref") ?? null;
+      const onlyRef = attrs !== null && attrs.size === 1 && ref !== null;
+      const linkAction = onlyRef && actions ? actions.get(ref!) ?? null : null;
+      if (linkAction) {
+        pending += `[${escapeMarkdown(linkAction.text)}](senti-link:${ref})`;
+      }
+      // else: drop the marker; pending text continues unchanged
+      pos = candidate.end;
+      continue;
+    }
+
     const marker = attrs !== null ? validateMarker(candidate.tagName, attrs) : null;
 
     if (marker !== null) {

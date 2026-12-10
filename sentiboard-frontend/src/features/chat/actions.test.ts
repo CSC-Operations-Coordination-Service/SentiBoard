@@ -50,7 +50,7 @@ describe("sendChatMessage — success", () => {
   it("forwards messages and context and returns the answer", async () => {
     postChat.mockResolvedValueOnce(ANSWER);
     const result = await sendChatMessage(valid());
-    expect(result).toEqual({ ok: true, answer: "An answer.", requestId: ANSWER.request_id });
+    expect(result).toEqual({ ok: true, answer: "An answer.", requestId: ANSWER.request_id, actions: [] });
     expect(postChat).toHaveBeenCalledWith({
       messages: valid().messages,
       context: valid().context,

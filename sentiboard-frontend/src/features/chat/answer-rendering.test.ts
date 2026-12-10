@@ -20,12 +20,13 @@ function parse(html: string): Document {
 
 describe("makeAssistantMessage", () => {
   it("produces an assistant Message with the given fields", () => {
-    const msg = makeAssistantMessage(7, "Hello!", "req-uuid-1");
+    const msg = makeAssistantMessage(7, "Hello!", "req-uuid-1", []);
     expect(msg).toEqual({
       id: 7,
       role: "assistant",
       content: "Hello!",
       requestId: "req-uuid-1",
+      actions: [],
     });
   });
 });

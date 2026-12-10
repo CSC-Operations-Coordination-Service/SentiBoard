@@ -1,0 +1,50 @@
+{
+  "response": "S2 publication completeness from 1 to 7 July 2026 was **96.2 %** <link ref=\"1\" />. 14 datatakes were below 90 %; the lowest was <link ref=\"2\" /> (71.4 %), affected by <link ref=\"3\" />.\n\n<tabular data_id=\"artifact_A1b2C3\" title=\"S2 datatakes below 90 %, 1-7 July 2026\" sort_column=\"completeness_percentage\" sort_order=\"asc\" />\n\n<temporal-plot data_id=\"artifact_D4e5F6\" date_column=\"bucket_start\" numeric_column=\"completeness_percentage\" title=\"S2 completeness per day\" />",
+  "actions": [
+    {
+      "ref": "1",
+      "text": "Open Data Availability for S2, 1-7 July 2026",
+      "action": {
+        "type": "link",
+        "args": { "page": "availability", "missions": "S2", "from": "2026-07-01", "to": "2026-07-07" }
+      }
+    },
+    {
+      "ref": "2",
+      "text": "S2B-48211",
+      "action": {
+        "type": "link",
+        "args": { "page": "availability", "missions": "S2", "from": "2026-07-01", "to": "2026-07-08", "datatake": "S2B-48211" }
+      }
+    },
+    {
+      "ref": "3",
+      "text": "S2B MSI instrument unavailability",
+      "action": {
+        "type": "link",
+        "args": { "page": "events", "year": "2026", "month": "7", "event": "50f59998_c164_11f1_bc43_0242ac110002" }
+      }
+    },
+    {
+      "ref": "4",
+      "text": "S2 datatakes below 90 %, 1-7 July 2026",
+      "action": {
+        "type": "tabular",
+        "args": { "page": "availability", "data_id": "artifact_A1b2C3", "sort_column": "completeness_percentage", "sort_order": "asc" }
+      }
+    },
+    {
+      "ref": "5",
+      "text": "S2 completeness per day",
+      "action": {
+        "type": "temporal-plot",
+        "args": { "page": "availability", "data_id": "artifact_D4e5F6", "date_column": "bucket_start", "numeric_column": "completeness_percentage" }
+      }
+    }
+  ],
+  "request_id": "0b6d2c1e-6f1a-4e43-9a55-1d9b8f0c2a71",
+  "model_name": "test-model",
+  "thread_id": "thread-001",
+  "tool_calls": [],
+  "token_usage": { "input_tokens": 100, "output_tokens": 50, "steps": [] }
+}

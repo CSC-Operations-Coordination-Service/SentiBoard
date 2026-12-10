@@ -64,6 +64,13 @@ export type Segment = MarkdownSegment | WidgetSegment | InvalidMarkerSegment;
 
 export type TemporalRow = Record<string, unknown>;
 
+/** A validated link action from the chatbot's `actions` array (contract v3 §2.1). */
+export type LinkAction = {
+  ref: string;
+  text: string;
+  action: { type: "link"; args: Record<string, string> };
+};
+
 export type TabularPayload = {
   data_id: string;
   title: string;
