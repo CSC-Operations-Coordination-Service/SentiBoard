@@ -6,11 +6,11 @@ Read this before changing anything. It covers the rules that the code and the ES
 
 Shared, Git-versioned memory lives in [`docs/memory/`](docs/memory/INDEX.md). Code and tests determine actual behaviour; memory describes the verified state. Mark anything unverified `UNKNOWN`, never invent details.
 
-**Before a task:** read `docs/memory/INDEX.md`, then `STATE.md`; `ARCHITECTURE.md` if you touch a boundary; the affected `features/*.md` and `HANDOFF.md` when resuming. Inspect the code before trusting the docs, and check `git status` so you keep other agents' unrelated changes.
+**Before a task:** always read `docs/memory/HANDOFF.md` first; then `docs/memory/STATE.md` only when the task affects overall feature status or deployment state; `docs/memory/ARCHITECTURE.md` only when you touch a cross-app boundary; the affected `docs/memory/features/*.md` only when you work on that feature; `docs/memory/INDEX.md` only when you need to locate a file or find which features exist. `docs/memory/HANDOFF-archive.md` is never read at start. Inspect the code before trusting the docs, and check `git status` so you keep other agents' unrelated changes.
 
 **During:** follow the documented architecture, and record significant decisions in `DECISIONS.md`. Never mark a feature complete without checking its acceptance criteria.
 
-**Before finishing:** update the affected feature files, `STATE.md` and `ARCHITECTURE.md` if they changed, and `DECISIONS.md` for significant decisions. Record incomplete work and known issues in `HANDOFF.md`. Commit memory changes with the code. Run `pnpm memory:check` when memory files or this section change. A task is not finished until memory is updated, or you state that no update was needed.
+**Before finishing:** update the affected feature files, `STATE.md` and `ARCHITECTURE.md` if they changed, and `DECISIONS.md` for significant decisions. Record incomplete work and known issues in `HANDOFF.md`. Keep `HANDOFF.md` short (target under 150 lines): only current state, next steps, open questions and gotchas. When an item is done, move its text to `docs/memory/HANDOFF-archive.md`. Commit memory changes with the code. Run `pnpm memory:check` when memory files or this section change. A task is not finished until memory is updated, or you state that no update was needed.
 
 Feature states: `PLANNED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `VERIFIED`, `DEPRECATED`. Each `features/*.md` starts with a `State:` line and is listed in `INDEX.md`. Keep stable knowledge out of temporary task notes.
 
