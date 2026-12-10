@@ -149,28 +149,6 @@ const TABULAR_BODY = {
   rows: [{ status: "Missing", mission: "S3" }],
 };
 
-const CALENDAR_BODY = {
-  data_id: VALID_DATA_ID,
-  title: "Events",
-  description: "desc",
-  events: [
-    {
-      key: "evt-1",
-      occurred_at: "2026-07-01T00:00:00Z",
-      title: "An event",
-      description: "",
-      category: "satellite",
-      category_basis: "native_origin",
-      origin: null,
-      status: null,
-      criticality: null,
-      affected_systems: [],
-      datatake_ids: [],
-      associated_datatake_count: 0,
-    },
-  ],
-};
-
 describe("getChatData — flag and validation", () => {
   it("returns disabled when chatbot is off", async () => {
     vi.stubEnv("CHATBOT_ENABLED", "false");
@@ -270,16 +248,6 @@ describe("getChatData — success", () => {
     }));
     const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
     expect(result).toEqual({ ok: true, kind: "tabular", data: TABULAR_BODY });
-  });
-
-  it("returns event-calendar when the body has events", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => CALENDAR_BODY,
-    }));
-    const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
-    expect(result).toMatchObject({ ok: true, kind: "event-calendar" });
   });
 
   it("logs data_id and duration, never row contents", async () => {

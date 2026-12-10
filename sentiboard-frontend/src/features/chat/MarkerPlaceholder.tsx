@@ -9,7 +9,6 @@ const KIND_LABEL: Record<NonDirectMarker["kind"], string> = {
   tabular: "Table",
   "temporal-plot": "Time series plot",
   "count-histogram": "Count histogram",
-  "event-calendar": "Event calendar",
   "kpi-artifact": "KPI",
 };
 
@@ -18,7 +17,6 @@ const INVALID_NOUN: Record<string, string> = {
   "temporal-plot": "chart",
   "count-histogram": "chart",
   tabular: "table",
-  "event-calendar": "calendar",
   kpi: "KPI",
 };
 

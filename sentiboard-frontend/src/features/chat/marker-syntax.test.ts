@@ -20,7 +20,6 @@ describe("findMarkerCandidates — basic detection", () => {
       `<tabular data_id="artifact_a" />`,
       `<temporal-plot data_id="artifact_a" date_column="d" numeric_column="n" />`,
       `<count-histogram data_id="artifact_a" count_column="c" date_column="d" />`,
-      `<event-calendar data_id="artifact_a" />`,
       `<kpi label="L" value="V" />`,
     ];
     for (const tag of tags) {
@@ -29,14 +28,18 @@ describe("findMarkerCandidates — basic detection", () => {
     }
   });
 
+  it("does not match the deprecated event-calendar tag", () => {
+    expect(findMarkerCandidates(`<event-calendar data_id="artifact_a" />`)).toHaveLength(0);
+  });
+
   it("finds multiple tags and reports correct positions", () => {
-    const raw = `before <kpi label="A" value="1" /> middle <event-calendar data_id="artifact_x" /> after`;
+    const raw = `before <kpi label="A" value="1" /> middle <tabular data_id="artifact_x" /> after`;
     const cs = findMarkerCandidates(raw);
     expect(cs).toHaveLength(2);
     expect(cs[0].tagName).toBe("kpi");
-    expect(cs[1].tagName).toBe("event-calendar");
+    expect(cs[1].tagName).toBe("tabular");
     expect(raw.slice(cs[0].start, cs[0].end)).toContain("kpi");
-    expect(raw.slice(cs[1].start, cs[1].end)).toContain("event-calendar");
+    expect(raw.slice(cs[1].start, cs[1].end)).toContain("tabular");
   });
 
   it("returns empty array for plain prose", () => {
@@ -98,12 +101,12 @@ describe("findMarkerCandidates — code block exclusion", () => {
       "```",
       "<kpi label=\"B\" value=\"2\" />",
       "```",
-      "Also outside: <event-calendar data_id=\"artifact_z\" />",
+      "Also outside: <tabular data_id=\"artifact_z\" />",
     ].join("\n");
     const cs = findMarkerCandidates(raw);
     expect(cs).toHaveLength(2);
     expect(cs[0].tagName).toBe("kpi");
-    expect(cs[1].tagName).toBe("event-calendar");
+    expect(cs[1].tagName).toBe("tabular");
   });
 
   it("finds a marker immediately after a code block", () => {

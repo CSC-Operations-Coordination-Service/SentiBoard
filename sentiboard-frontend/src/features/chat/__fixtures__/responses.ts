@@ -22,10 +22,6 @@ export const RES_COUNT_HISTOGRAM =
   `Datatake counts by mission and date.\n` +
   `<count-histogram data_id="artifact_ABC123" date_column="bucket_start" category_column="mission" count_column="record_count" title="Datatake counts" />`;
 
-export const RES_EVENT_CALENDAR =
-  `CAMS events for the period.\n` +
-  `<event-calendar data_id="artifact_ABC123" title="CAMS events" />`;
-
 // ---- Mix of several markers in source order ------------------------------------
 
 export const RES_MIXED =
@@ -39,8 +35,8 @@ export const RES_MIXED =
 // ---- Prose before and after a marker -------------------------------------------
 
 export const RES_PROSE_AROUND =
-  `The following calendar shows the anomaly events for the selected period:\n` +
-  `<event-calendar data_id="artifact_123abc" />\n` +
+  `The following table shows the anomaly events for the selected period:\n` +
+  `<tabular data_id="artifact_123abc" />\n` +
   `Please review the events carefully and report any discrepancies.`;
 
 // ---- Malformed and rejection cases ---------------------------------------------
@@ -121,7 +117,7 @@ export const RES_ONLY_MARKER =
   `<kpi label="X" value="1" />`;
 
 export const RES_ONLY_MARKERS =
-  `<kpi label="X" value="1" /><event-calendar data_id="artifact_abc" />`;
+  `<kpi label="X" value="1" /><tabular data_id="artifact_xyz" />`;
 
 // A tag that starts but never closes
 export const RES_UNCLOSED_TAG =

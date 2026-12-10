@@ -75,14 +75,12 @@ Modules in `sentiboard-frontend/src/features/chat/` (moved from `src/features/ch
 
 | File                     | Purpose                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `types.ts`               | Marker types (6 forms), Segment, EventCalendarPayload and related types                                      |
+| `types.ts`               | Marker types (5 forms), Segment, tabular payload types                                                       |
 | `marker-syntax.ts`       | Finds marker candidates, parses attribute bodies — the only file that knows the `<tag ... />` delimiter form |
 | `parse-response.ts`      | `parseResponse(raw): Segment[]` — validates markers, builds ordered segment list                             |
-| `event-calendar.ts`      | `parseEventCalendar(json): ParseEventCalendarResult` — schema validator, no external deps                    |
 | `marker-syntax.test.ts`  | Syntax layer tests (findMarkerCandidates, parseAttributes)                                                   |
 | `parse-response.test.ts` | Full parse pipeline tests                                                                                    |
-| `event-calendar.test.ts` | Payload validator tests                                                                                      |
-| `__fixtures__/`          | Schema JSON (with $ref fix), sample payload, response string fixtures                                        |
+| `__fixtures__/`          | Sample payloads and response string fixtures                                                                 |
 
 **Fixture note (2026-11-16):** `chatbot-sample-temporal.json` `rows` trimmed from 3771 to 5
 entries in both `docs/design/` and `src/features/chat/__fixtures__/`. The `rows` array holds
@@ -91,8 +89,9 @@ used. Trimming reduced each file from 2.1 MB to 20 KB.
 
 Wired into ChatWidget on branch `feature/DEVOCS-263-chatbot-UI-integration`: Markdown + KaTeX
 rendering (react-markdown, remark-gfm, remark-math, rehype-katex) and widgets for table, temporal
-plot, count histogram, event calendar and KPI (slices 2–5, see HANDOFF.md). The marker form changes
-with the next contract (see below); only `marker-syntax.ts` knows the delimiter.
+plot, count histogram and KPI (slices 2–5, see HANDOFF.md). The event-calendar widget was removed
+per contract v3 §2.2 (2026-12-10). The marker form changes with the next contract (see below);
+only `marker-syntax.ts` knows the delimiter.
 
 Decisions: DECISIONS.md 2026-11-13 entries on hand-written types, source-order segment rendering,
 and TEXT_ATTR_MAX_LEN.
@@ -131,7 +130,7 @@ Source: SERCO's "SentiBoard Assistant - UI reference" + our spec
 - [ ] `page-context.ts`: filters in the link vocabulary.
 - [ ] Keep `request_id` per assistant message and send it back.
 - [ ] Cut out markers BEFORE Markdown rendering; render from `actions`.
-- [ ] Remove the event-calendar widget (and any widget not confirmed).
+- [x] Remove the event-calendar widget (2026-12-10): `<event-calendar>` dropped per contract v3 §2.2.
 - [ ] `displayed.kpis`, page by page, if agreed.
 - [ ] `pnpm gen:api` once SERCO publishes the new OpenAPI.
 

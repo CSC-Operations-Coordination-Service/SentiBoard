@@ -10,8 +10,7 @@ import { ApiError } from "@/lib/api/client";
 import { chatbotEnabled, chatbotUrl } from "@/lib/chatbot/config";
 import { postChat, type ChatMessage } from "@/lib/chatbot/client";
 import { logger } from "@/lib/log";
-import { parseEventCalendar } from "./event-calendar";
-import type { TabularPayload, TemporalRow, EventCalendarPayload } from "./types";
+import type { TabularPayload, TemporalRow } from "./types";
 import type { WireMessage, WireContext } from "./build-request";
 import { isPlainObject, validMessages, validContext } from "./request-validation";
 
@@ -32,7 +31,6 @@ export type ChatResult =
 
 export type ChatDataResult =
   | { ok: true; kind: "tabular"; data: TabularPayload }
-  | { ok: true; kind: "event-calendar"; data: EventCalendarPayload }
   | { ok: false; reason: "not_found" | "unavailable" | "invalid" | "disabled" };
 
 function parseTabularPayload(json: unknown): TabularPayload | null {
@@ -113,12 +111,6 @@ export async function getChatData(
     const payload = parseTabularPayload(json);
     if (!payload) return { ok: false, reason: "invalid" };
     return { ok: true, kind: "tabular", data: payload };
-  }
-
-  if (isPlainObject(json) && "events" in json) {
-    const result = parseEventCalendar(json);
-    if (!result.ok) return { ok: false, reason: "invalid" };
-    return { ok: true, kind: "event-calendar", data: result.data };
   }
 
   return { ok: false, reason: "invalid" };

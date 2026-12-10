@@ -32,12 +32,6 @@ export type CountHistogramMarker = {
   title?: string;
 };
 
-export type EventCalendarMarker = {
-  kind: "event-calendar";
-  data_id: string;
-  title?: string;
-};
-
 export type KpiArtifactMarker = {
   kind: "kpi-artifact";
   data_id: string;
@@ -56,7 +50,6 @@ export type WidgetMarker =
   | TabularMarker
   | TemporalPlotMarker
   | CountHistogramMarker
-  | EventCalendarMarker
   | KpiArtifactMarker
   | KpiDirectMarker;
 
@@ -68,53 +61,6 @@ export type WidgetSegment = { kind: "widget"; marker: WidgetMarker };
 // The raw tag is never placed in the markdown stream; a placeholder is rendered instead.
 export type InvalidMarkerSegment = { kind: "invalid-marker"; tag: string; missing: string[] };
 export type Segment = MarkdownSegment | WidgetSegment | InvalidMarkerSegment;
-
-// ---- Event-calendar payload types (from partner's JSON schema) ---------------
-
-export type EventCategory =
-  | "acquisition"
-  | "production"
-  | "rfi"
-  | "satellite"
-  | "other";
-
-export type EventCategoryBasis = "native_origin" | "unclassified";
-
-export type EventStatus =
-  | "Open"
-  | "Closed"
-  | "Delegated"
-  | "Duplicated"
-  | "Rejected"
-  | "Completed"
-  | "Returned"
-  | "Transferred"
-  | "To be deployed"
-  | null;
-
-export type EventCriticality = "Blocking" | "Critical" | "Routine" | null;
-
-export type CalendarEvent = {
-  key: string;
-  occurred_at: string | null;
-  title: string;
-  description: string;
-  category: EventCategory;
-  category_basis: EventCategoryBasis;
-  origin: string | null;
-  status: EventStatus;
-  criticality: EventCriticality;
-  affected_systems: string[];
-  datatake_ids: string[];
-  associated_datatake_count: number;
-};
-
-export type EventCalendarPayload = {
-  data_id: string;
-  title: string;
-  description: string;
-  events: CalendarEvent[];
-};
 
 export type TemporalRow = Record<string, unknown>;
 

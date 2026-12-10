@@ -8,7 +8,7 @@ const log = logger("chat");
 // they remain visible (the guide's "fails visibly" design for developer debugging). Known tag
 // names that fail validation emit an invalid-marker segment and never leak raw XML to the user.
 const KNOWN_TAG_NAMES = new Set([
-  "kpi", "tabular", "temporal-plot", "count-histogram", "event-calendar",
+  "kpi", "tabular", "temporal-plot", "count-histogram",
 ]);
 
 // Maximum length for text attributes (label, value, title, delta).
@@ -63,7 +63,6 @@ const ALLOWED_TEMPORAL_PLOT = new Set([
 const ALLOWED_COUNT_HISTOGRAM = new Set([
   "data_id", "count_column", "date_column", "category_column", "title",
 ]);
-const ALLOWED_EVENT_CALENDAR = new Set(["data_id", "title"]);
 const ALLOWED_KPI_BROAD = new Set(["data_id", "title", "label", "value", "color", "delta"]);
 const ALLOWED_KPI_ARTIFACT = new Set(["data_id", "title"]);
 const ALLOWED_KPI_DIRECT = new Set(["label", "value", "color", "delta"]);
@@ -81,7 +80,6 @@ function requiredMissing(tagName: string, attrs: Map<string, string>): string[] 
       if (!attrs.get("date_column") && !attrs.get("category_column"))
         absent.push("date_column", "category_column");
       break;
-    case "event-calendar": check("data_id"); break;
     case "kpi": {
       if (!attrs.get("data_id")) {
         if (!attrs.get("label")) absent.push("label");
@@ -169,19 +167,6 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
         count_column,
         ...(date_column !== undefined && { date_column }),
         ...(category_column !== undefined && { category_column }),
-        ...(title !== undefined && { title }),
-      };
-    }
-
-    case "event-calendar": {
-      if (hasUnknownAttrs(attrs, ALLOWED_EVENT_CALENDAR)) return null;
-      const data_id = req(attrs, "data_id");
-      if (!data_id || !isDataId(data_id)) return null;
-      const title = opt(attrs, "title");
-      if (title !== undefined && !isTextAttr(title)) return null;
-      return {
-        kind: "event-calendar",
-        data_id,
         ...(title !== undefined && { title }),
       };
     }

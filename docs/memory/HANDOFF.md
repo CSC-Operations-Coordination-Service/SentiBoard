@@ -2,6 +2,30 @@
 
 Open work and known issues, newest first. Remove an item when it is resolved.
 
+## Chatbot — event-calendar widget removed (2026-12-10, branch `feature/DEVOCS-263-chatbot-UI-integration`)
+
+Per contract v3 §2.2: `<event-calendar>` is no longer a marker; answers link to the Events page
+instead. An `<event-calendar …/>` tag in an answer now surfaces as plain text in the markdown
+stream — if it ever appears, it is a chatbot-side bug (the partner should stop sending it).
+
+**Deleted:** `event-calendar.ts`, `event-calendar.test.ts`, `EventCalendar.tsx`,
+`event-calendar-view.test.ts`, `calendar-model.ts`, `calendar-model.test.ts`,
+`event-calendar.module.css`, `__fixtures__/event-calendar-sample.json`,
+`__fixtures__/event-calendar-schema.json`.
+
+**Changed:** `marker-syntax.ts` (removed from TAG_NAMES), `parse-response.ts` (removed from
+KNOWN_TAG_NAMES and validateMarker), `types.ts` (removed EventCalendarMarker and payload types),
+`AssistantAnswer.tsx`, `actions.ts`, `MarkerPlaceholder.tsx`.
+
+**Kept on purpose:** `__fixtures__/chatbot-sample-calendar.json` — a real chatbot answer (June
+2026) kept for an open data question with the backend team. No test uses it; do not delete.
+
+**Note:** the future table format (contract §2.4) has `kind: "event_calendar"` for events tables.
+That is a tabular payload rendered through the existing `tabular` marker, not this widget.
+
+**Next:** links via `<link ref="n" />` + `actions` (live on the chatbot today). The other markers
+as `<TYPE ref="n" />` and the new table format wait for SERCO's next version.
+
 ## Data Availability slow on a cold load (2026-12-03)
 
 Measured on OER with real data (DECISIONS.md 2026-12-03): ~16 s of backend time on a cold load,

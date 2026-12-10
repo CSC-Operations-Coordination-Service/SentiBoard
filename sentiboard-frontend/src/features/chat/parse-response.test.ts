@@ -7,7 +7,6 @@ import {
   RES_TABULAR,
   RES_TEMPORAL_PLOT,
   RES_COUNT_HISTOGRAM,
-  RES_EVENT_CALENDAR,
   RES_MIXED,
   RES_PROSE_AROUND,
   RES_MALFORMED_UNKNOWN_TAG,
@@ -131,17 +130,6 @@ describe("parseResponse — count-histogram marker", () => {
   });
 });
 
-describe("parseResponse — event-calendar marker", () => {
-  it("produces a widget segment", () => {
-    const segs = parseResponse(RES_EVENT_CALENDAR);
-    const w = widget(segs);
-    expect(w.marker.kind).toBe("event-calendar");
-    if (w.marker.kind !== "event-calendar") return;
-    expect(w.marker.data_id).toBe("artifact_ABC123");
-    expect(w.marker.title).toBe("CAMS events");
-  });
-});
-
 describe("parseResponse — KPI markers", () => {
   it("parses direct KPI with all fields", () => {
     const segs = parseResponse(RES_KPI_DIRECT);
@@ -241,7 +229,7 @@ describe("parseResponse — segment order", () => {
   });
 
   it("drops whitespace-only markdown segments", () => {
-    const raw = `<kpi label="A" value="1" /><event-calendar data_id="artifact_abc" />`;
+    const raw = `<kpi label="A" value="1" /><tabular data_id="artifact_abc" />`;
     const segs = parseResponse(raw);
     expect(segs.every((s) => s.kind === "widget")).toBe(true);
   });
@@ -357,17 +345,30 @@ describe("parseResponse — rejection rules", () => {
     expectInvalidMarker(`<kpi label="L" value="V" title="T" />`, "kpi");
   });
 
-  it("rejects text attr exceeding TEXT_ATTR_MAX_LEN — emits invalid-marker for event-calendar", () => {
+  it("rejects text attr exceeding TEXT_ATTR_MAX_LEN — emits invalid-marker for tabular", () => {
     const longTitle = "a".repeat(TEXT_ATTR_MAX_LEN + 1);
-    expectInvalidMarker(`<event-calendar data_id="artifact_A" title="${longTitle}" />`, "event-calendar");
+    expectInvalidMarker(`<tabular data_id="artifact_A" title="${longTitle}" />`, "tabular");
   });
 
   it("accepts text attr at exactly TEXT_ATTR_MAX_LEN", () => {
     const maxTitle = "a".repeat(TEXT_ATTR_MAX_LEN);
     const segs = parseResponse(
-      `<event-calendar data_id="artifact_A" title="${maxTitle}" />`,
+      `<tabular data_id="artifact_A" title="${maxTitle}" />`,
     );
     expect(segs.some((s) => s.kind === "widget")).toBe(true);
+  });
+
+  // event-calendar is not a marker in contract v3 §2.2 — the tag passes through as plain text.
+  it("deprecated event-calendar tag: not a widget, not an invalid-marker, present as literal text", () => {
+    const raw = `Some answer. <event-calendar data_id="artifact_A" /> See the Events page.`;
+    const segs = parseResponse(raw);
+    expect(segs.some((s) => s.kind === "widget")).toBe(false);
+    expect(segs.some((s) => s.kind === "invalid-marker")).toBe(false);
+    const mdText = segs
+      .filter((s) => s.kind === "markdown")
+      .map((s) => s.text)
+      .join("");
+    expect(mdText).toContain("<event-calendar");
   });
 
   // Live sample captured from staging chatbot on 2026-11-17 — the partner emitted temporal-plot

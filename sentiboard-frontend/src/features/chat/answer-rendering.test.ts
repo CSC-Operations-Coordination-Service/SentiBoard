@@ -97,7 +97,6 @@ describe("MarkerPlaceholder", () => {
     { kind: "tabular", data_id: "artifact_abc" },
     { kind: "temporal-plot", data_id: "artifact_abc", date_column: "ts", numeric_column: "v" },
     { kind: "count-histogram", data_id: "artifact_abc", count_column: "n", date_column: "ts" },
-    { kind: "event-calendar", data_id: "artifact_abc" },
     { kind: "kpi-artifact", data_id: "artifact_abc" },
   ] as const;
 

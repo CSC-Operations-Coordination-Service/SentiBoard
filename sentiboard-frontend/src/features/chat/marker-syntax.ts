@@ -13,7 +13,6 @@ const TAG_NAMES = [
   "tabular",
   "temporal-plot",
   "count-histogram",
-  "event-calendar",
   "kpi",
 ] as const;
 
