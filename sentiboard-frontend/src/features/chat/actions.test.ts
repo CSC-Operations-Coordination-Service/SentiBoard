@@ -20,7 +20,7 @@ const ANSWER = {
 
 const valid = (): ChatInput => ({
   messages: [{ role: "user", content: SECRET }],
-  context: { page_id: "events", filters: { url: "https://x.test/events" }, selection: null },
+  context: { page_id: "events", filters: { year: "2026" }, url: "https://x.test/events" },
 });
 
 let logged: string[];
@@ -87,11 +87,12 @@ describe("sendChatMessage — validation", () => {
       { role: "user", content: "x" },
       { role: "assistant", content: "y" },
     ] }],
-    ["an extra context field", { ...valid(), context: { page_id: "events", url: "x" } }],
+    ["an extra context field (session_id)", { ...valid(), context: { page_id: "events", session_id: "x" } }],
     ["a non-string page_id", { ...valid(), context: { page_id: 5 } }],
     ["a page_id too long", { ...valid(), context: { page_id: "p".repeat(65) } }],
     ["array filters", { ...valid(), context: { filters: [] } }],
-    ["a string selection", { ...valid(), context: { selection: "x" } }],
+    ["selection field (no longer in contract)", { ...valid(), context: { page_id: "events", selection: null } }],
+    ["non-string filter value", { ...valid(), context: { filters: { range_days: 7 } } }],
     ["a context too large", {
       ...valid(),
       context: { filters: { blob: "x".repeat(MAX_CONTEXT_BYTES) } },

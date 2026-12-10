@@ -13,10 +13,31 @@ import { ApiError } from "@/lib/api/client";
 import { chatbotTimeoutMs, chatbotUrl } from "./config";
 import type { components } from "./schema";
 
-export type ChatRequest = components["schemas"]["ChatRequest"];
+// Local types matching contract v3 (docs/design/chat-request-contract.md §1 and §2.1).
+// These replace the schema.d.ts aliases until it is regenerated from SERCO's new OpenAPI version.
+
+/** One user or assistant message. Assistant messages carry the request_id of that turn. */
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  request_id?: string;
+}
+
+/** SentiBoard page context sent with each request (contract v3 §1). */
+export interface SentiBoardContext {
+  page_id?: string | null;
+  url?: string;
+  description?: string;
+  filters?: Record<string, string>;
+}
+
+/** Full request body for POST /chat. */
+export interface ChatRequest {
+  messages: ChatMessage[];
+  context?: SentiBoardContext | null;
+}
+
 export type ChatResponse = components["schemas"]["ChatResponse"];
-export type ChatMessage = components["schemas"]["ChatMessage"];
-export type SentiBoardContext = components["schemas"]["SentiBoardContext"];
 
 const SERVICE = "Chatbot";
 const GATEWAY_DOWN = new Set([502, 503, 504]);

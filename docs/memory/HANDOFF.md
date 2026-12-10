@@ -42,16 +42,45 @@ window cache is per process, so pages of one window would rebuild it in each wor
 - **Backend memory:** ~457 of 512 MiB on OER before this change; the OER limit is 768M since
   2026-12-03 (277 MiB used right after a cold load).
 
-## Chatbot — next contract agreed with SERCO, not implemented (2026-12-03, branch `feature/DEVOCS-263-chatbot-UI-integration`)
+## Chatbot — contract v3 request side implemented (2026-12-10, branch `feature/DEVOCS-263-chatbot-UI-integration`)
 
 Details and to-do list: [features/chatbot.md](features/chatbot.md), "Next contract". Branch merged
-with develop on 2026-12-03 (1148 tests, type-check, lint clean). Waiting on:
+with develop on 2026-12-03 (1148 tests, type-check, lint clean).
 
-- **Giulia:** keep `<tabular>` / `<temporal-plot>` widgets (SERCO, MVP use cases) or Markdown tables
-  only (her system prompt)?
+Contract file: `docs/design/chatbot-contract-v3.md` (partner's version 3, 9 Dec 2026).
+**Done (2026-12-10):**
+
+- **`request_id` sent back on each assistant turn.** `ChatWidget.tsx` stores the raw response and
+  `request_id` in component state (unchanged); `buildRequestMessages` in `build-request.ts` now
+  includes it on assistant messages in the outgoing `messages` array.
+- **`buildContextFilters` wired into the outgoing context.** `buildChatContext` (also in
+  `build-request.ts`) replaces `buildPageContext` in `ChatWidget.tsx`. Sends the positive-list
+  contract vocabulary; maps `acquisitionsEarth` → `acquisitionsGlobe`; omits context entirely for
+  pages outside the five the contract understands (home, availability, events, processors,
+  acquisitionsGlobe).
+- **`context.url` = full `window.location.href`, `description = ""`; `context.selection` removed
+  from the wire.** `validContext` now accepts `page_id`, `filters`, `url`, `description`; rejects
+  `selection` and non-string filter values.
+- **`validMessages` and `validContext` moved to `request-validation.ts`** so they can be tested
+  without the `"use server"` restriction of `actions.ts`.
+- **Local types in `src/lib/chatbot/client.ts`** replace the generated schema aliases for
+  `ChatMessage`, `SentiBoardContext`, `ChatRequest` until `schema.d.ts` is regenerated from
+  SERCO's new OpenAPI version. `ChatResponse` stays from the schema (already has `response` and
+  `request_id`).
+- **`buildPageContext` is now unused in production code** (only called by its own tests in
+  `page-context.test.ts`). It is kept — not deleted.
+
+**Still waiting on:**
+
+- **Giulia:** keep `<tabular>` / `<temporal-plot>` widgets (SERCO, MVP use cases) or Markdown
+  tables only (her system prompt)?
 - **Friday meeting with SERCO:** who provides `displayed` (KPIs, selected item): UI or backend.
-- **SERCO:** new OpenAPI with `actions` and `<TYPE ref="n" />` markers; whether the chatbot can get
-  the SentiBoard event id.
+- **SERCO:** new OpenAPI with `actions` and `<TYPE ref="n" />` markers; whether the chatbot can
+  get the SentiBoard event id.
+- **Next slices:** `<event-calendar>` is dropped from the contract (links to Events page instead);
+  link actions in `actions[]` (the ref-based format for tabular/temporal-plot/gauge is being
+  tested by SERCO); `displayed` sent by the UI page by page; row links from `datatake_ref`,
+  `event_id`, `release_ref` ID columns.
 
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 

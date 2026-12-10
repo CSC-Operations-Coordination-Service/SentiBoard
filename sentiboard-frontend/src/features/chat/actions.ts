@@ -8,16 +8,12 @@
 
 import { ApiError } from "@/lib/api/client";
 import { chatbotEnabled, chatbotUrl } from "@/lib/chatbot/config";
-import { postChat, type ChatMessage, type SentiBoardContext } from "@/lib/chatbot/client";
+import { postChat, type ChatMessage } from "@/lib/chatbot/client";
 import { logger } from "@/lib/log";
-import {
-  MAX_CONTENT_CHARS,
-  MAX_CONTEXT_BYTES,
-  MAX_MESSAGES,
-  MAX_PAGE_ID_CHARS,
-} from "./limits";
 import { parseEventCalendar } from "./event-calendar";
 import type { TabularPayload, TemporalRow, EventCalendarPayload } from "./types";
+import type { WireMessage, WireContext } from "./build-request";
+import { isPlainObject, validMessages, validContext } from "./request-validation";
 
 const log = logger("chat");
 
@@ -26,49 +22,13 @@ const DATA_ID_RE = /^artifact_[A-Za-z0-9]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ChatInput {
-  messages: ChatMessage[];
-  context?: SentiBoardContext | null;
+  messages: WireMessage[];
+  context?: WireContext | null;
 }
 
 export type ChatResult =
   | { ok: true; answer: string; requestId: string }
   | { ok: false; kind: "disabled" | "invalid" | "unreachable" | "error" };
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-function validMessages(v: unknown): v is ChatMessage[] {
-  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_MESSAGES) return false;
-  const shapeOk = v.every(
-    (m) =>
-      isPlainObject(m) &&
-      Object.keys(m).every((k) => k === "role" || k === "content") &&
-      (m.role === "user" || m.role === "assistant") &&
-      typeof m.content === "string" &&
-      m.content.trim().length > 0 &&
-      m.content.length <= MAX_CONTENT_CHARS,
-  );
-  return shapeOk && v[v.length - 1].role === "user";
-}
-
-function validContext(v: unknown): v is SentiBoardContext | null | undefined {
-  if (v === null || v === undefined) return true;
-  if (!isPlainObject(v)) return false;
-  if (!Object.keys(v).every((k) => k === "page_id" || k === "filters" || k === "selection")) {
-    return false;
-  }
-  const { page_id, filters, selection } = v;
-  if (page_id != null && (typeof page_id !== "string" || page_id.length > MAX_PAGE_ID_CHARS)) {
-    return false;
-  }
-  if (filters !== undefined && !isPlainObject(filters)) return false;
-  if (selection != null && !isPlainObject(selection)) return false;
-  try {
-    return new TextEncoder().encode(JSON.stringify(v)).length <= MAX_CONTEXT_BYTES;
-  } catch {
-    return false; // not serialisable
-  }
-}
 
 export type ChatDataResult =
   | { ok: true; kind: "tabular"; data: TabularPayload }
@@ -171,7 +131,12 @@ export async function sendChatMessage(input: ChatInput): Promise<ChatResult> {
     return { ok: false, kind: "invalid" };
   }
 
-  const messages = input.messages.map(({ role, content }) => ({ role, content }));
+  const messages: ChatMessage[] = input.messages.map((m) => {
+    if (m.role === "assistant" && m.request_id) {
+      return { role: m.role, content: m.content, request_id: m.request_id };
+    }
+    return { role: m.role, content: m.content };
+  });
   const started = Date.now();
   try {
     const res = await postChat({ messages, context: input.context ?? null });

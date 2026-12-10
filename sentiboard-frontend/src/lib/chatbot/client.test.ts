@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) =>
 
 const REQUEST: ChatRequest = {
   messages: [{ role: "user", content: "What is shown here?" }],
-  context: { page_id: "events", filters: { url: "https://x.test/events" }, selection: null },
+  context: { page_id: "events", filters: { year: "2026" }, url: "https://x.test/events" },
 };
 
 const ANSWER: ChatResponse = {

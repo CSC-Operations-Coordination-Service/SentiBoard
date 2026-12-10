@@ -17,7 +17,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { MessageCircle, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { useHydrated } from "@/lib/use-hydrated";
 import { sendChatMessage, type ChatResult } from "./actions";
-import { buildPageContext } from "./page-context";
+import { pageIdOf } from "./page-context";
+import { buildRequestMessages, buildChatContext } from "./build-request";
 import { HISTORY_SENT, MAX_CONTENT_CHARS } from "./limits";
 import { parseResponse } from "./parse-response";
 import AssistantAnswer from "./AssistantAnswer";
@@ -51,13 +52,13 @@ const FAILURE_TEXT: Record<FailureKind, string> = {
 };
 
 function currentContext() {
-  let timeZone: string | undefined;
-  try {
-    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    timeZone = undefined;
+  const href = window.location.href;
+  const loc = new URL(href);
+  let path = loc.pathname;
+  if (BASE_PATH && (path === BASE_PATH || path.startsWith(`${BASE_PATH}/`))) {
+    path = path.slice(BASE_PATH.length) || "/";
   }
-  return buildPageContext(window.location.href, BASE_PATH, new Date(), timeZone);
+  return buildChatContext(pageIdOf(path), loc.searchParams, new Date(), href);
 }
 
 export default function ChatWidget() {
@@ -81,7 +82,7 @@ export default function ChatWidget() {
     setPending(true);
     setFailure(null);
     const result = await sendChatMessage({
-      messages: history.slice(-HISTORY_SENT).map(({ role, content }) => ({ role, content })),
+      messages: buildRequestMessages(history.slice(-HISTORY_SENT)),
       context: currentContext(),
     });
     setPending(false);
