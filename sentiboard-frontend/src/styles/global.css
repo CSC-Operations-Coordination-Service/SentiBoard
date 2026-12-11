@@ -3886,4 +3886,9 @@ table.data td.mono {
   text-decoration: underline;
 }
 
+@media (max-width: 540px) {
+  .cookie-banner { padding-right: 20px; padding-bottom: 84px; }
+  .cookie-banner-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: center; }
+}
+
 /* ===== /Cookie banner ===== */
