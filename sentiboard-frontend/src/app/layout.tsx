@@ -3,9 +3,11 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 import Nav from "@/components/Nav";
 import ChatMount from "@/features/chat/ChatMount";
+import MatomoPageTracker from "@/features/consent/MatomoPageTracker";
 import Footer from "@/components/Footer";
 import Partners from "@/components/Partners";
 import { siteUrl } from "@/lib/routes";
+import { matomoScript } from "@/lib/matomo";
 // The prototype's stylesheets, verbatim (global.css imports tokens.css), then the port's additions.
 import "@/styles/global.css";
 import "@/styles/page-header.css";
@@ -36,6 +38,10 @@ export const viewport: Viewport = {
    the localStorage read here and bring back <ThemeToggle /> in Nav.tsx. */
 const PRE_PAINT = `(function(){var d=document.documentElement;d.classList.add("js");try{localStorage.removeItem("sb-theme");}catch(e){}})();`;
 
+const MATOMO_URL = process.env.NEXT_PUBLIC_MATOMO_URL;
+const MATOMO_SITE_ID = process.env.NEXT_PUBLIC_MATOMO_SITE_ID;
+const matomoEnabled = Boolean(MATOMO_URL && MATOMO_SITE_ID);
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -46,6 +52,9 @@ export default function RootLayout({
       <head>
         <meta name="color-scheme" content="dark" />
         <script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
+        {matomoEnabled && (
+          <script dangerouslySetInnerHTML={{ __html: matomoScript(MATOMO_URL!, MATOMO_SITE_ID!) }} />
+        )}
       </head>
       <body>
         <Nav partners={<Partners compact />} />
@@ -55,6 +64,11 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <ChatMount />
         </Suspense>
+        {matomoEnabled && (
+          <Suspense fallback={null}>
+            <MatomoPageTracker />
+          </Suspense>
+        )}
       </body>
     </html>
   );

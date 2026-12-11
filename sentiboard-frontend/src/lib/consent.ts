@@ -1,6 +1,6 @@
 export type Consent = "accepted" | "refused" | null;
 
-const STORAGE_KEY = "cookie-consent";
+export const STORAGE_KEY = "cookie-consent";
 
 export function parseConsent(raw: string | null): Consent {
   if (raw === "accepted" || raw === "refused") return raw;
