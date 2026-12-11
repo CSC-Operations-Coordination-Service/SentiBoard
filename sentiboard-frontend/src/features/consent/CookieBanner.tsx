@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
-import { readConsent, writeConsent, paqCommandsFor } from "@/lib/consent";
+import { readConsent, writeConsent, paqCommandsFor, STORAGE_KEY } from "@/lib/consent";
 import { ROUTES } from "@/lib/routes";
 import content from "@/features/legal/content/cookie-banner.content.json";
 
@@ -17,9 +17,15 @@ export default function CookieBanner() {
     function onConsentChange() {
       if (readConsent() !== null) setVisible(false);
     }
+    function onStorage(e: StorageEvent) {
+      if (e.key !== null && e.key !== STORAGE_KEY) return;
+      if (readConsent() !== null) setVisible(false);
+    }
     window.addEventListener("cookie-consent-change", onConsentChange);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("cookie-consent-change", onConsentChange);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 
