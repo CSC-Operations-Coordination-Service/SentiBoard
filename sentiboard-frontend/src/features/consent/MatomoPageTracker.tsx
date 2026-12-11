@@ -11,9 +11,19 @@ export default function MatomoPageTracker() {
     if (pathname === prevRef.current) return;
     prevRef.current = pathname;
     if (typeof window === "undefined" || !window._paq) return;
-    window._paq.push(["setCustomUrl", window.location.href]);
-    window._paq.push(["setDocumentTitle", document.title]);
-    window._paq.push(["trackPageView"]);
+
+    const paq = window._paq;
+    const start = Date.now();
+    const id = setInterval(() => {
+      if (document.title !== "" || Date.now() - start >= 1000) {
+        clearInterval(id);
+        paq.push(["setCustomUrl", window.location.href]);
+        paq.push(["setDocumentTitle", document.title]);
+        paq.push(["trackPageView"]);
+      }
+    }, 50);
+
+    return () => clearInterval(id);
   }, [pathname]);
 
   return null;
