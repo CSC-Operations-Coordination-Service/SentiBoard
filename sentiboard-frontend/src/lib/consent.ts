@@ -20,6 +20,13 @@ export function writeConsent(choice: "accepted" | "refused"): void {
   try {
     if (typeof localStorage === "undefined") return;
     localStorage.setItem(STORAGE_KEY, choice);
+    try {
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new Event("cookie-consent-change"));
+      }
+    } catch {
+      // ignore
+    }
   } catch {
     // ignore
   }

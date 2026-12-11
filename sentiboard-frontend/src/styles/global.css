@@ -3847,3 +3847,38 @@ table.data td.mono {
   font-size: 13.5px;
   line-height: 1.7;
 }
+
+/* ===== Cookie banner (temporary until mock-up) =====
+   z-index 9000: below ChatMount (.root z-index 9500, chat-widget.module.css:9).
+   padding-right 88px: chat toggle is 52 px wide at right: 20 px → left edge at 72 px
+   from viewport right; 88 px gives 16 px clearance so banner buttons are never covered. */
+.cookie-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9000;
+  background: var(--bg-2);
+  border-top: 1px solid var(--line-strong);
+  padding: 16px 88px 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.cookie-banner-msg {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.cookie-banner-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+/* ===== /Cookie banner ===== */

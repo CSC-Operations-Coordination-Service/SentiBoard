@@ -1,3 +1,3 @@
 interface Window {
-  _paq?: [string, ...unknown[]][];
+  _paq?: { push: (cmd: unknown[]) => void };
 }

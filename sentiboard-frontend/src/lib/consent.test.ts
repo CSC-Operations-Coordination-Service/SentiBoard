@@ -134,6 +134,23 @@ describe("writeConsent", () => {
     vi.stubGlobal("localStorage", undefined);
     expect(() => writeConsent("refused")).not.toThrow();
   });
+
+  it('dispatches "cookie-consent-change" on window after writing', () => {
+    const storage = makeFakeStorage();
+    vi.stubGlobal("localStorage", storage);
+    const dispatched: Event[] = [];
+    vi.stubGlobal("window", { dispatchEvent: (e: Event) => dispatched.push(e) });
+    writeConsent("accepted");
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0].type).toBe("cookie-consent-change");
+  });
+
+  it("does not throw when window.dispatchEvent throws", () => {
+    const storage = makeFakeStorage();
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("window", { dispatchEvent: () => { throw new Error("blocked"); } });
+    expect(() => writeConsent("accepted")).not.toThrow();
+  });
 });
 
 // ---------------------------------------------------------------------------

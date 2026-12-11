@@ -10,7 +10,7 @@ export default function MatomoPageTracker() {
   useEffect(() => {
     if (pathname === prevRef.current) return;
     prevRef.current = pathname;
-    if (typeof window === "undefined" || !window._paq) return;
+    if (typeof window === "undefined" || !window._paq || typeof window._paq.push !== "function") return;
 
     const paq = window._paq;
     const start = Date.now();

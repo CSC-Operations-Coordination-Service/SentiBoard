@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 import Nav from "@/components/Nav";
 import ChatMount from "@/features/chat/ChatMount";
+import CookieBanner from "@/features/consent/CookieBanner";
 import MatomoPageTracker from "@/features/consent/MatomoPageTracker";
 import Footer from "@/components/Footer";
 import Partners from "@/components/Partners";
@@ -63,6 +64,9 @@ export default function RootLayout({
         {/* Assistant, when CHATBOT_ENABLED=true; decided per request (ChatMount). */}
         <Suspense fallback={null}>
           <ChatMount />
+        </Suspense>
+        <Suspense fallback={null}>
+          <CookieBanner />
         </Suspense>
         {matomoEnabled && (
           <Suspense fallback={null}>
