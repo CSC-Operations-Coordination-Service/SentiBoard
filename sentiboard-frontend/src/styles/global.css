@@ -3881,4 +3881,9 @@ table.data td.mono {
   gap: 10px;
   flex-shrink: 0;
 }
+.cookie-banner a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 /* ===== /Cookie banner ===== */
