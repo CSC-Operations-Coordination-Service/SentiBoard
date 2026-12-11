@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
 import { readConsent, writeConsent, paqCommandsFor } from "@/lib/consent";
 import { ROUTES } from "@/lib/routes";
@@ -12,6 +12,16 @@ const { messageBefore, linkText, messageAfter, allow, deny } = content.banner;
 export default function CookieBanner() {
   const hydrated = useHydrated();
   const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    function onConsentChange() {
+      if (readConsent() !== null) setVisible(false);
+    }
+    window.addEventListener("cookie-consent-change", onConsentChange);
+    return () => {
+      window.removeEventListener("cookie-consent-change", onConsentChange);
+    };
+  }, []);
 
   if (!hydrated || !visible || readConsent() !== null) return null;
 

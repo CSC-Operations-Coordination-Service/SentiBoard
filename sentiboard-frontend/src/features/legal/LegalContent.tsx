@@ -1,3 +1,6 @@
+import { groupOptoutBlocks } from "./groupOptoutBlocks";
+import OptOutWidget from "@/features/consent/OptOutWidget";
+
 export type Block =
   | { type: "h2" | "h3" | "h4"; text: string }
   | { type: "p"; text: string; lead?: string }
@@ -5,9 +8,10 @@ export type Block =
   | { type: "optout-status" | "optout-button"; text: string };
 
 export default function LegalContent({ blocks }: { blocks: Block[] }) {
+  const grouped = groupOptoutBlocks(blocks);
   return (
     <>
-      {blocks.map((block, i) => {
+      {grouped.map((block, i) => {
         switch (block.type) {
           case "h2":
             return <h2 key={i}>{block.text}</h2>;
@@ -35,9 +39,11 @@ export default function LegalContent({ blocks }: { blocks: Block[] }) {
                 ))}
               </ul>
             );
+          case "optout-group":
+            return <OptOutWidget key={i} middleText={block.middleText} />;
           case "optout-status":
           case "optout-button":
-            return <p key={i}>{block.text}</p>;
+            return null;
         }
       })}
     </>
