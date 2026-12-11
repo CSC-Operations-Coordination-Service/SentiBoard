@@ -672,11 +672,11 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
 
 - Shell, `/processors`, `/events` and `/` (home) are ported. Placeholders ("coming soon", noindex,
   not in the sitemap) remain for `/acquisitions-globe`, `/acquisitions-globe-earth`,
-  `/availability`, `/terms-conditions`, `/cookie-notice`. Port each as its own vertical slice
-  (AGENTS.md §7), from the prototype at `~/work/SentiBoard/design/react-mockups`. Their final URLs
-  and legacy redirects are not decided yet: the placeholders use the prototype's paths; apply the
-  308 rule in DECISIONS.md when each is ported (legacy URLs on `origin/main`, e.g.
-  `/data-availability`, `/acquisitions-status.html`, `/newsList.html`).
+  `/availability`. Port it as its own vertical slice
+  (AGENTS.md §7), from the prototype at `~/work/SentiBoard/design/react-mockups`. Its final URL
+  and legacy redirects are not decided yet: the placeholder uses the prototype's path; apply the
+  308 rule in DECISIONS.md when it is ported (legacy URLs on `origin/main`, e.g.
+  `/data-availability`).
 - The Acquisitions pages need Three.js (`ThreeEarth`, `AcquisitionGlobe*`): load with
   `next/dynamic({ ssr: false })` from a client component, as the Processors timeline does.
 - **`src/styles/global.css` was copied verbatim** from the prototype and contains the styles of
@@ -810,8 +810,24 @@ Open follow-ups (not yet done):
 - **Large-screen font scaling.** Toolbar/label text is fixed px (11/13/14 px), matching the
   prototype. If it should scale: shared `clamp()` tokens in `tokens.css` for all pages
   together. Needs design OK; separate ticket.
-- **Terms & Conditions and Cookie Notice:** pages still to build, both need the Earth band.
 - **Earth band on Home:** check the mock-up first; may be optional.
+
+## Legal pages and cookie consent — open points
+
+- Both pages have no meta description (the legacy pages had none). Waiting for wording from the
+  content owner or the mock-up.
+- Layout and cookie banner are temporary until the mock-up: the pages don't have the Earth band
+  yet (large empty space under the page header), the first h2 still shows its top border, and
+  .legal has no h4 rule.
+- Content questions for the content owner: the Terms text refers to "ESA's Sentinel Online
+  website" (once "ESA's Earth Online website") instead of SentiBoard; the Cookie Notice starts
+  with an "ESA Privacy Notice" section; on the cookie page the status box now comes after "You
+  can easily change this decision below:".
+- To verify on staging with a real Matomo: whether the page view of the page where the visitor
+  accepts is recorded (with requireConsent it may not be sent).
+- NEXT_PUBLIC_MATOMO_URL and NEXT_PUBLIC_MATOMO_SITE_ID are build-time values: they must be set
+  when building staging and production.
+- Matomo consent behaviour is pending team confirmation (DECISIONS.md, 2026-12-11).
 Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
 events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
 ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.

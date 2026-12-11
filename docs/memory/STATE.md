@@ -18,8 +18,17 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
 - **Third vertical slice ported** (2026-10-27, branch `feature/DEVOCS-219-home`):
   - Home page at `/` — hero video, module panels, FAQ, live news bar — see [features/home.md](features/home.md).
   - Legacy `/index.html` and `/index` redirect there with 308.
-- Remaining pages (acquisitions ×2, terms, cookie notice) are
+- Remaining pages (acquisitions ×2) are
   "coming soon" placeholders (noindex, not in the sitemap).
+- **Legal pages and cookie consent:** `/terms-conditions` and `/cookie-notice` are ported; their
+  text comes from JSON files in `src/features/legal/content/` (approved text, rendered by
+  `LegalContent.tsx`). Legacy `/terms-conditions.html` and `/cookie-notice.html` redirect there
+  (308). The consent choice is stored in localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`,
+  same as the legacy app) via `src/lib/consent.ts`. Matomo (`src/lib/matomo.ts`) loads with
+  `requireConsent`, only when `NEXT_PUBLIC_MATOMO_URL` and `NEXT_PUBLIC_MATOMO_SITE_ID` are set at
+  build time; `MatomoPageTracker` tracks client-side navigation. `CookieBanner` and `OptOutWidget`
+  stay in sync through the window event `"cookie-consent-change"`. Layout is temporary until the
+  mock-up.
 - **Acquisitions — Slice 2 done (Session 2, 2026-11-09, branch `feature/DEVOCS-219-acquisitions`):**
   Globe engine: `ThreeEarth.tsx` (paused prop + forceContextLoss), `dayNightEarth.ts`,
   `stylizedEarth.ts`, `land.ts`, `AcquisitionsGlobe.tsx` (both looks, zoom controls, drag/wheel/key

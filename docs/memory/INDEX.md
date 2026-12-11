@@ -19,3 +19,4 @@ Code and tests are the truth; these files record the verified state. Anything un
 | [Processors page](features/processors.md) | `IMPLEMENTED` (desktop verified; mobile + tests open) |
 | [Acquisitions Status page](features/acquisitions.md) | `IN_PROGRESS` (real data wired 2026-11-17; real `cds-*` check pending) |
 | [Assistant (chatbot widget)](features/chatbot.md) | `IMPLEMENTED` (2026-11-13; behind `CHATBOT_ENABLED`) |
+| [Legal pages (Terms & Conditions, Cookie Notice)](features/legal.md) | `IN_PROGRESS` |

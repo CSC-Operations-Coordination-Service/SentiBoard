@@ -1064,3 +1064,21 @@ is unchanged: a view inside the loaded blocks stays in the browser.
 ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
 Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
 headless Chromium on a local build against the OER backend: four steps back, one server request.
+
+## 2026-12-11 — Cookie consent and Matomo (PENDING team confirmation)
+
+Status: proposed, not yet confirmed by the team. This changes legacy behaviour (AGENTS.md section
+3, rule 6).
+
+- Matomo is loaded with `requireConsent`: no tracking and no Matomo cookies until the visitor
+  accepts. The legacy app tracked every visitor from the first page view, also after "No, thanks!".
+- Refusing calls `forgetConsentGiven` and `deleteCookies`; accepting calls
+  `rememberConsentGiven`.
+- When no choice is stored yet, the opt-out widget on `/cookie-notice` shows "Opted out" (nothing
+  is tracked) and the banner stays visible until a choice is made.
+- Matomo is not loaded at all when `NEXT_PUBLIC_MATOMO_URL` or `NEXT_PUBLIC_MATOMO_SITE_ID` is
+  not set at build time.
+- The legacy localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) is kept, so existing
+  choices still apply.
+
+Record the confirmation, or any change, here when it arrives.
