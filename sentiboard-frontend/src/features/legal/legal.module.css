@@ -1,0 +1,178 @@
+/* Terms & Conditions two-column layout. Values from DEVOCS-311 mock-up lines 201-231. */
+
+/* ---- outer grid ---- */
+.layout {
+  position: relative;
+  z-index: 1;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 30px 40px 20px;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+/* ---- article column max-width (mock-up: article { max-width:760px }) ---- */
+.article {
+  max-width: 760px;
+}
+
+/* ---- sticky table of contents ---- */
+.toc {
+  position: sticky;
+  top: calc(var(--nav-h) + 28px); /* 68 + 28 = 96px, matches mock-up top:96px */
+}
+
+.toc h2 {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--line); /* rgba(0,229,255,0.15) ≈ mock-up rgba(255,255,255,.12) */
+}
+
+.toc a {
+  display: block;
+  padding: 8px 0 8px 16px;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim); /* ≈ mock-up rgba(255,255,255,.65) */
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.toc a:hover {
+  color: #fff;
+}
+
+.toc a.active {
+  color: var(--accent); /* mock-up var(--link) */
+  border-left-color: var(--accent);
+}
+
+/* ---- intro box ---- */
+.intro {
+  margin: 0 0 34px;
+  padding: 22px 26px;
+  background: var(--bg-2); /* mock-up var(--card) */
+  border-left: 2px solid var(--accent); /* mock-up var(--link) */
+}
+
+.intro p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-dim);
+}
+
+.intro p:last-child {
+  margin: 0;
+}
+
+/* ---- content sections ---- */
+.sec {
+  scroll-margin-top: calc(var(--nav-h) + 28px); /* 96px */
+  padding: 30px 0 6px;
+  border-top: 1px solid var(--line); /* mock-up rgba(255,255,255,.08) */
+}
+
+.sec:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.sec h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: #fff;
+}
+
+.n {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent); /* mock-up var(--link) */
+  font-variant-numeric: tabular-nums;
+}
+
+.sec p {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--text-dim); /* mock-up rgba(255,255,255,.82) */
+}
+
+.sec a {
+  color: var(--accent); /* mock-up var(--link) */
+}
+
+.sec a:hover {
+  text-decoration: underline;
+}
+
+/* ---- callout box ---- */
+.callout {
+  margin: 6px 0 16px;
+  padding: 14px 18px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent); /* mock-up rgba(0,229,255,.06) */
+  border: 1px solid var(--line-strong); /* exact match: rgba(0,229,255,0.25) */
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+
+.callout p {
+  margin: 0;
+}
+
+/* ---- back-to-top link ---- */
+.toTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-mute); /* mock-up rgba(255,255,255,.6) */
+  text-decoration: none;
+}
+
+.toTop:hover {
+  color: var(--accent); /* mock-up var(--link) */
+}
+
+/* ---- background override (same trick as news.module.css .newsPageBg) ---- */
+.legalPageBg {
+  --mf-bg: transparent;
+}
+
+/* ---- narrow: single column, TOC not sticky ---- */
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .toc {
+    position: static;
+  }
+}
