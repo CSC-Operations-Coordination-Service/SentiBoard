@@ -14,6 +14,8 @@ import { fetchAll } from "@/lib/api/paginate";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import { buildDatatakes, type ApiAcquisitionPass, type RawAcqDatatake } from "./adapter";
+import { planFilesFromPlans, type PlanFile } from "./plan-filter";
+import { mockPlanFiles } from "./plan-mock-data";
 import { COPERNICUS_STATIONS } from "./stations";
 import type { Station } from "./types";
 
@@ -81,4 +83,30 @@ export async function getAcquisitions(dayKey: string): Promise<AcquisitionsResul
     if (err instanceof ApiError) return { ok: false, kind: err.kind, message: err.message };
     return { ok: false, kind: "unknown", message: "Unexpected error." };
   }
+}
+
+async function loadPlanFiles(dayKey: string): Promise<PlanFile[]> {
+  "use cache";
+  cacheLife({ stale: 1800, revalidate: 1800, expire: 7200 });
+  cacheTag("acquisition-plan");
+
+  const dayStart = `${dayKey}T00:00:00Z`;
+  const nextDay = new Date(Date.parse(dayStart) + DAY_MS).toISOString();
+  const items = await fetchAll("/acquisition-plan/", { date_from: dayStart, date_to: nextDay });
+  return planFilesFromPlans(items);
+}
+
+/** ESA acquisition plan files for `dayKey`, or `mockPlanFiles(todayKey)` as a visible fallback.
+ *  `sample: true` when the fallback is used. Never throws. */
+export async function getPlanFiles(
+  dayKey: string,
+  todayKey: string,
+): Promise<{ files: PlanFile[]; sample: boolean }> {
+  try {
+    const files = await loadPlanFiles(dayKey);
+    if (files.length > 0) return { files, sample: false };
+  } catch (err) {
+    log.warn("could not load plan files, using sample data", { err });
+  }
+  return { files: mockPlanFiles(todayKey), sample: true };
 }

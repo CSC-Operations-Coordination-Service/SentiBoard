@@ -17,14 +17,15 @@ export interface PlanFile {
   firstSeen: string;
 }
 
-/** Minimal shape of one item from GET /acquisition-plan/. */
+/** Minimal shape of one item from GET /acquisition-plan/.
+ *  All fields are optional so the generated AcquisitionPlan schema type is directly assignable. */
 export interface ApiPlan {
-  satellite_unit: string | null;
-  file_name: string | null;
-  file_url: string | null;
-  valid_from: string | null;
-  valid_to: string | null;
-  ingestion_time: string | null;
+  satellite_unit?: string | null;
+  file_name?: string | null;
+  file_url?: string | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  ingestion_time?: string | null;
 }
 
 /** Ensures an ISO 8601 datetime string carries a UTC designator.
