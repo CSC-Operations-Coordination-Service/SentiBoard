@@ -833,6 +833,43 @@ button.calDay.calOn {
   opacity: 1;
 }
 
+/* ==================== KML plan bar ==================== */
+
+.kmlBar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: clamp(6px, 0.8vh, 10px) clamp(18px, 4vw, 48px) 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.kmlPrefix {
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.kmlLink {
+  color: #2fc6dc;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kmlLink:hover {
+  text-decoration: underline;
+}
+
+.kmlLink:focus-visible {
+  outline: 2px solid #2fc6dc;
+  outline-offset: 2px;
+}
+
 /* KPI: 2×2 when viewport < 4 × 170px minimum useful cell = 680px */
 @media (max-width: 680px) {
   .kpis {

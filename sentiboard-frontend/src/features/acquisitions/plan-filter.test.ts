@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planFilesForDay, newestPerSatellite, type PlanFile } from "./plan-filter";
+import { planFilesForDay, newestPerSatellite, sortBySatelliteOrder, planFileLabelDates, type PlanFile } from "./plan-filter";
 
 function makePlan(overrides: Partial<PlanFile> & Pick<PlanFile, "validFrom" | "validTo" | "firstSeen">): PlanFile {
   return {
@@ -118,5 +118,43 @@ describe("newestPerSatellite", () => {
     const result = newestPerSatellite([s1a1, s1a2, s2a]);
     expect(result).toEqual([s1a1, s2a]);
     expect(result.map((p) => p.satellite)).toEqual(["S1A", "S2A"]);
+  });
+});
+
+describe("sortBySatelliteOrder", () => {
+  it("E. orders by position in the supplied array, unknowns last", () => {
+    const order = ["S1A", "S1C", "S2A"];
+    const s2a = makePlan({ satellite: "S2A", validFrom: "2026-12-01T00:00:00Z", validTo: "2026-12-20T00:00:00Z", firstSeen: "2026-12-01T00:00:00Z" });
+    const s1c = makePlan({ satellite: "S1C", validFrom: "2026-12-01T00:00:00Z", validTo: "2026-12-20T00:00:00Z", firstSeen: "2026-12-01T00:00:00Z" });
+    const s1a = makePlan({ satellite: "S1A", validFrom: "2026-12-01T00:00:00Z", validTo: "2026-12-20T00:00:00Z", firstSeen: "2026-12-01T00:00:00Z" });
+    const unk = makePlan({ satellite: "S9Z", validFrom: "2026-12-01T00:00:00Z", validTo: "2026-12-20T00:00:00Z", firstSeen: "2026-12-01T00:00:00Z" });
+    const result = sortBySatelliteOrder([s2a, s1c, unk, s1a], order);
+    expect(result.map((p) => p.satellite)).toEqual(["S1A", "S1C", "S2A", "S9Z"]);
+  });
+});
+
+describe("planFileLabelDates", () => {
+  it("A. midnight end: validTo 00:00Z shows the previous day", () => {
+    // validTo 2026-12-25T00:00:00Z − 1 ms = last ms of Dec 24
+    const file = makePlan({ validFrom: "2026-12-04T00:00:00Z", validTo: "2026-12-25T00:00:00Z", firstSeen: "2026-12-04T00:00:00Z" });
+    expect(planFileLabelDates(file)).toEqual({ from: "04 Dec", to: "24 Dec 2026" });
+  });
+
+  it("B. mid-day end: validTo 18:00Z shows the same day", () => {
+    // validTo 2026-12-25T18:00:00Z − 1 ms = 2026-12-25T17:59:59.999Z, still Dec 25
+    const file = makePlan({ validFrom: "2026-12-04T00:00:00Z", validTo: "2026-12-25T18:00:00Z", firstSeen: "2026-12-04T00:00:00Z" });
+    expect(planFileLabelDates(file)).toEqual({ from: "04 Dec", to: "25 Dec 2026" });
+  });
+
+  it("C. year-boundary window: year appears on both ends", () => {
+    // from 2026, to 2027 → different years → both sides carry the year
+    // validTo 2027-01-15T00:00:00Z − 1 ms = last ms of Jan 14 2027
+    const file = makePlan({ validFrom: "2026-12-30T00:00:00Z", validTo: "2027-01-15T00:00:00Z", firstSeen: "2026-12-30T00:00:00Z" });
+    expect(planFileLabelDates(file)).toEqual({ from: "30 Dec 2026", to: "14 Jan 2027" });
+  });
+
+  it("D. same-day window: year only on the to side", () => {
+    const file = makePlan({ validFrom: "2026-12-14T06:00:00Z", validTo: "2026-12-14T23:00:00Z", firstSeen: "2026-12-14T06:00:00Z" });
+    expect(planFileLabelDates(file)).toEqual({ from: "14 Dec", to: "14 Dec 2026" });
   });
 });

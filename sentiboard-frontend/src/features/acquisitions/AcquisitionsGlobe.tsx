@@ -15,8 +15,9 @@ import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
 import { compareDatatakes, pickArrivalView, pickViewForSatellite } from "./defaults";
 import { acqDayRange } from "./acq-day-range";
+import { planFilesForDay, newestPerSatellite, sortBySatelliteOrder, planFileLabelDates } from "./plan-filter";
 import type { PlanFile } from "./plan-filter";
-import { DAY_MS } from "@/lib/missions";
+import { DAY_MS, ALL_SATELLITES } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import SpaceBackdrop from "@/components/SpaceBackdrop";
 import s from "./acq-globe.module.css";
@@ -184,6 +185,7 @@ export default function AcquisitionsGlobe({
   notice,
   dayKey,
   todayKey,
+  planFiles,
 }: {
   look: GlobeLook;
   nowMs: number;
@@ -378,6 +380,15 @@ export default function AcquisitionsGlobe({
 
   // Active day key (URL day if set, else today); drives heading, empty-state message, and day filter.
   const selectedDay = view.day ?? dayKey;
+
+  // One plan file per satellite for the selected day, in satellite order, narrowed when a satellite is set.
+  const activePlans = (() => {
+    const all = sortBySatelliteOrder(
+      newestPerSatellite(planFilesForDay(planFiles, selectedDay)),
+      ALL_SATELLITES,
+    );
+    return view.satellite ? all.filter((p) => p.satellite === view.satellite) : all;
+  })();
 
   // Day-only filter (no satellite filter) — used for the empty-state check.
   const dayDatatakes = useMemo(
@@ -1520,6 +1531,34 @@ export default function AcquisitionsGlobe({
           />
         </label>
       </div>
+
+      {/* KML plan bar */}
+      {(view.satellite?.startsWith("S3") || view.satellite === "S5P") ? (
+        <p className={s.kmlBar} data-testid="kml-bar">
+          ESA does not publish acquisition plans for Sentinel-3 and Sentinel-5P.
+        </p>
+      ) : activePlans.length > 0 ? (
+        <div className={s.kmlBar} data-testid="kml-bar">
+          <span className={s.kmlPrefix}>
+            {activePlans.length === 1 ? "ESA acquisition plan (KML):" : "ESA acquisition plans (KML):"}
+          </span>
+          {activePlans.map((plan) => {
+            const { from, to } = planFileLabelDates(plan);
+            return (
+              <a
+                key={plan.satellite}
+                href={plan.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={s.kmlLink}
+                aria-label={`Download the ESA acquisition plan KML for ${plan.satellite}, valid ${from} to ${to}, opens in a new tab`}
+              >
+                {plan.satellite} · {from} – {to} ↗
+              </a>
+            );
+          })}
+        </div>
+      ) : null}
 
       {(notice || dayDatatakes.length === 0) && (
         <p className={s.empty} role={notice ? "alert" : undefined}>

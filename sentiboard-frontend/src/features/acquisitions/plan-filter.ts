@@ -53,3 +53,38 @@ export function newestPerSatellite(plans: PlanFile[]): PlanFile[] {
     return true;
   });
 }
+
+/**
+ * Sorts plan files by their satellite's position in `order`, preserving relative order for
+ * satellites not found in the list (they sort to the end). Does not mutate the input.
+ */
+export function sortBySatelliteOrder(plans: PlanFile[], order: readonly string[]): PlanFile[] {
+  return [...plans].sort((a, b) => {
+    const ia = order.indexOf(a.satellite);
+    const ib = order.indexOf(b.satellite);
+    return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
+  });
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+function fmtDM(d: Date): string {
+  return `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/**
+ * Returns display-ready date strings for a plan file's validity window.
+ * validTo is exclusive, so 1 ms is subtracted to get the last moment of the window.
+ * All date arithmetic uses UTC (getUTCDate, getUTCMonth, getUTCFullYear).
+ * When from and to fall in different calendar years, the year appears on both sides.
+ */
+export function planFileLabelDates(file: PlanFile): { from: string; to: string } {
+  const fromDate = new Date(Date.parse(file.validFrom));
+  const toDate   = new Date(Date.parse(file.validTo) - 1);
+  const toYear   = toDate.getUTCFullYear();
+  const toStr    = `${fmtDM(toDate)} ${toYear}`;
+  const fromStr  = fromDate.getUTCFullYear() === toYear
+    ? fmtDM(fromDate)
+    : `${fmtDM(fromDate)} ${fromDate.getUTCFullYear()}`;
+  return { from: fromStr, to: toStr };
+}
