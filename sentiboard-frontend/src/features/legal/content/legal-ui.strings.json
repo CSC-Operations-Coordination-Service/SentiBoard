@@ -11,6 +11,8 @@
     "optSwitchLabel": "I refuse cookies",
     "optNoteOptedIn": "Matomo analytics cookies are currently allowed on this website.",
     "optNoteOptedOut": "Matomo will not track your visits. Untick the box to opt back in.",
-    "toTopLabel": "Back to top"
+    "toTopLabel": "Back to top",
+    "tocGroupPrivacy": "Privacy",
+    "tocGroupCookies": "Cookies"
   }
 }

@@ -176,3 +176,250 @@
     position: static;
   }
 }
+
+/* ---- cookie-notice extras (mock-up lines 213-214, 234-277) ---- */
+
+/* TOC group labels */
+.toc .grp {
+  margin: 16px 0 4px 16px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+  list-style: none;
+}
+
+.toc .grp:first-child {
+  margin-top: 4px;
+}
+
+/* TOC meta block (mock-up .toc .meta) */
+.tocMeta {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.6;
+}
+
+.tocMeta a {
+  display: inline;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+/* Part heading before sections */
+.partHead {
+  margin: 44px 0 6px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.partHead:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* h3 inside sections */
+.sec h3 {
+  margin: 22px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Bullet lists */
+.bul {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bul li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.bul li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.72em;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  opacity: 0.8;
+}
+
+/* Two-column variant */
+.cols {
+  display: block;
+  column-count: 2;
+  column-gap: 36px;
+}
+
+.cols li {
+  break-inside: avoid;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* Checkmark variant */
+.check li::before {
+  content: "✓";
+  background: none;
+  transform: none;
+  width: auto;
+  height: auto;
+  top: 0;
+  left: 0;
+  color: var(--ok);
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* Cookie types grid */
+.types {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 6px 0 18px;
+}
+
+.type {
+  background: var(--bg-2);
+  padding: 18px 20px;
+  border-top: 2px solid rgba(0, 229, 255, 0.5);
+}
+
+.type h4 {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.type dl {
+  margin: 0;
+}
+
+.type dt {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.type dd {
+  margin: 3px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.type dd:last-child {
+  margin-bottom: 0;
+}
+
+/* Cookie category cards */
+.ckcat {
+  margin: 8px 0 18px;
+  padding: 18px 20px;
+  background: var(--bg-2);
+  border-left: 2px solid var(--ok);
+}
+
+.analytics {
+  border-left-color: #ffb300;
+}
+
+.ckcat .lbl {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--ok);
+  border: 1px solid rgba(0, 230, 118, 0.45);
+}
+
+.analytics .lbl {
+  color: #ffb300;
+  border-color: rgba(255, 179, 0, 0.5);
+}
+
+.ckcat p:last-child,
+.ckcat ul:last-child {
+  margin-bottom: 0;
+}
+
+/* Contact cards */
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 8px 0 0;
+}
+
+.contact a {
+  display: block;
+  padding: 16px 18px;
+  background: var(--bg-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.15s;
+  text-decoration: none;
+}
+
+.contact a:hover {
+  border-color: rgba(0, 229, 255, 0.5);
+}
+
+.contact small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6px;
+}
+
+.contact span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Narrow overrides for cookie-notice extras */
+@media (max-width: 760px) {
+  .cols {
+    column-count: 1;
+  }
+
+  .types,
+  .contact {
+    grid-template-columns: 1fr;
+  }
+}

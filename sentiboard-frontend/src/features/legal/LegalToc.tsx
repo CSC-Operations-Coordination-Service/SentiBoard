@@ -1,16 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import s from "./legal.module.css";
 
 type Section = { id: string; title: string };
 
+interface TocGroup {
+  beforeId: string;
+  label: string;
+}
+
+interface TocMeta {
+  text: string;
+  emailLabel: string;
+  emailHref: string;
+}
+
 interface LegalTocProps {
   sections: Section[];
   tocHeading: string;
+  tocGroups?: TocGroup[];
+  tocMeta?: TocMeta;
 }
 
-export default function LegalToc({ sections, tocHeading }: LegalTocProps) {
+export default function LegalToc({ sections, tocHeading, tocGroups, tocMeta }: LegalTocProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,17 +60,32 @@ export default function LegalToc({ sections, tocHeading }: LegalTocProps) {
     <nav className={s.toc} aria-label="On this page">
       <h2>{tocHeading}</h2>
       <ol>
-        {sections.map((section) => (
-          <li key={section.id}>
-            <a
-              href={`#${section.id}`}
-              className={activeId === section.id ? s.active : undefined}
-            >
-              {section.title}
-            </a>
-          </li>
-        ))}
+        {sections.map((section) => {
+          const group = tocGroups?.find((g) => g.beforeId === section.id);
+          return (
+            <Fragment key={section.id}>
+              {group && (
+                <li className={s.grp}>{group.label}</li>
+              )}
+              <li>
+                <a
+                  href={`#${section.id}`}
+                  className={activeId === section.id ? s.active : undefined}
+                >
+                  {section.title}
+                </a>
+              </li>
+            </Fragment>
+          );
+        })}
       </ol>
+      {tocMeta && (
+        <div className={s.tocMeta}>
+          {tocMeta.text}
+          <br />
+          <a href={tocMeta.emailHref}>{tocMeta.emailLabel}</a>
+        </div>
+      )}
     </nav>
   );
 }
