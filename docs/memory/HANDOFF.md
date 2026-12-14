@@ -66,6 +66,10 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   crosses the dateline (on purpose: the ring never wraps the globe). Regenerate
   `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy
   `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
+- **Plan file fields for DEVOCS-221 (on `develop`, not yet deployed on OER):**
+  each plan carries `file_name`, `file_url`, `valid_from`, `valid_to` (from `reportName`) and
+  `ingestion_time`. The file fields are null where `reportName` is still the page URL, i.e. plans
+  collected before the maas-collector `feature/simplehttp-links-report-name` fix reaches OER.
 - **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after the
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA
