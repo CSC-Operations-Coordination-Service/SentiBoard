@@ -26,7 +26,6 @@ export function mockPlanFiles(todayKey: string): PlanFile[] {
       validFrom: `${olderFrom}T00:00:00Z`,
       validTo:   `${olderTo}T00:00:00Z`,
       firstSeen: new Date(todayMs - 19 * DAY_MS).toISOString(),
-      lastSeen:  new Date(todayMs - 19 * DAY_MS).toISOString(),
     });
 
     const newerFrom = isoDate(todayMs - 10 * DAY_MS);
@@ -38,7 +37,6 @@ export function mockPlanFiles(todayKey: string): PlanFile[] {
       validFrom: `${newerFrom}T00:00:00Z`,
       validTo:   `${newerTo}T00:00:00Z`,
       firstSeen: new Date(todayMs - 9 * DAY_MS).toISOString(),
-      lastSeen:  new Date(todayMs - 9 * DAY_MS).toISOString(),
     });
   }
 
@@ -52,7 +50,6 @@ export function mockPlanFiles(todayKey: string): PlanFile[] {
     validFrom: `${emergFrom}T00:00:00Z`,
     validTo:   `${emergTo}T00:00:00Z`,
     firstSeen: new Date(todayMs - 1 * DAY_MS).toISOString(),
-    lastSeen:  new Date(todayMs - 1 * DAY_MS).toISOString(),
   });
 
   // S2C: newer file only. Days more than 10 days ago have no S2C file (tests the empty case).
@@ -65,7 +62,6 @@ export function mockPlanFiles(todayKey: string): PlanFile[] {
     validFrom: `${s2cFrom}T00:00:00Z`,
     validTo:   `${s2cTo}T00:00:00Z`,
     firstSeen: new Date(todayMs - 9 * DAY_MS).toISOString(),
-    lastSeen:  new Date(todayMs - 9 * DAY_MS).toISOString(),
   });
 
   return files;

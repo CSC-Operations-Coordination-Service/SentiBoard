@@ -1,12 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { planFilesForDay, newestPerSatellite, sortBySatelliteOrder, planFileLabelDates, type PlanFile } from "./plan-filter";
+import { planFilesForDay, newestPerSatellite, sortBySatelliteOrder, planFileLabelDates, planFilesFromPlans, type PlanFile, type ApiPlan } from "./plan-filter";
 
 function makePlan(overrides: Partial<PlanFile> & Pick<PlanFile, "validFrom" | "validTo" | "firstSeen">): PlanFile {
   return {
     satellite: "S1A",
     fileName: "plan.kml",
     url: "https://example.invalid/plan.kml",
-    lastSeen: overrides.firstSeen,
+    ...overrides,
+  };
+}
+
+function makeApiPlan(overrides: Partial<ApiPlan>): ApiPlan {
+  return {
+    satellite_unit: "S1A",
+    file_name: "s1a_mp_user_20261205t160000_20261219t180000",
+    file_url: "https://sentinels.copernicus.eu/documents/d/sentinel/s1a_mp_user_20261205t160000_20261219t180000",
+    valid_from: "2026-12-05T16:00:00Z",
+    valid_to: "2026-12-19T18:00:00Z",
+    ingestion_time: "2026-12-14T10:00:00Z",
     ...overrides,
   };
 }
@@ -156,5 +167,89 @@ describe("planFileLabelDates", () => {
   it("D. same-day window: year only on the to side", () => {
     const file = makePlan({ validFrom: "2026-12-14T06:00:00Z", validTo: "2026-12-14T23:00:00Z", firstSeen: "2026-12-14T06:00:00Z" });
     expect(planFileLabelDates(file)).toEqual({ from: "14 Dec", to: "14 Dec 2026" });
+  });
+});
+
+describe("planFilesFromPlans", () => {
+  it("F1. two plans same file_name: one PlanFile with the later ingestion_time as firstSeen", () => {
+    const p1 = makeApiPlan({ ingestion_time: "2026-12-10T08:00:00Z" });
+    const p2 = makeApiPlan({ ingestion_time: "2026-12-14T10:00:00Z" });
+    const result = planFilesFromPlans([p1, p2]);
+    expect(result).toHaveLength(1);
+    expect(result[0].firstSeen).toBe("2026-12-14T10:00:00.000Z");
+    expect(result[0].satellite).toBe("S1A");
+    expect(result[0].fileName).toBe("s1a_mp_user_20261205t160000_20261219t180000");
+  });
+
+  it("F2. plan with file_name null is skipped", () => {
+    const withFile = makeApiPlan({});
+    const noFile   = makeApiPlan({ file_name: null });
+    expect(planFilesFromPlans([withFile, noFile])).toHaveLength(1);
+    expect(planFilesFromPlans([noFile])).toHaveLength(0);
+  });
+
+  it("F3. two satellites, different file_name: two PlanFile entries", () => {
+    const s1 = makeApiPlan({ satellite_unit: "S1A", file_name: "s1a_file", file_url: "https://example.invalid/s1a" });
+    const s2 = makeApiPlan({ satellite_unit: "S2A", file_name: "s2a_file", file_url: "https://example.invalid/s2a" });
+    const result = planFilesFromPlans([s1, s2]);
+    expect(result).toHaveLength(2);
+    expect(result.map((r) => r.satellite).sort()).toEqual(["S1A", "S2A"]);
+  });
+
+  it("F4. ingestion_time without 'Z' is treated as UTC; firstSeen ends in 'Z'", () => {
+    const p = makeApiPlan({ ingestion_time: "2026-12-14T10:00:00" });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(result[0].firstSeen).toBe("2026-12-14T10:00:00.000Z");
+  });
+
+  it("F5. ingestion_time with '+00:00' offset is handled correctly", () => {
+    const p = makeApiPlan({ ingestion_time: "2026-12-14T10:00:00+00:00" });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(result[0].firstSeen).toBe("2026-12-14T10:00:00.000Z");
+  });
+
+  it("F6. valid_from without 'Z' → validFrom ends in 'Z' and planFilesForDay picks the right day", () => {
+    const p = makeApiPlan({
+      valid_from: "2026-12-05T16:00:00",
+      valid_to:   "2026-12-19T18:00:00",
+    });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(result[0].validFrom.endsWith("Z")).toBe(true);
+    expect(result[0].validTo.endsWith("Z")).toBe(true);
+    // 2026-12-14 is within [2026-12-05T16:00:00Z, 2026-12-19T18:00:00Z)
+    expect(planFilesForDay(result, "2026-12-14")).toHaveLength(1);
+    // 2026-12-04 is before validFrom
+    expect(planFilesForDay(result, "2026-12-04")).toHaveLength(0);
+  });
+
+  it("F7. valid_from with '+00:00' is kept correct; planFilesForDay still works", () => {
+    const p = makeApiPlan({
+      valid_from: "2026-12-05T16:00:00+00:00",
+      valid_to:   "2026-12-19T18:00:00+00:00",
+    });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(planFilesForDay(result, "2026-12-14")).toHaveLength(1);
+  });
+
+  it("F8. null ingestion_time → firstSeen is epoch sentinel, still returns a PlanFile", () => {
+    const p = makeApiPlan({ ingestion_time: null });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(result[0].firstSeen).toBe("1970-01-01T00:00:00Z");
+  });
+
+  it("F8b. malformed ingestion_time (NaN from Date.parse) → falls back to epoch sentinel", () => {
+    const p = makeApiPlan({ ingestion_time: "not-a-date" });
+    const result = planFilesFromPlans([p]);
+    expect(result).toHaveLength(1);
+    expect(result[0].firstSeen).toBe("1970-01-01T00:00:00Z");
+  });
+
+  it("F9. empty input → empty output", () => {
+    expect(planFilesFromPlans([])).toHaveLength(0);
   });
 });
