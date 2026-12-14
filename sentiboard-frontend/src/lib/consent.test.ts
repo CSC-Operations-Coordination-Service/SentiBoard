@@ -10,8 +10,6 @@ import {
 const TEXTS = {
   statusOptedIn: "Opted in",
   statusOptedOut: "Opted out",
-  accept: "I accept cookies",
-  refuse: "I refuse cookies",
 };
 
 // ---------------------------------------------------------------------------
@@ -177,33 +175,22 @@ describe("optoutState", () => {
     const result = optoutState("accepted", TEXTS);
     expect(result.optedIn).toBe(true);
     expect(result.statusText).toBe("Opted in");
-    expect(result.actionLabel).toBe("I refuse cookies");
-    expect(result.actionChoice).toBe("refused");
   });
 
   it('returns opted-out state for "refused"', () => {
     const result = optoutState("refused", TEXTS);
     expect(result.optedIn).toBe(false);
     expect(result.statusText).toBe("Opted out");
-    expect(result.actionLabel).toBe("I accept cookies");
-    expect(result.actionChoice).toBe("accepted");
   });
 
   it("treats null as refused", () => {
     const result = optoutState(null, TEXTS);
     expect(result.optedIn).toBe(false);
     expect(result.statusText).toBe("Opted out");
-    expect(result.actionLabel).toBe("I accept cookies");
-    expect(result.actionChoice).toBe("accepted");
   });
 
   it("statusText is exactly the given string, no extra words", () => {
-    const customTexts = {
-      statusOptedIn: "YES",
-      statusOptedOut: "NO",
-      accept: "Accept",
-      refuse: "Refuse",
-    };
+    const customTexts = { statusOptedIn: "YES", statusOptedOut: "NO" };
     expect(optoutState("accepted", customTexts).statusText).toBe("YES");
     expect(optoutState("refused", customTexts).statusText).toBe("NO");
     expect(optoutState(null, customTexts).statusText).toBe("NO");

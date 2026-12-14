@@ -3546,44 +3546,6 @@ table.data td.mono {
   border-bottom-color: var(--accent)
 }
 
-.cookie-toggle {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 18px 22px;
-  background: var(--bg-2);
-  margin: 8px 0 22px
-}
-
-.cookie-toggle .status {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text)
-}
-
-.cookie-toggle .status b {
-  color: var(--ok)
-}
-
-.cookie-toggle .status.off b {
-  color: var(--text-dim)
-}
-
-.cookie-toggle .actions {
-  display: flex;
-  gap: 10px;
-  margin-left: auto
-}
-
-@media (max-width:600px) {
-  .cookie-toggle .actions {
-    margin-left: 0;
-    width: 100%
-  }
-}
 
 /* ================= FILTER TRANSITIONS ================= */
 .filters,

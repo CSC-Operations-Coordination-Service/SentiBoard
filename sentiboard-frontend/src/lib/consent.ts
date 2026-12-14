@@ -40,31 +40,14 @@ export function paqCommandsFor(choice: "accepted" | "refused"): [string][] {
 export interface OptoutState {
   optedIn: boolean;
   statusText: string;
-  actionLabel: string;
-  actionChoice: "accepted" | "refused";
 }
 
 export function optoutState(
   choice: Consent,
-  texts: {
-    statusOptedIn: string;
-    statusOptedOut: string;
-    accept: string;
-    refuse: string;
-  },
+  texts: { statusOptedIn: string; statusOptedOut: string },
 ): OptoutState {
   if (choice === "accepted") {
-    return {
-      optedIn: true,
-      statusText: texts.statusOptedIn,
-      actionLabel: texts.refuse,
-      actionChoice: "refused",
-    };
+    return { optedIn: true, statusText: texts.statusOptedIn };
   }
-  return {
-    optedIn: false,
-    statusText: texts.statusOptedOut,
-    actionLabel: texts.accept,
-    actionChoice: "accepted",
-  };
+  return { optedIn: false, statusText: texts.statusOptedOut };
 }

@@ -412,6 +412,125 @@
   color: var(--accent);
 }
 
+/* ---- opt-out toggle widget (mock-up lines 258-271) ---- */
+
+.optout {
+  margin: 10px 0 18px;
+  padding: 20px 22px;
+  background: rgba(7, 13, 17, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.optRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.optStatusCol > small,
+.optSwitchCol > small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6px;
+}
+
+.optStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text); /* #fff */
+}
+
+.optStatus i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+  flex-shrink: 0;
+  font-style: normal;
+}
+
+/* Red dot when opted out */
+.optStatus.optOut i {
+  background: #ef5350;
+  box-shadow: 0 0 8px #ef5350;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text); /* #fff */
+  user-select: none;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.trk {
+  position: relative;
+  width: 42px;
+  height: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  transition: background 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.trk::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: var(--text); /* #fff */
+  transition: transform 0.18s;
+}
+
+.switch input:checked + .trk {
+  background: rgba(239, 83, 80, 0.2);
+  border-color: #ef5350;
+}
+
+.switch input:checked + .trk::after {
+  transform: translateX(20px);
+  background: #ef5350;
+}
+
+.switch input:focus-visible + .trk {
+  outline: 2px solid var(--accent); /* var(--link) in mock-up */
+  outline-offset: 2px;
+}
+
+.optNote {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.6);
+}
+
 /* Narrow overrides for cookie-notice extras */
 @media (max-width: 760px) {
   .cols {
@@ -421,5 +540,15 @@
   .types,
   .contact {
     grid-template-columns: 1fr;
+  }
+
+  .optRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .optout {
+    padding: 16px 18px;
   }
 }
