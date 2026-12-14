@@ -33,20 +33,39 @@ docker compose run --rm api python migrate_legacy.py /legacy_data/sentiboard/<fi
 - Add `--include-dashboard` to also load the 4 Dashboard anomalies.
 - Git Bash on Windows: put `MSYS_NO_PATHCONV=1` before `docker compose run`, or the path gets mangled.
 
-### Processor releases
+### Processor releases (synced from the Config Tool)
 
-Put the Config Tools Mongo dump in `legacy_data/config_tools/` (also gitignored, never commit).
+The Config Tool is the source of truth: `sync_processors.py` reads its public
+`/rest/api/baseline/processors-releases` and makes `ocs-processor` match it (adds, updates, and
+deletes releases it no longer has). `/processor/` is read-only. Run it hourly.
 
 ```
-# dry run
-docker compose run --rm api python migrate_processors.py /legacy_data/config_tools/<dump>/configuration_tool_db/Graph.bson
-
-# write it
-docker compose run --rm api python migrate_processors.py /legacy_data/config_tools/<dump>/configuration_tool_db/Graph.bson --apply
+docker compose run --rm api python sync_processors.py           # dry run
+docker compose run --rm api python sync_processors.py --apply   # write
 ```
 
-- Safe to re-run, same as above.
+- `CONFIG_TOOL_URL` (default `https://configuration.copernicus.eu`) picks the Config Tool.
+- Nothing is written if any release fails validation or the Config Tool returns none.
 - A version saved as `undefined` by the Config Tool (3 releases) is stored as no version, e.g. `S1_L1L2:`.
+
+### Countries and cities (`senti-geo-place`)
+
+Natural Earth outlines and points, for searches by place (the chatbot intersects them with the
+acquisition plan footprints). Public domain; the files are not kept in the repo.
+
+```
+B=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson
+curl -sfLO $B/ne_50m_admin_0_countries.geojson
+curl -sfLO $B/ne_10m_populated_places_simple.geojson
+
+python load_geo_places.py ne_50m_admin_0_countries.geojson ne_10m_populated_places_simple.geojson          # dry run
+python load_geo_places.py ne_50m_admin_0_countries.geojson ne_10m_populated_places_simple.geojson --apply  # write
+```
+
+- 242 countries (id: ISO alpha-3 like code, e.g. `DEU`) and 7342 cities (id `city-<ne_id>`). Safe to re-run.
+- Plans over Germany in a window: a `geo_shape` filter on `footprint` with
+  `"indexed_shape": {"index": "senti-geo-place", "id": "DEU", "path": "geometry"}`, next to a
+  `range` on `observation_time_start`.
 
 Check it worked:
 
@@ -94,6 +113,7 @@ docker compose down -v     # stop and wipe all data
 | `OPENSEARCH_VERIFY_CERTS` | `true`. Only the value `false` turns TLS verification off |
 | `OPENSEARCH_CA_CERTS` | none: the system CA store. A path to a CA bundle to trust instead |
 | `CORS_ORIGINS` | `http://localhost:3000` (comma-separated) |
+| `CONFIG_TOOL_URL` | `https://configuration.copernicus.eu`: where `sync_processors.py` reads the releases |
 | `CELESTRAK_TLE_URL` | `https://celestrak.org/NORAD/elements/gp.php?NAME=SENTINEL&FORMAT=TLE`. The API's only outbound internet call |
 | `ORBIT_CACHE_SECONDS` | `21600` (6 h): how long fetched TLEs are served before a refetch |
 | `ORBIT_MAX_STALE_SECONDS` | `259200` (3 days): how long the last good TLEs are still served when a refetch fails |
