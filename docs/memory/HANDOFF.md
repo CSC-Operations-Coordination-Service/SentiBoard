@@ -60,12 +60,30 @@ Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the 
 
 Backend and collector done and deployed on OER (STATE.md). Open:
 
-- **Frontend (not started, frontend owner):** read `GET /acquisition-plan/?date_from&date_to&satellite`
-  for the real planned swaths. Match a plan to its `/datatake/` entry by
-  `id == "<satellite_unit>-<datatake_id>"`. Footprint longitudes may go past ±180 where a swath
-  crosses the dateline (on purpose: the ring never wraps the globe). Regenerate
-  `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy
-  `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
+- **Frontend — KML plan links (DEVOCS-221, branch `feature/DEVOCS-221-kml-links`, in progress):**
+  a line under the Acquisitions filter bar (both globe routes) links to the ESA KML file per satellite
+  for the selected day (newest file per satellite, satellite order; S3/S5P show a notice).
+  Helpers in `src/features/acquisitions/plan-filter.ts` (`planFilesForDay`, `newestPerSatellite`,
+  `sortBySatelliteOrder`, `planFileLabelDates`, with tests).
+  **Mock data:** `plan-mock-data.ts` is imported in both `page.tsx` files — this branch must not be
+  merged into develop as is.
+  **Wiring to the real endpoint (next step):** call `GET /acquisition-plan/` for the selected day
+  (`date_to` must be after `date_from`; filters on observation start; max 31 days; page with
+  `offset`/`limit`). Skip plans with `file_name` null (collected before the maas-collector
+  `feature/simplehttp-links-report-name` fix reaches OER). Group by `file_name`:
+  `satellite_unit` → `satellite`, `file_url` → `url`, `valid_from`/`valid_to` → `validFrom`/`validTo`,
+  latest `ingestion_time` in the group → `firstSeen`; drop `lastSeen` from `PlanFile`. Then delete
+  `plan-mock-data.ts` and its imports and regenerate `api/openapi.json`.
+  `ingestion_time` is the last write: when a newer file repeats a datatake, the plan is rewritten
+  with the newer file's name and time (Conor, 2026-12-14), so "newest = latest ingestion_time" holds.
+  **Check once deployed:** datetimes end in `Z`/`+00:00`; a `file_url` really opens the KML;
+  duplicate datatakes remain until the clean-up job is scheduled on OER.
+  **Status 2026-12-14:** fields are on develop (4205213), not yet on OER (backend `sha-4f1f57f`).
+  The backend is not reachable from the browser on staging (`/sentiboard/backend/` returns Flask's
+  404); test from the Swarm node: `curl http://127.0.0.1/sentiboard/backend/acquisition-plan/...`.
+  **Open questions for ESA** (with the detailed proposal): latest file only or all; links for past
+  days (old files move to the archive); S3/S5P wording; direct download vs link to the ESA page;
+  the page only allows the last 15 days, never future ones.
 - **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after the
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA
