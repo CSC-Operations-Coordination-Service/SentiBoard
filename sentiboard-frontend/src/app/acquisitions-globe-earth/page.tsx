@@ -12,6 +12,7 @@ import { SEO, ACQ_HERO_IMG, ACQ_TITLE, ACQ_SUBTITLE, AcquisitionsDescription } f
 import AcquisitionsGlobe from "@/features/acquisitions/AcquisitionsGlobe";
 import AcquisitionsSkeleton from "@/features/acquisitions/AcquisitionsSkeleton";
 import { COPERNICUS_STATIONS } from "@/features/acquisitions/stations";
+import { mockPlanFiles } from "@/features/acquisitions/plan-mock-data";
 
 // Not ported yet (docs/memory/HANDOFF.md). ROUTES.acquisitionsEarth.ported = false.
 export const metadata: Metadata = {
@@ -62,11 +63,12 @@ async function AcquisitionsContent({
         notice={notice}
         dayKey={dayKey}
         todayKey={todayKey}
+        planFiles={mockPlanFiles(todayKey)}
       />
     );
   }
   const data = adaptAcquisitions(result, nowMs);
-  return <AcquisitionsGlobe look="imagery" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} />;
+  return <AcquisitionsGlobe look="imagery" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} planFiles={mockPlanFiles(todayKey)} />;
 }
 
 export default function Page(props: PageProps<"/acquisitions-globe-earth">) {

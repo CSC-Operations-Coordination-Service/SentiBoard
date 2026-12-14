@@ -15,6 +15,7 @@ import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
 import { compareDatatakes, pickArrivalView, pickViewForSatellite } from "./defaults";
 import { acqDayRange } from "./acq-day-range";
+import type { PlanFile } from "./plan-filter";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import SpaceBackdrop from "@/components/SpaceBackdrop";
@@ -191,6 +192,7 @@ export default function AcquisitionsGlobe({
   notice?: string;
   dayKey: string;
   todayKey: string;
+  planFiles: PlanFile[];
 }) {
   // Modifier key: "Ctrl" on server and by default; "⌘" on Mac clients (no hydration mismatch).
   const modKey = useSyncExternalStore(

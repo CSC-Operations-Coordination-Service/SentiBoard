@@ -5,7 +5,7 @@
 export interface PlanFile {
   /** Satellite unit code, e.g. "S1A". Matches entries in ALL_SATELLITES (src/lib/missions.ts). */
   satellite: string;
-  /** Original file name as published by ESA, e.g. "S1A_AcquisitionPlan_20261112_20261202.kml". */
+  /** Original file name as published by ESA. */
   fileName: string;
   /** ESA direct-download URL for the KML file. */
   url: string;
