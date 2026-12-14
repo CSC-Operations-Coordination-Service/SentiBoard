@@ -84,6 +84,16 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   **Open questions for ESA** (with the detailed proposal): latest file only or all; links for past
   days (old files move to the archive); S3/S5P wording; direct download vs link to the ESA page;
   the page only allows the last 15 days, never future ones.
+- **Frontend — planned swaths on the globe (not started, frontend owner):** read `GET /acquisition-plan/?date_from&date_to&satellite`
+  for the real planned swaths. Match a plan to its `/datatake/` entry by
+  `id == "<satellite_unit>-<datatake_id>"`. Footprint longitudes may go past ±180 where a swath
+  crosses the dateline (on purpose: the ring never wraps the globe). Regenerate
+  `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy
+  `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
+- **Plan file fields for DEVOCS-221 (on `develop`, not yet deployed on OER):**
+  each plan carries `file_name`, `file_url`, `valid_from`, `valid_to` (from `reportName`) and
+  `ingestion_time`. The file fields are null where `reportName` is still the page URL, i.e. plans
+  collected before the maas-collector `feature/simplehttp-links-report-name` fix reaches OER.
 - **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after the
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA

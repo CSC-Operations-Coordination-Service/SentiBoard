@@ -114,6 +114,18 @@ class AcquisitionPlan(BaseModel):
     absolute_orbit: Optional[int] = None
     relative_orbit: Optional[int] = None
     footprint: Optional[Footprint] = None
+    file_name: Optional[str] = Field(
+        None, description='The ESA plan KML file this plan comes from, e.g. '
+        '"s1c_mp_user_20261205t160000_20261219t180000", "s2a_mp_acq__kml_20261211t120000_20261229t150000". '
+        'Null for plans collected before the collector stored file names.'
+    )
+    file_url: Optional[str] = None
+    valid_from: Optional[datetime] = Field(None, description="The file's period, from its name (UTC).")
+    valid_to: Optional[datetime] = None
+    ingestion_time: Optional[datetime] = Field(
+        None, description="When the collector last wrote this plan: of several files covering a "
+        "day, the newest is the one with the latest ingestion time."
+    )
 
 
 class SatelliteOrbit(BaseModel):
