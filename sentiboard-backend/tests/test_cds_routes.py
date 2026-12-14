@@ -83,6 +83,8 @@ class FakePlanRepository:
             "satellite_unit": "S1C", "datatake_id": "85001", "mode": "EW",
             "observation_time_start": "2026-11-16T01:30:00Z", "absolute_orbit": 5123,
             "footprint": {"type": "polygon", "coordinates": [[[179, 80], [185, 80], [185, 82], [179, 80]]]},
+            "reportName": "s1c_mp_user_20261112t160000_20261126t180000",
+            "ingestionTime": "2026-11-12T17:05:00Z",
         })]
 
 
@@ -280,6 +282,12 @@ def test_list_acquisition_plans(client):
     assert plan["footprint"] == {
         "type": "Polygon", "coordinates": [[[179, 80], [185, 80], [185, 82], [179, 80]]],
     }
+    assert plan["file_url"] == (
+        "https://sentinels.copernicus.eu/documents/d/sentinel/s1c_mp_user_20261112t160000_20261126t180000"
+    )
+    assert (plan["valid_from"], plan["valid_to"], plan["ingestion_time"]) == (
+        "2026-11-12T16:00:00Z", "2026-11-26T18:00:00Z", "2026-11-12T17:05:00Z"
+    )
     assert fake.calls == [(
         datetime(2026, 11, 16, tzinfo=timezone.utc), datetime(2026, 11, 18, tzinfo=timezone.utc),
         "S1C", 5, 100,
@@ -292,3 +300,12 @@ def test_list_acquisition_plans_rejects_a_wide_window(client):
         "/acquisition-plan/", params={"date_from": "2026-10-01", "date_to": "2026-11-18"}
     )
     assert response.status_code == 422
+
+
+def test_plan_file_fields_for_s2_and_for_an_old_page_url_report_name():
+    s2 = plan_from_document("f2", {"reportName": "s2a_mp_acq__kml_20261211t120000_20261229t150000"})
+    assert (s2.valid_from, s2.valid_to) == (
+        datetime(2026, 12, 11, 12, tzinfo=timezone.utc), datetime(2026, 12, 29, 15, tzinfo=timezone.utc)
+    )
+    old = plan_from_document("f3", {"reportName": "https://sentinels.copernicus.eu/copernicus/sentinel-1/acquisition-plans"})
+    assert (old.file_name, old.file_url, old.valid_from) == (None, None, None)
