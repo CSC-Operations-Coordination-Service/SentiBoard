@@ -78,9 +78,16 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   with the newer file's name and time (Conor, 2026-12-14), so "newest = latest ingestion_time" holds.
   **Check once deployed:** datetimes end in `Z`/`+00:00`; a `file_url` really opens the KML;
   duplicate datatakes remain until the clean-up job is scheduled on OER.
-  **Status 2026-12-14:** fields are on develop (4205213), not yet on OER (backend `sha-4f1f57f`).
-  The backend is not reachable from the browser on staging (`/sentiboard/backend/` returns Flask's
-  404); test from the Swarm node: `curl http://127.0.0.1/sentiboard/backend/acquisition-plan/...`.
+  **Status 2026-12-14 (Commit 6):** wired with real data via `getPlanFiles(dayKey, todayKey)` in
+  `data.ts`. When the backend returns ≥ 1 file, `planFilesSample: false`. When it returns zero
+  files or throws, falls back to `mockPlanFiles(todayKey)` with `planFilesSample: true`; the KML
+  bar then shows "(sample data)" after the prefix. The backend (`sha-4205213`) is not yet on OER —
+  locally the sample path is always taken.
+  **Once OER shows real files:** confirm datetimes end in `Z`/`+00:00`, file URLs open KML
+  downloads, and the bar shows no "(sample data)". Then: delete `plan-mock-data.ts`, remove its
+  import from `data.ts`, simplify `getPlanFiles` to never return `sample: true`, remove the
+  `planFilesSample` prop and its JSX. Re-run lint/type-check/tests/build, re-verify on OER, then
+  the branch is mergeable.
   **Open questions for ESA** (with the detailed proposal): latest file only or all; links for past
   days (old files move to the archive); S3/S5P wording; direct download vs link to the ESA page;
   the page only allows the last 15 days, never future ones.
