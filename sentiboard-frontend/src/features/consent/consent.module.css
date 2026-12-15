@@ -1,0 +1,163 @@
+/* Cookie consent banner — styles match the mock-up (.cc).
+   Always dark (fixed bottom bar independent of theme), so values are literals where
+   tokens would vary between themes. */
+
+.cc {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9000;
+  background: rgba(8, 11, 16, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(0, 229, 255, 0.35);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-sans);
+  transform: translateY(110%);
+  transition: transform 0.35s ease;
+}
+
+/* Cyan glow line on the left of the top border */
+.cc::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  height: 1px;
+  width: 220px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.ccShow {
+  transform: none;
+}
+
+.ccIn {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.ccIco {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  color: var(--accent);
+}
+
+.ccIco svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ccMsg {
+  flex: 1;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ccLink {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(0, 229, 255, 0.4);
+}
+
+.ccLink:hover {
+  border-bottom-color: var(--accent);
+}
+
+.ccBtns {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 12px;
+}
+
+.ccBtn {
+  appearance: none;
+  height: 40px;
+  padding: 0 20px;
+  font: 700 11px/1 var(--font-sans);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.ccBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.primary {
+  background: var(--accent);
+  color: #03141a;
+  border: 1px solid var(--accent);
+}
+
+.primary:hover {
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.ghost:hover {
+  border-color: #fff;
+}
+
+/* Mobile ≤ 860 px: wrap, icon hidden, buttons share full width */
+@media (max-width: 860px) {
+  .ccIn {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .ccIco {
+    display: none;
+  }
+
+  .ccBtns {
+    width: 100%;
+  }
+
+  .ccBtn {
+    flex: 1;
+  }
+}
+
+/* Very narrow screens (≤ 399 px): stack buttons vertically so neither is clipped. */
+@media (max-width: 399px) {
+  .ccBtns {
+    flex-direction: column;
+  }
+  .ccBtn {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc {
+    transition: none;
+  }
+
+  .ccBtn {
+    transition: none;
+  }
+}
