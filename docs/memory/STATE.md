@@ -20,15 +20,7 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
   - Legacy `/index.html` and `/index` redirect there with 308.
 - Remaining pages (acquisitions ×2) are
   "coming soon" placeholders (noindex, not in the sitemap).
-- **Legal pages and cookie consent:** `/terms-conditions` and `/cookie-notice` are ported; their
-  text comes from JSON files in `src/features/legal/content/` (approved text, rendered by
-  `LegalContent.tsx`). Legacy `/terms-conditions.html` and `/cookie-notice.html` redirect there
-  (308). The consent choice is stored in localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`,
-  same as the legacy app) via `src/lib/consent.ts`. Matomo (`src/lib/matomo.ts`) loads with
-  `requireConsent`, only when `NEXT_PUBLIC_MATOMO_URL` and `NEXT_PUBLIC_MATOMO_SITE_ID` are set at
-  build time; `MatomoPageTracker` tracks client-side navigation. `CookieBanner` and `OptOutWidget`
-  stay in sync through the window event `"cookie-consent-change"`. Layout is temporary until the
-  mock-up.
+- **Legal pages and cookie consent (DEVOCS-311, 2026-12-15, branch `feature/DEVOCS-311-missing-legal-pages`):** `/terms-conditions` and `/cookie-notice` ported and styled after the DEVOCS-311 mock-ups. Text from approved JSON files in `src/features/legal/content/`, rendered by `LegalSections.tsx` (section cards with anchors) and `LegalToc.tsx` (sticky TOC). `CookieBanner` and `OptOutWidget` in `src/features/consent/`; consent stored in localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) via `src/lib/consent.ts`; `CookieBanner` and `OptOutWidget` stay in sync through `"cookie-consent-change"`. Chat button sits above the banner at all widths. Matomo (`src/lib/matomo.ts`) loads with `requireConsent`, only when `NEXT_PUBLIC_MATOMO_URL` and `NEXT_PUBLIC_MATOMO_SITE_ID` are set at build time; `MatomoPageTracker` tracks client-side navigation. 308 redirects from `.html` URLs. Footer legal links via `FooterLegalLinks.tsx`. Verified: ESLint, tsc, 819/819 tests, build, and browser check on a `BASE_PATH=/sentiboard/frontend` standalone build.
 - **Acquisitions — Slice 2 done (Session 2, 2026-11-09, branch `feature/DEVOCS-219-acquisitions`):**
   Globe engine: `ThreeEarth.tsx` (paused prop + forceContextLoss), `dayNightEarth.ts`,
   `stylizedEarth.ts`, `land.ts`, `AcquisitionsGlobe.tsx` (both looks, zoom controls, drag/wheel/key
