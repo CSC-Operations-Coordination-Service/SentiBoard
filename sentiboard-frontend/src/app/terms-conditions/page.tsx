@@ -15,10 +15,12 @@ const TERMS_HERO_IMG = asset("/assets/img/modules/terms-conditions.jpg");
 
 export const metadata: Metadata = {
   title: `${ROUTES.terms.title} — ${SITE_NAME}`,
+  description: strings.strings.termsHeroSubtitle,
   alternates: { canonical: ROUTES.terms.path },
   openGraph: {
     siteName: SITE_NAME,
     title: `${ROUTES.terms.title} — ${SITE_NAME}`,
+    description: strings.strings.termsHeroSubtitle,
     type: "website",
     url: ROUTES.terms.path,
     locale: "en_GB",
@@ -28,6 +30,7 @@ export const metadata: Metadata = {
     site: "@sentinelonline_",
     creator: "@sentinelonline_",
     title: `${ROUTES.terms.title} — ${SITE_NAME}`,
+    description: strings.strings.termsHeroSubtitle,
   },
 };
 

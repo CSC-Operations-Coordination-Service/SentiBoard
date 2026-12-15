@@ -18,7 +18,10 @@ const COOKIE_HERO_IMG = asset("/assets/img/modules/cookie-notice.jpg");
 const COOKIE_LINK_RULES: LinkRule[] = [
   { match: "contact us", href: "#contact" },
   { match: "Opt-out", href: "#control" },
-  { match: "dpo@esa.int", href: "mailto:dpo@esa.int?cc=sentiboard@coordination-service.eu" },
+  {
+    match: "dpo@esa.int",
+    href: "mailto:dpo@esa.int?cc=sentiboard@coordination-service.eu",
+  },
 ];
 
 const TOC_GROUPS = [
@@ -34,10 +37,12 @@ const TOC_META = {
 
 export const metadata: Metadata = {
   title: `${ROUTES.cookies.title} — ${SITE_NAME}`,
+  description: strings.strings.cookieHeroSubtitle,
   alternates: { canonical: ROUTES.cookies.path },
   openGraph: {
     siteName: SITE_NAME,
     title: `${ROUTES.cookies.title} — ${SITE_NAME}`,
+    description: strings.strings.cookieHeroSubtitle,
     type: "website",
     url: ROUTES.cookies.path,
     locale: "en_GB",
@@ -47,6 +52,7 @@ export const metadata: Metadata = {
     site: "@sentinelonline_",
     creator: "@sentinelonline_",
     title: `${ROUTES.cookies.title} — ${SITE_NAME}`,
+    description: strings.strings.cookieHeroSubtitle,
   },
 };
 
@@ -75,7 +81,9 @@ export default function CookieNoticePage() {
                   <h2>{strings.strings.tocHeading}</h2>
                   <ol>
                     {content.sections.map((sec) => {
-                      const group = TOC_GROUPS.find((g) => g.beforeId === sec.id);
+                      const group = TOC_GROUPS.find(
+                        (g) => g.beforeId === sec.id,
+                      );
                       return (
                         <Fragment key={sec.id}>
                           {group && <li className={ls.grp}>{group.label}</li>}
