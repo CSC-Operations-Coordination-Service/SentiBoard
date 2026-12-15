@@ -138,6 +138,9 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
   `/sentiboard/backend/acquisition-plan/` with plans and footprints (Traefik `ingress_traefik`, port
   80, PathPrefix `/sentiboard/backend`; from a Swarm node call `127.0.0.1`, `localhost` resolves to
   `::1` and hangs).
+- **Places (2026-12-03, DEVOCS-287 branch):** `senti-geo-place` (countries and cities from Natural
+  Earth, `geometry` geo_shape) loaded by `load_geo_places.py`; lets a search intersect the plan
+  footprints with a country or city by id (`indexed_shape`). Local only so far. 132/132 tests.
 
 ## Memory tooling
 
