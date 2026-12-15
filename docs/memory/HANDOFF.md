@@ -843,8 +843,6 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
 
 ## Legal pages and cookie consent — open points (DEVOCS-311, 2026-12-15)
 
-- **No meta descriptions.** Both pages have none (the legacy pages had none). Waiting for wording
-  from the content owner.
 - **Content wording questions for the content owner (Giulia):** the Terms text refers to "ESA's
   Sentinel Online website" (once "ESA's Earth Online website") instead of SentiBoard; the Cookie
   Notice starts with an "ESA Privacy Notice" section; on the cookie page the status box now comes
@@ -854,9 +852,9 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
   accepts is recorded (with `requireConsent` it may not be sent).
 - **Confirm Matomo is enabled only in production.** `NEXT_PUBLIC_MATOMO_URL` and
   `NEXT_PUBLIC_MATOMO_SITE_ID` are build-time values; if confirmed, they stay unset for staging builds.
-- **Page hero height reduction not done.** Reducing the hero height was tried and reverted on this
-  branch: it caused the KPI row to overlap the hero Description button, and the gap size differed
-  per page. Needs a separate ticket with a design decision.
+- **Page hero height reduced on all pages** (≈410–460px at 1920, was 750). The title block is now
+  in normal flow (PageHeader place() removed); gap between the Description button and the content
+  ≈60px (48–76 measured). Reviewers should check every page, not only the legal ones.
   Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
   events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
   ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.
