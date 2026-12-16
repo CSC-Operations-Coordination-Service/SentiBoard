@@ -27,6 +27,7 @@
             "refresh_interval": 1440,
             "routing_key": "",
             "journal_index": "senti-collector-journal",
+            "force_update": true,
             "model": "AcquisitionPlanFootprint",
             "id_field": ["satellite_unit", "datatake_id"],
             "extractor": {
@@ -62,6 +63,7 @@
             "refresh_interval": 1440,
             "routing_key": "",
             "journal_index": "senti-collector-journal",
+            "force_update": true,
             "model": "AcquisitionPlanFootprint",
             "id_field": ["satellite_unit", "datatake_id"],
             "extractor": {
