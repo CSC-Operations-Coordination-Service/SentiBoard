@@ -50,7 +50,7 @@ async function AcquisitionsContent({
   const params = await searchParams;
   const dayKey = resolveAcqDay(reader(params)("day"), todayKey);
   const result = await getAcquisitions(dayKey);
-  const { files: planFiles, sample: planFilesSample } = await getPlanFiles(dayKey, todayKey);
+  const planFiles = await getPlanFiles(dayKey);
   if (!result.ok) {
     const notice = result.kind === "unreachable"
       ? "Backend unreachable — acquisition data could not be loaded."
@@ -64,12 +64,11 @@ async function AcquisitionsContent({
         dayKey={dayKey}
         todayKey={todayKey}
         planFiles={planFiles}
-        planFilesSample={planFilesSample}
       />
     );
   }
   const data = adaptAcquisitions(result, nowMs);
-  return <AcquisitionsGlobe look="imagery" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} planFiles={planFiles} planFilesSample={planFilesSample} />;
+  return <AcquisitionsGlobe look="imagery" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} planFiles={planFiles} />;
 }
 
 export default function Page(props: PageProps<"/acquisitions-globe-earth">) {

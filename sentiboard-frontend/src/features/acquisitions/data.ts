@@ -15,7 +15,6 @@ import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import { buildDatatakes, type ApiAcquisitionPass, type RawAcqDatatake } from "./adapter";
 import { planFilesFromPlans, type PlanFile } from "./plan-filter";
-import { mockPlanFiles } from "./plan-mock-data";
 import { COPERNICUS_STATIONS } from "./stations";
 import type { Station } from "./types";
 
@@ -96,17 +95,12 @@ async function loadPlanFiles(dayKey: string): Promise<PlanFile[]> {
   return planFilesFromPlans(items);
 }
 
-/** ESA acquisition plan files for `dayKey`, or `mockPlanFiles(todayKey)` as a visible fallback.
- *  `sample: true` when the fallback is used. Never throws. */
-export async function getPlanFiles(
-  dayKey: string,
-  todayKey: string,
-): Promise<{ files: PlanFile[]; sample: boolean }> {
+/** ESA acquisition plan files for `dayKey`; empty when the call fails. Never throws. */
+export async function getPlanFiles(dayKey: string): Promise<PlanFile[]> {
   try {
-    const files = await loadPlanFiles(dayKey);
-    if (files.length > 0) return { files, sample: false };
+    return await loadPlanFiles(dayKey);
   } catch (err) {
-    log.warn("could not load plan files, using sample data", { err });
+    log.warn("could not load plan files", { err });
+    return [];
   }
-  return { files: mockPlanFiles(todayKey), sample: true };
 }

@@ -186,7 +186,6 @@ export default function AcquisitionsGlobe({
   dayKey,
   todayKey,
   planFiles,
-  planFilesSample = false,
 }: {
   look: GlobeLook;
   nowMs: number;
@@ -196,8 +195,6 @@ export default function AcquisitionsGlobe({
   dayKey: string;
   todayKey: string;
   planFiles: PlanFile[];
-  /** When true, planFiles is mock/sample data; shown as "(sample data)" after the KML prefix. */
-  planFilesSample?: boolean;
 }) {
   // Modifier key: "Ctrl" on server and by default; "⌘" on Mac clients (no hydration mismatch).
   const modKey = useSyncExternalStore(
@@ -1544,7 +1541,6 @@ export default function AcquisitionsGlobe({
         <div className={s.kmlBar} data-testid="kml-bar">
           <span className={s.kmlPrefix}>
             {activePlans.length === 1 ? "ESA acquisition plan (KML):" : "ESA acquisition plans (KML):"}
-            {planFilesSample && " (sample data)"}
           </span>
           {activePlans.map((plan) => {
             const { from, to } = planFileLabelDates(plan);
