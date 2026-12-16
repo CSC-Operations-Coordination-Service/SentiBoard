@@ -781,8 +781,9 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
 - `/news` uses `src/components/Pager.tsx` (server `<Link>` prev/next); DA keeps its own pager in
   `Explorer.tsx` with different behaviour; `pager.module.css` mirrored from DA's CSS and adapted
   (small duplication accepted); CSS `composes` across modules rejected — see DECISIONS.md 2026-11-26.
-- Events `events.module.css` `.headArt + .page` rules (~2670–2693) are inert (noscript between
-  them in page.tsx) and left in place on purpose — see DECISIONS.md 2026-11-26.
+- Events `events.module.css` `.headArt ~ .page` rules (~2670–2693): were inert (noscript between
+  them in page.tsx); since DEVOCS-311 (2026-12-16) the selector is `~`, so they apply — see
+  DECISIONS.md 2026-11-26.
   Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → fca9920):
 - Default selection on arrival: first satellite (ALL_SATELLITES order), today or latest
   day with data, first datatake auto-selected; replaceState (no Back trap) (f432e7b).
@@ -841,17 +842,15 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
   together. Needs design OK; separate ticket.
 - **Earth band on Home:** check the mock-up first; may be optional.
 
-## Legal pages and cookie consent — open points (DEVOCS-311, 2026-12-15)
+## Legal pages and cookie consent — open points (DEVOCS-311, 2026-12-16)
 
-- **Content wording questions for the content owner (Giulia):** the Terms text refers to "ESA's
-  Sentinel Online website" (once "ESA's Earth Online website") instead of SentiBoard; the Cookie
-  Notice starts with an "ESA Privacy Notice" section; on the cookie page the status box now comes
-  after "You can easily change this decision below:".
-- **Matomo `requireConsent` approach** is PENDING team confirmation (DECISIONS.md, 2026-12-11).
-  To verify on staging with a real Matomo: whether the page view of the page where the visitor
-  accepts is recorded (with `requireConsent` it may not be sent).
-- **Confirm Matomo is enabled only in production.** `NEXT_PUBLIC_MATOMO_URL` and
-  `NEXT_PUBLIC_MATOMO_SITE_ID` are build-time values; if confirmed, they stay unset for staging builds.
+- **Content wording (asked Giulia 2026-12-16, waiting for reply):** the Terms text refers to
+  "ESA's Sentinel Online website" (once "ESA's Earth Online website") instead of SentiBoard.
+  If the wording changes, only `src/features/legal/content/terms-conditions.content.json` needs updating.
+- **Matomo:** Anthony will deploy Matomo (set NEXT_PUBLIC_MATOMO_URL and NEXT_PUBLIC_MATOMO_SITE_ID
+  at build time). He is checking with Salvatore whether Matomo stays or a cookieless monitoring option
+  is used. Consent behaviour still PENDING (see DECISIONS.md 2026-12-11): the new code only tracks
+  after Accept, while the legacy app tracked every visitor. Until deployed, the code is inactive.
 - **Page hero height reduced on all pages** (≈410–460px at 1920, was 750). The title block is now
   in normal flow (PageHeader place() removed); gap between the Description button and the content
   ≈60px (48–76 measured). Reviewers should check every page, not only the legal ones.
