@@ -1086,7 +1086,7 @@ Status: proposed, not yet confirmed by the team. This changes legacy behaviour (
   `rememberConsentGiven`.
 - When no choice is stored yet, the opt-out widget on `/cookie-notice` shows "Opted out" (nothing
   is tracked) and the banner stays visible until a choice is made.
-- Matomo is not loaded at all when `NEXT_PUBLIC_MATOMO_URL` or `NEXT_PUBLIC_MATOMO_SITE_ID` is
+- Matomo is not loaded at all when `MATOMO_URL` or `MATOMO_SITE_ID` is
   not set at build time.
 - The legacy localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) is kept, so existing
   choices still apply.

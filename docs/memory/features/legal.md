@@ -7,6 +7,7 @@ Content rendered from approved JSON files in `src/features/legal/content/` by `L
 (section cards with anchors) and `LegalToc.tsx` (sticky table of contents). Text was not rewritten.
 
 Code:
+
 - `sentiboard-frontend/src/app/terms-conditions/page.tsx`
 - `sentiboard-frontend/src/app/cookie-notice/page.tsx`
 - `sentiboard-frontend/src/features/legal/` — `LegalSections.tsx`, `LegalToc.tsx`,
@@ -19,8 +20,8 @@ Cookie consent: stored in localStorage key `"cookie-consent"` (`"accepted"`/`"re
 the legacy app) via `src/lib/consent.ts`. `CookieBanner` and `OptOutWidget` stay in sync through
 the window event `"cookie-consent-change"`. The chat button sits above the banner at all widths.
 
-Matomo: `src/lib/matomo.ts` loads with `requireConsent`; active only when `NEXT_PUBLIC_MATOMO_URL`
-and `NEXT_PUBLIC_MATOMO_SITE_ID` are set at build time. `MatomoPageTracker` tracks client-side
+Matomo: `src/lib/matomo.ts` loads with `requireConsent`; active only when `MATOMO_URL`
+and `MATOMO_SITE_ID` are set at build time. `MatomoPageTracker` tracks client-side
 navigation. The `requireConsent` approach is PENDING team confirmation (see DECISIONS.md).
 
 308 redirects: `/terms-conditions.html` → `/terms-conditions`, `/cookie-notice.html` →
