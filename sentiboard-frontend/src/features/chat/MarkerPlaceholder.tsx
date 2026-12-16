@@ -9,7 +9,7 @@ const KIND_LABEL: Record<NonDirectMarker["kind"], string> = {
   tabular: "Table",
   "temporal-plot": "Time series plot",
   "count-histogram": "Count histogram",
-  "kpi-artifact": "KPI",
+  "gauge-data": "Gauge",
 };
 
 // User-facing noun for each known tag that can produce an invalid-marker segment.

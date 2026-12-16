@@ -1,5 +1,6 @@
 import type { Segment, WidgetMarker, LinkAction } from "./types";
 import { findMarkerCandidates, parseAttributes } from "./marker-syntax";
+import { isDataId } from "./data-id";
 import { logger } from "@/lib/log";
 
 const log = logger("chat");
@@ -26,21 +27,6 @@ export function escapeMarkdown(text: string): string {
 // See DECISIONS.md 2026-11-13.
 export const TEXT_ATTR_MAX_LEN = 200;
 
-const DATA_ID_RE = /^artifact_[A-Za-z0-9]+$/; // case-sensitive per the guide
-const COLUMN_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-
-function isDataId(v: string): boolean {
-  return DATA_ID_RE.test(v);
-}
-
-function isColumn(v: string): boolean {
-  return COLUMN_RE.test(v);
-}
-
-function isSortOrder(v: string): v is "asc" | "desc" {
-  return v === "asc" || v === "desc";
-}
-
 function isKpiColor(
   v: string,
 ): v is "green" | "orange" | "red" | "blue" | "gray" {
@@ -64,17 +50,14 @@ function opt(attrs: Map<string, string>, name: string): string | undefined {
   return attrs.get(name);
 }
 
-// Allowed attribute sets per tag form.
-const ALLOWED_TABULAR = new Set(["data_id", "title", "sort_column", "sort_order"]);
+// Allowed attribute sets per tag form (contract v4: drawing config comes from /chat/data).
+const ALLOWED_TABULAR = new Set(["data_id", "title"]);
 const ALLOWED_TEMPORAL_PLOT = new Set([
-  "data_id", "date_column", "numeric_column", "categorical_column",
-  "title", "event_data_id", "context_event_data_id",
+  "data_id", "title", "event_data_id", "context_event_data_id",
 ]);
-const ALLOWED_COUNT_HISTOGRAM = new Set([
-  "data_id", "count_column", "date_column", "category_column", "title",
-]);
+const ALLOWED_COUNT_HISTOGRAM = new Set(["data_id", "title"]);
+const ALLOWED_GAUGE_DATA = new Set(["data_id", "title"]);
 const ALLOWED_KPI_BROAD = new Set(["data_id", "title", "label", "value", "color", "delta"]);
-const ALLOWED_KPI_ARTIFACT = new Set(["data_id", "title"]);
 const ALLOWED_KPI_DIRECT = new Set(["label", "value", "color", "delta"]);
 const ALLOWED_GAUGE_DIRECT = new Set(["label", "value", "color", "delta"]);
 
@@ -84,23 +67,17 @@ function requiredMissing(tagName: string, attrs: Map<string, string>): string[] 
   const absent: string[] = [];
   const check = (name: string) => { if (!attrs.get(name)) absent.push(name); };
   switch (tagName) {
-    case "tabular": check("data_id"); break;
-    case "temporal-plot": check("data_id"); check("date_column"); check("numeric_column"); break;
+    case "tabular":
+    case "temporal-plot":
     case "count-histogram":
-      check("data_id"); check("count_column");
-      if (!attrs.get("date_column") && !attrs.get("category_column"))
-        absent.push("date_column", "category_column");
+    case "gauge":
+      check("data_id");
       break;
     case "kpi": {
       if (!attrs.get("data_id")) {
         if (!attrs.get("label")) absent.push("label");
         if (!attrs.get("value")) absent.push("value");
       }
-      break;
-    }
-    case "gauge": {
-      if (!attrs.get("label")) absent.push("label");
-      if (!attrs.get("value")) absent.push("value");
       break;
     }
   }
@@ -122,29 +99,13 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
       if (!data_id || !isDataId(data_id)) return null;
       const title = opt(attrs, "title");
       if (title !== undefined && !isTextAttr(title)) return null;
-      const sort_column = opt(attrs, "sort_column");
-      if (sort_column !== undefined && !isColumn(sort_column)) return null;
-      const sort_order = opt(attrs, "sort_order");
-      if (sort_order !== undefined && !isSortOrder(sort_order)) return null;
-      return {
-        kind: "tabular",
-        data_id,
-        ...(title !== undefined && { title }),
-        ...(sort_column !== undefined && { sort_column }),
-        ...(sort_order !== undefined && { sort_order }),
-      };
+      return { kind: "tabular", data_id, ...(title !== undefined && { title }) };
     }
 
     case "temporal-plot": {
       if (hasUnknownAttrs(attrs, ALLOWED_TEMPORAL_PLOT)) return null;
       const data_id = req(attrs, "data_id");
       if (!data_id || !isDataId(data_id)) return null;
-      const date_column = req(attrs, "date_column");
-      if (!date_column || !isColumn(date_column)) return null;
-      const numeric_column = req(attrs, "numeric_column");
-      if (!numeric_column || !isColumn(numeric_column)) return null;
-      const categorical_column = opt(attrs, "categorical_column");
-      if (categorical_column !== undefined && !isColumn(categorical_column)) return null;
       const title = opt(attrs, "title");
       if (title !== undefined && !isTextAttr(title)) return null;
       const event_data_id = opt(attrs, "event_data_id");
@@ -154,9 +115,6 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
       return {
         kind: "temporal-plot",
         data_id,
-        date_column,
-        numeric_column,
-        ...(categorical_column !== undefined && { categorical_column }),
         ...(title !== undefined && { title }),
         ...(event_data_id !== undefined && { event_data_id }),
         ...(context_event_data_id !== undefined && { context_event_data_id }),
@@ -167,50 +125,23 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
       if (hasUnknownAttrs(attrs, ALLOWED_COUNT_HISTOGRAM)) return null;
       const data_id = req(attrs, "data_id");
       if (!data_id || !isDataId(data_id)) return null;
-      const count_column = req(attrs, "count_column");
-      if (!count_column || !isColumn(count_column)) return null;
-      const date_column = opt(attrs, "date_column");
-      if (date_column !== undefined && !isColumn(date_column)) return null;
-      const category_column = opt(attrs, "category_column");
-      if (category_column !== undefined && !isColumn(category_column)) return null;
-      // At least one of date_column or category_column is required.
-      if (date_column === undefined && category_column === undefined) return null;
       const title = opt(attrs, "title");
       if (title !== undefined && !isTextAttr(title)) return null;
-      return {
-        kind: "count-histogram",
-        data_id,
-        count_column,
-        ...(date_column !== undefined && { date_column }),
-        ...(category_column !== undefined && { category_column }),
-        ...(title !== undefined && { title }),
-      };
+      return { kind: "count-histogram", data_id, ...(title !== undefined && { title }) };
     }
 
     case "kpi": {
-      // Reject any truly unknown attribute before distinguishing forms.
       if (hasUnknownAttrs(attrs, ALLOWED_KPI_BROAD)) return null;
       const hasDataId = attrs.has("data_id");
       const hasLabel = attrs.has("label");
       const hasValue = attrs.has("value");
-      // Mixed forms are malformed.
       if (hasDataId && (hasLabel || hasValue)) return null;
 
-      if (hasDataId) {
-        // Artifact-backed KPI.
-        if (hasUnknownAttrs(attrs, ALLOWED_KPI_ARTIFACT)) return null;
-        const data_id = req(attrs, "data_id");
-        if (!data_id || !isDataId(data_id)) return null;
-        const title = opt(attrs, "title");
-        if (title !== undefined && !isTextAttr(title)) return null;
-        return {
-          kind: "kpi-artifact",
-          data_id,
-          ...(title !== undefined && { title }),
-        };
-      }
+      // kpi-artifact (<kpi data_id="…">) is deprecated in contract v4 (replaced by
+      // <gauge data_id="…">). Emit invalid-marker so a placeholder is shown.
+      if (hasDataId) return null;
 
-      // Direct KPI.
+      // Direct KPI: same form as <gauge label="…" value="…"> — keep for history compat.
       if (hasUnknownAttrs(attrs, ALLOWED_KPI_DIRECT)) return null;
       const label = req(attrs, "label");
       if (!label || !isTextAttr(label)) return null;
@@ -230,8 +161,19 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
     }
 
     case "gauge": {
-      // data_id is not in ALLOWED_GAUGE_DIRECT, so a gauge with data_id hits the
-      // hasUnknownAttrs check and returns null → invalid-marker placeholder.
+      const hasDataId = attrs.has("data_id");
+
+      if (hasDataId) {
+        // gauge-from-data: fetches its value(s) from /chat/data?view=gauge.
+        if (hasUnknownAttrs(attrs, ALLOWED_GAUGE_DATA)) return null;
+        const data_id = req(attrs, "data_id");
+        if (!data_id || !isDataId(data_id)) return null;
+        const title = opt(attrs, "title");
+        if (title !== undefined && !isTextAttr(title)) return null;
+        return { kind: "gauge-data", data_id, ...(title !== undefined && { title }) };
+      }
+
+      // Direct gauge: label + numeric value rendered immediately, no fetch.
       if (hasUnknownAttrs(attrs, ALLOWED_GAUGE_DIRECT)) return null;
       const label = req(attrs, "label");
       if (!label || !isTextAttr(label)) return null;

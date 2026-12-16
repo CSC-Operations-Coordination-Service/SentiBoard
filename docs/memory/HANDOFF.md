@@ -6,7 +6,9 @@ Open work and known issues, newest first. Completed history → [HANDOFF-archive
 
 **Contract:** `docs/design/chatbot-contract-v4.md` is the current one (partner's document of 15 Dec 2026; "v4" is our name, the document has no number). Previous: `chatbot-contract-v3.md` (9 Dec 2026). Both are local only (git-excluded).
 
-State: inline links (`<link ref="n"/>`) rendered; contract v3 request side complete. See [features/chatbot.md](features/chatbot.md).
+State: Slice 1 of v4 complete (2026-12-16): parser accepts `<TYPE data_id="…" />` markers; `getChatData` fetches `/chat/data/${dataId}?view=${view}`; adapters bridge `WidgetData` → existing `TabularPayload`. See [features/chatbot.md](features/chatbot.md).
+
+**`kpi-artifact` removed (v4):** parser now returns `invalid-marker` for `<kpi data_id="…"/>`. Partner should use `<gauge data_id="…"/>` instead. `KpiDirectMarker` (no data_id) still works.
 
 **Settings:** `CHATBOT_SEND_REQUEST_ID=false` (default); set `true` once SERCO deploys contract-v3 that accepts `request_id` on assistant messages. Staging returns 422 for it today.
 
@@ -27,7 +29,13 @@ State: inline links (`<link ref="n"/>`) rendered; contract v3 request side compl
 - **State not in URL not sent:** processors search text, acquisitions search box, events open day.
 - **Deployment:** chatbot has no auth; keep reachable only from the frontend's network. No rate limiting on the Server Action yet.
 - **Auth:** when OIDC lands (AGENTS.md §4), decide whether the assistant is public or signed-in only.
-- **Partner issue:** `temporal-plot` without required `date_column`/`numeric_column` renders "This chart couldn't be displayed." Raw marker in `__fixtures__/responses.ts` as `RES_LIVE_TEMPORAL_PLOT_MISSING_COLS`.
+- **Partner issue (v3, resolved in v4):** `temporal-plot` without required `date_column`/`numeric_column` now valid — columns come from `/chat/data` config. `RES_LIVE_TEMPORAL_PLOT_MISSING_COLS` kept as a valid v4 fixture.
+- **Open questions for Hector (v4 contract):**
+  - `shown_by_default`: not seen in staging data — is it present in production responses?
+  - `last_attached_ticket`: seen in fixture but not in contract doc — confirm field name and semantics.
+  - `expected`/`available` vs `expected_sensing`/`available_sensing`: which names does the backend use?
+  - Empty Datatake column in example Markdown table: intentional placeholder or a contract gap?
+  - `request_id` for data_id from an earlier answer: current decision is to use the `request_id` of the message that contains the marker — confirm this is correct.
 
 **Open questions:**
 

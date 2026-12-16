@@ -4,36 +4,42 @@
 
 // ---- Marker types (one per supported tag name) --------------------------------
 
+// Contract v4: sort_column / sort_order come from /chat/data config, not the marker text.
 export type TabularMarker = {
   kind: "tabular";
   data_id: string;
   title?: string;
-  sort_column?: string;
-  sort_order?: "asc" | "desc";
 };
 
+// Contract v4: date_column / numeric_column / categorical_column come from /chat/data config.
+// They are kept as optional so chart components can populate them from config after fetching.
 export type TemporalPlotMarker = {
   kind: "temporal-plot";
   data_id: string;
-  date_column: string;
-  numeric_column: string;
-  categorical_column?: string;
   title?: string;
   event_data_id?: string;
   context_event_data_id?: string;
+  // Populated from /chat/data config after fetch, not from the marker text:
+  date_column?: string;
+  numeric_column?: string;
+  categorical_column?: string;
 };
 
+// Contract v4: column names come from /chat/data config, not the marker text.
+// They are kept as optional so CountChart can populate them from config after fetching.
 export type CountHistogramMarker = {
   kind: "count-histogram";
   data_id: string;
-  count_column: string;
+  title?: string;
+  // Populated from /chat/data config after fetch, not from the marker text:
+  count_column?: string;
   date_column?: string;
   category_column?: string;
-  title?: string;
 };
 
-export type KpiArtifactMarker = {
-  kind: "kpi-artifact";
+// Contract v4: gauge with data_id fetches its percentage(s) from /chat/data?view=gauge.
+export type GaugeDataMarker = {
+  kind: "gauge-data";
   data_id: string;
   title?: string;
 };
@@ -46,11 +52,20 @@ export type KpiDirectMarker = {
   delta?: string;
 };
 
+// kpi-artifact (<kpi data_id="…">) was the v3 data-backed KPI form; it is now an
+// invalid-marker in the parser (the partner should use <gauge data_id="…"> instead).
+// The type is kept to avoid breaking old test references but is no longer in WidgetMarker.
+export type KpiArtifactMarker = {
+  kind: "kpi-artifact";
+  data_id: string;
+  title?: string;
+};
+
 export type WidgetMarker =
   | TabularMarker
   | TemporalPlotMarker
   | CountHistogramMarker
-  | KpiArtifactMarker
+  | GaugeDataMarker
   | KpiDirectMarker;
 
 // ---- Segments (the output of parseResponse) ----------------------------------
@@ -71,6 +86,8 @@ export type LinkAction = {
   action: { type: "link"; args: Record<string, string> };
 };
 
+// Legacy payload shape used by DataTable and chart components (v3 contract).
+// In v4, the raw response is WidgetData (see widget-data.ts); adapters bridge to this shape.
 export type TabularPayload = {
   data_id: string;
   title: string;

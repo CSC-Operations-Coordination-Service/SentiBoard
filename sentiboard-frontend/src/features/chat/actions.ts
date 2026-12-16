@@ -10,16 +10,17 @@ import { ApiError } from "@/lib/api/client";
 import { chatbotEnabled, chatbotUrl, chatbotSendRequestId } from "@/lib/chatbot/config";
 import { postChat, type ChatMessage } from "@/lib/chatbot/client";
 import { logger } from "@/lib/log";
-import type { TabularPayload, TemporalRow, LinkAction } from "./types";
+import type { LinkAction } from "./types";
 import type { WireMessage, WireContext } from "./build-request";
 import { stripRequestIds } from "./build-request";
 import { isPlainObject, validMessages, validContext } from "./request-validation";
 import { validateActions } from "./response-validation";
+import { isDataId } from "./data-id";
+import { parseWidgetData, type WidgetData } from "./widget-data";
 
 const log = logger("chat");
 
 const DATA_TIMEOUT_MS = 15_000;
-const DATA_ID_RE = /^artifact_[A-Za-z0-9]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ChatInput {
@@ -32,48 +33,25 @@ export type ChatResult =
   | { ok: false; kind: "disabled" | "invalid" | "unreachable" | "error" };
 
 export type ChatDataResult =
-  | { ok: true; kind: "tabular"; data: TabularPayload }
+  | { ok: true; kind: "widget-data"; data: WidgetData }
   | { ok: false; reason: "not_found" | "unavailable" | "invalid" | "disabled" };
-
-function parseTabularPayload(json: unknown): TabularPayload | null {
-  if (!isPlainObject(json)) return null;
-  if (typeof json.data_id !== "string" || !json.data_id) return null;
-  if (typeof json.title !== "string") return null;
-  if (!Array.isArray(json.columns)) return null;
-  if (!(json.columns as unknown[]).every((c) => typeof c === "string")) return null;
-  if (!Array.isArray(json.rows)) return null;
-  if (!(json.rows as unknown[]).every((r) => isPlainObject(r))) return null;
-  return {
-    data_id: json.data_id as string,
-    title: json.title as string,
-    description: typeof json.description === "string" ? json.description : "",
-    columns: json.columns as string[],
-    rows: json.rows as Record<string, unknown>[],
-    temporal_rows: Array.isArray(json.temporal_rows)
-      ? (json.temporal_rows as TemporalRow[])
-      : undefined,
-    aggregation:
-      typeof json.aggregation === "object" && json.aggregation !== null && !Array.isArray(json.aggregation)
-        ? (json.aggregation as Record<string, unknown>)
-        : undefined,
-  };
-}
 
 /** Fetch the data payload behind a marker.  Returns, never throws.
  *  Logs data_id, status and duration; never row contents. */
 export async function getChatData(
   dataId: string,
   requestId: string,
+  view: string,
 ): Promise<ChatDataResult> {
   if (!chatbotEnabled()) return { ok: false, reason: "disabled" };
-  if (!DATA_ID_RE.test(dataId) || !UUID_RE.test(requestId)) {
+  if (!isDataId(dataId) || !UUID_RE.test(requestId)) {
     return { ok: false, reason: "invalid" };
   }
 
   const base = chatbotUrl();
   if (!base) return { ok: false, reason: "disabled" };
 
-  const url = `${base}/chat/data/${dataId}?request_id=${encodeURIComponent(requestId)}`;
+  const url = `${base}/chat/data/${dataId}?view=${encodeURIComponent(view)}&request_id=${encodeURIComponent(requestId)}`;
   const started = Date.now();
 
   let res: Response;
@@ -99,7 +77,7 @@ export async function getChatData(
     duration_ms: Date.now() - started,
   });
 
-  if (res.status === 404) return { ok: false, reason: "not_found" };
+  if (res.status === 404 || res.status === 422) return { ok: false, reason: "not_found" };
   if (!res.ok) return { ok: false, reason: "unavailable" };
 
   let json: unknown;
@@ -109,13 +87,9 @@ export async function getChatData(
     return { ok: false, reason: "invalid" };
   }
 
-  if (isPlainObject(json) && "columns" in json) {
-    const payload = parseTabularPayload(json);
-    if (!payload) return { ok: false, reason: "invalid" };
-    return { ok: true, kind: "tabular", data: payload };
-  }
-
-  return { ok: false, reason: "invalid" };
+  const data = parseWidgetData(json, view);
+  if (!data) return { ok: false, reason: "invalid" };
+  return { ok: true, kind: "widget-data", data };
 }
 
 /** Send the conversation (last message = the new question) and the page context. */

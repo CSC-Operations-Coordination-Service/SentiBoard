@@ -95,10 +95,10 @@ describe("KpiCard", () => {
 
 describe("MarkerPlaceholder", () => {
   const kinds = [
-    { kind: "tabular", data_id: "artifact_abc" },
-    { kind: "temporal-plot", data_id: "artifact_abc", date_column: "ts", numeric_column: "v" },
-    { kind: "count-histogram", data_id: "artifact_abc", count_column: "n", date_column: "ts" },
-    { kind: "kpi-artifact", data_id: "artifact_abc" },
+    { kind: "tabular", data_id: "datatakes-abc" },
+    { kind: "temporal-plot", data_id: "datatakes-abc" },
+    { kind: "count-histogram", data_id: "datatakes-abc" },
+    { kind: "gauge-data", data_id: "datatakes-abc" },
   ] as const;
 
   for (const marker of kinds) {
@@ -113,7 +113,7 @@ describe("MarkerPlaceholder", () => {
   it("includes the marker title when present", () => {
     const html = renderToStaticMarkup(
       createElement(MarkerPlaceholder, {
-        marker: { kind: "tabular", data_id: "artifact_abc", title: "My Table" },
+        marker: { kind: "tabular", data_id: "datatakes-abc", title: "My Table" },
       }),
     );
     expect(html).toContain("My Table");

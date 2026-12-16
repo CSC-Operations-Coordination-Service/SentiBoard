@@ -29,11 +29,11 @@ function parse(html: string): Document {
 
 const sampleMarker: TabularMarker = {
   kind: "tabular",
-  data_id: "artifact_abc123",
+  data_id: "datatakes-abc123",
 };
 
 const minimalPayload: TabularPayload = {
-  data_id: "artifact_abc123",
+  data_id: "datatakes-abc123",
   title: "Payload title",
   description: "desc",
   columns: ["datatake_id", "status"],
@@ -100,7 +100,7 @@ describe("DataTableView — title", () => {
       payload: { ...minimalPayload, title: "Payload title" },
       sort: null,
     };
-    const marker: TabularMarker = { kind: "tabular", data_id: "artifact_abc123", title: "Marker title" };
+    const marker: TabularMarker = { kind: "tabular", data_id: "datatakes-abc123", title: "Marker title" };
     const html = render(state, marker);
     expect(html).toContain("Marker title");
     expect(html).not.toContain("Payload title");
@@ -202,19 +202,15 @@ describe("DataTableView — sorting", () => {
     expect(unsortedThs.length).toBeGreaterThan(0);
   });
 
-  it("renders initial sort from marker's sort_column/sort_order", () => {
+  it("renders initial sort from config (passed as TableState.sort, populated by DataTable from /chat/data config)", () => {
+    // In v4, sort comes from TabularConfig in /chat/data, not from the marker.
+    // DataTable sets the sort state; DataTableView renders it via aria-sort.
     const state: TableState = {
       status: "done",
       payload: minimalPayload,
       sort: { col: "status", order: "asc" },
     };
-    const markerWithSort: TabularMarker = {
-      kind: "tabular",
-      data_id: "artifact_abc123",
-      sort_column: "status",
-      sort_order: "asc",
-    };
-    const doc = parse(render(state, markerWithSort));
+    const doc = parse(render(state));
     const sortedTh = [...doc.querySelectorAll("th")].find(
       (th) => th.getAttribute("aria-sort") === "ascending",
     );
@@ -267,47 +263,49 @@ describe("fetchOnce cache", () => {
     getChatDataMock.mockReset();
   });
 
-  const VALID_DATA_ID = "artifact_abc123";
+  const VALID_DATA_ID = "datatakes-abc123";
   const VALID_REQUEST_ID = "22222222-2222-4222-8222-222222222222";
+  const VIEW = "tabular";
 
-  it("shares the in-flight promise for the same (requestId, dataId)", async () => {
+  it("shares the in-flight promise for the same (requestId, dataId, view)", async () => {
     getChatDataMock.mockResolvedValue({
       ok: true,
-      kind: "tabular",
+      kind: "widget-data",
       data: minimalPayload,
     });
-    const p1 = fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
-    const p2 = fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
+    const p1 = fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
+    const p2 = fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
     expect(p1).toBe(p2);
     await p1;
     expect(getChatDataMock).toHaveBeenCalledOnce();
   });
 
   it("caches ok results so a second call does not re-fetch", async () => {
-    getChatDataMock.mockResolvedValue({ ok: true, kind: "tabular", data: minimalPayload });
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
+    getChatDataMock.mockResolvedValue({ ok: true, kind: "widget-data", data: minimalPayload });
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
     expect(getChatDataMock).toHaveBeenCalledOnce();
   });
 
   it("does not cache unavailable — second call re-fetches", async () => {
     getChatDataMock.mockResolvedValue({ ok: false, reason: "unavailable" });
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
     expect(getChatDataMock).toHaveBeenCalledTimes(2);
   });
 
   it("caches not_found — second call does not re-fetch", async () => {
     getChatDataMock.mockResolvedValue({ ok: false, reason: "not_found" });
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
-    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID);
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
+    await fetchOnce(VALID_DATA_ID, VALID_REQUEST_ID, VIEW);
     expect(getChatDataMock).toHaveBeenCalledOnce();
   });
 
-  it("distinguishes cache keys by (requestId, dataId)", async () => {
-    getChatDataMock.mockResolvedValue({ ok: true, kind: "tabular", data: minimalPayload });
-    await fetchOnce("artifact_aaa", VALID_REQUEST_ID);
-    await fetchOnce("artifact_bbb", VALID_REQUEST_ID);
-    expect(getChatDataMock).toHaveBeenCalledTimes(2);
+  it("distinguishes cache keys by (requestId, dataId, view)", async () => {
+    getChatDataMock.mockResolvedValue({ ok: true, kind: "widget-data", data: minimalPayload });
+    await fetchOnce("datatakes-aaa", VALID_REQUEST_ID, "tabular");
+    await fetchOnce("datatakes-bbb", VALID_REQUEST_ID, "tabular");
+    await fetchOnce("datatakes-aaa", VALID_REQUEST_ID, "temporal-plot");
+    expect(getChatDataMock).toHaveBeenCalledTimes(3);
   });
 });

@@ -43,24 +43,20 @@ describe("parseResponse — contract-v3-sample fixture", () => {
     expect(segs[0].text).toContain("senti-link:3");
   });
 
-  it("tabular widget has the correct data_id", () => {
+  it("tabular widget has the correct data_id (v4: sort comes from /chat/data config)", () => {
     const segs = parseResponse(fixture.response, actionsMap);
     const w = segs[1];
     expect(w.kind).toBe("widget");
     if (w.kind !== "widget" || w.marker.kind !== "tabular") return;
-    expect(w.marker.data_id).toBe("artifact_A1b2C3");
-    expect(w.marker.sort_column).toBe("completeness_percentage");
-    expect(w.marker.sort_order).toBe("asc");
+    expect(w.marker.data_id).toBe("datatakes-A1b2C3");
   });
 
-  it("temporal-plot widget has the correct columns", () => {
+  it("temporal-plot widget has the correct data_id (v4: columns come from /chat/data config)", () => {
     const segs = parseResponse(fixture.response, actionsMap);
     const w = segs[2];
     expect(w.kind).toBe("widget");
     if (w.kind !== "widget" || w.marker.kind !== "temporal-plot") return;
-    expect(w.marker.data_id).toBe("artifact_D4e5F6");
-    expect(w.marker.date_column).toBe("bucket_start");
-    expect(w.marker.numeric_column).toBe("completeness_percentage");
+    expect(w.marker.data_id).toBe("trend-D4e5F6");
   });
 
   it("non-link actions (refs 4 and 5) produce no senti-link tokens", () => {

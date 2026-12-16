@@ -41,7 +41,7 @@ const histogramFixture = (await import("./__fixtures__/chatbot-sample-histogram.
 function doneState(): CountChartState & { status: "done" } {
   const model = buildCountModel(histogramFixture, sampleMarker);
   if (model === "invalid") throw new Error("unexpected invalid");
-  return { status: "done", model };
+  return { status: "done", model, richMarker: sampleMarker };
 }
 
 // ---- Loading / error states -------------------------------------------------
@@ -127,14 +127,14 @@ describe("CountChartView — table fallback (date + category)", () => {
   it("renders a note about the table fallback", () => {
     const model = buildCountModel(payload, marker);
     if (model === "invalid") throw new Error("unexpected");
-    const html = render({ status: "done", model }, marker);
+    const html = render({ status: "done", model, richMarker: marker }, marker);
     expect(html).toContain("shown as a table");
   });
 
   it("renders a table (DataTableView), no SVG bars", () => {
     const model = buildCountModel(payload, marker);
     if (model === "invalid") throw new Error("unexpected");
-    const html = render({ status: "done", model }, marker);
+    const html = render({ status: "done", model, richMarker: marker }, marker);
     expect(html.toLowerCase()).toContain("<table");
     expect(html).not.toContain("<rect");
   });

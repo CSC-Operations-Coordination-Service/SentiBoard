@@ -1,0 +1,332 @@
+{
+ "data_id": "datatakes_ogD3m22n",
+ "kind": "availability",
+ "title": "Filtered S2 completeness summary \u2014 all products \u2014 2026-12-01T00:00:00Z to 2026-12-08T00:00:00Z",
+ "description": "Records of S2 completeness summary \u2014 all products \u2014 2026-12-01T00:00:00Z to 2026-12-08T00:00:00Z: completeness_percentage lt 90; sorted by completeness_percentage asc.",
+ "complete": true,
+ "row_count": 215,
+ "fields": [
+  {
+   "name": "mission",
+   "type": "category",
+   "role": "dimension",
+   "description": "Mission (S1, S2, S3, S5P).",
+   "unit": null
+  },
+  {
+   "name": "satellite_unit",
+   "type": "category",
+   "role": "dimension",
+   "description": "Satellite unit (S1A, S2B, ...).",
+   "unit": null
+  },
+  {
+   "name": "datatake_ref",
+   "type": "category",
+   "role": "identifier",
+   "description": "The datatake as '<satellite_unit>-<datatake_id>', the form get_datatake and anomaly tickets use.",
+   "unit": null
+  },
+  {
+   "name": "status",
+   "type": "category",
+   "role": "dimension",
+   "description": "Publication: source-assigned availability status.",
+   "unit": null
+  },
+  {
+   "name": "observation_time_start",
+   "type": "datetime",
+   "role": "time",
+   "description": "Start of the datatake's observation.",
+   "unit": null
+  },
+  {
+   "name": "observation_time_stop",
+   "type": "datetime",
+   "role": "time",
+   "description": "End of the datatake's observation.",
+   "unit": null
+  },
+  {
+   "name": "expected",
+   "type": "number",
+   "role": "measure",
+   "description": "Expected acquisition/sensing duration in microseconds - never a data volume. Used for calculations.",
+   "unit": "microseconds"
+  },
+  {
+   "name": "available",
+   "type": "number",
+   "role": "measure",
+   "description": "Available acquisition/sensing duration in microseconds, adjusted to the expected amount. Used for calculations.",
+   "unit": "microseconds"
+  },
+  {
+   "name": "completeness_percentage",
+   "type": "number",
+   "role": "measure",
+   "description": "Publication: available divided by expected, as a percentage.",
+   "unit": "percentage"
+  },
+  {
+   "name": "acquisition_status",
+   "type": "category",
+   "role": "dimension",
+   "description": "Acquisition (L0 products) status; null when not measured.",
+   "unit": null
+  },
+  {
+   "name": "acquisition_percentage",
+   "type": "number",
+   "role": "measure",
+   "description": "Acquisition (L0 products) completeness as a percentage; null when not measured. Its durations are not stored, so it has no weighted total.",
+   "unit": "percentage"
+  },
+  {
+   "name": "product_level",
+   "type": "category",
+   "role": "dimension",
+   "description": "Sentinel-3 and Sentinel-5P only: the product level of the record (L0_, L1_, L2_).",
+   "unit": null
+  },
+  {
+   "name": "anomaly_category",
+   "type": "category",
+   "role": "dimension",
+   "description": "Origin of the anomaly ticket most recently attached to the record, or null if none.",
+   "unit": null
+  },
+  {
+   "name": "last_attached_ticket",
+   "type": "category",
+   "role": "identifier",
+   "description": "The anomaly ticket most recently attached to the record, or null if none.",
+   "unit": null
+  }
+ ],
+ "records": [
+  {
+   "mission": "S2",
+   "satellite_unit": "S2B",
+   "datatake_ref": "S2B-50883-2",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T08:19:24.630Z",
+   "observation_time_stop": "2026-12-03T08:25:14.606Z",
+   "expected": 342760000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2B",
+   "datatake_ref": "S2B-50884-1",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T09:22:45.866Z",
+   "observation_time_stop": "2026-12-03T09:42:47.330Z",
+   "expected": 1194248000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2A",
+   "datatake_ref": "S2A-59793-1",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T09:33:14.206Z",
+   "observation_time_stop": "2026-12-03T09:42:51.486Z",
+   "expected": 570064000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2A",
+   "datatake_ref": "S2A-59793-2",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T09:45:45.001Z",
+   "observation_time_stop": "2026-12-03T09:52:07.449Z",
+   "expected": 375232000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2B",
+   "datatake_ref": "S2B-50884-2",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T10:00:45.640Z",
+   "observation_time_stop": "2026-12-03T10:05:55.928Z",
+   "expected": 303072000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2C",
+   "datatake_ref": "S2C-11718-1",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T10:14:32.291Z",
+   "observation_time_stop": "2026-12-03T10:31:18.923Z",
+   "expected": 999416000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2C",
+   "datatake_ref": "S2C-11718-2",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T10:34:42.815Z",
+   "observation_time_stop": "2026-12-03T10:37:07.135Z",
+   "expected": 137104000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2C",
+   "datatake_ref": "S2C-11718-3",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T10:41:03.133Z",
+   "observation_time_stop": "2026-12-03T10:44:03.533Z",
+   "expected": 173184000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2B",
+   "datatake_ref": "S2B-50885-1",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T11:03:27.539Z",
+   "observation_time_stop": "2026-12-03T11:20:50.251Z",
+   "expected": 1035496000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  },
+  {
+   "mission": "S2",
+   "satellite_unit": "S2A",
+   "datatake_ref": "S2A-59794-1",
+   "status": "Missing",
+   "observation_time_start": "2026-12-03T11:13:56.417Z",
+   "observation_time_stop": "2026-12-03T11:29:52.537Z",
+   "expected": 948904000,
+   "available": 0,
+   "completeness_percentage": 0.0,
+   "acquisition_status": null,
+   "acquisition_percentage": null,
+   "product_level": null,
+   "anomaly_category": null,
+   "last_attached_ticket": null
+  }
+ ],
+ "summary": null,
+ "scope": null,
+ "default_time_field": "observation_time_stop",
+ "allowed_widgets": [
+  "gauge",
+  "tabular"
+ ],
+ "lineage": {
+  "parent_artifact_id": "datatakes_XMnSZj6F",
+  "operation": "completeness_percentage lt 90; sorted by completeness_percentage asc"
+ },
+ "views": {
+  "gauge": {
+   "type": "gauge",
+   "columns": [
+    "completeness_percentage"
+   ]
+  },
+  "tabular": {
+   "type": "tabular",
+   "columns": [
+    "mission",
+    "satellite_unit",
+    "datatake_ref",
+    "status",
+    "observation_time_start",
+    "observation_time_stop",
+    "expected",
+    "available",
+    "completeness_percentage",
+    "acquisition_status",
+    "acquisition_percentage",
+    "product_level",
+    "anomaly_category",
+    "last_attached_ticket"
+   ],
+   "sort_column": null,
+   "sort_order": "asc"
+  }
+ },
+ "view": "tabular",
+ "config": {
+  "type": "tabular",
+  "columns": [
+   "mission",
+   "satellite_unit",
+   "datatake_ref",
+   "status",
+   "observation_time_start",
+   "observation_time_stop",
+   "expected",
+   "available",
+   "completeness_percentage",
+   "acquisition_status",
+   "acquisition_percentage",
+   "product_level",
+   "anomaly_category",
+   "last_attached_ticket"
+  ],
+  "sort_column": null,
+  "sort_order": "asc"
+ }
+}

@@ -182,15 +182,21 @@ describe("sendChatMessage — failures", () => {
 // getChatData
 // ---------------------------------------------------------------------------
 
-const VALID_DATA_ID = "artifact_abc123";
+const VALID_DATA_ID = "datatakes-abc123";
 const VALID_REQUEST_ID = "22222222-2222-4222-8222-222222222222";
 
+// A minimal valid /chat/data?view=tabular response body (contract v4 shape).
 const TABULAR_BODY = {
   data_id: VALID_DATA_ID,
   title: "Test table",
-  description: "desc",
-  columns: ["status", "mission"],
-  rows: [{ status: "Missing", mission: "S3" }],
+  view: "tabular",
+  row_count: 1,
+  config: { type: "tabular", columns: ["status", "mission"], sort_column: null, sort_order: null },
+  fields: [
+    { name: "status", type: "string", role: "dimension", unit: null },
+    { name: "mission", type: "string", role: "dimension", unit: null },
+  ],
+  records: [{ status: "Missing", mission: "S3" }],
 };
 
 describe("getChatData — flag and validation", () => {
@@ -198,16 +204,16 @@ describe("getChatData — flag and validation", () => {
     vi.stubEnv("CHATBOT_ENABLED", "false");
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
+    const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular");
     expect(result).toEqual({ ok: false, reason: "disabled" });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("returns invalid for a dataId that does not match ^artifact_[A-Za-z0-9]+$", async () => {
+  it("returns invalid for a dataId that is empty, too short, or has invalid chars", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    for (const bad of ["", "artifact_bad!", "not_artifact_prefix", "artifact_"]) {
-      const result = await getChatData(bad, VALID_REQUEST_ID);
+    for (const bad of ["", "_abc", "bad id", "a"]) {
+      const result = await getChatData(bad, VALID_REQUEST_ID, "tabular");
       expect(result, `expected invalid for dataId "${bad}"`).toEqual({ ok: false, reason: "invalid" });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -217,17 +223,37 @@ describe("getChatData — flag and validation", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     for (const bad of ["", "not-a-uuid", "12345", "22222222222242228222222222222222"]) {
-      const result = await getChatData(VALID_DATA_ID, bad);
+      const result = await getChatData(VALID_DATA_ID, bad, "tabular");
       expect(result, `expected invalid for requestId "${bad}"`).toEqual({ ok: false, reason: "invalid" });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("builds URL with view and request_id query params", async () => {
+    const fetchSpy = vi.fn().mockResolvedValueOnce({
+      ok: true, status: 200, json: async () => TABULAR_BODY,
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    await getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular");
+    const url: string = fetchSpy.mock.calls[0][0];
+    expect(url).toContain(`/chat/data/${VALID_DATA_ID}`);
+    expect(url).toContain("view=tabular");
+    expect(url).toContain(`request_id=${VALID_REQUEST_ID}`);
   });
 });
 
 describe("getChatData — HTTP errors", () => {
   it("returns not_found on 404", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) }));
-    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID)).resolves.toEqual({
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+
+  it("returns not_found on 422 (server signals unknown data_id)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ ok: false, status: 422, json: async () => ({}) }));
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
       ok: false,
       reason: "not_found",
     });
@@ -236,14 +262,14 @@ describe("getChatData — HTTP errors", () => {
   it("returns unavailable on 502/503/504 or other non-2xx", async () => {
     for (const status of [502, 503, 504, 500]) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ ok: false, status, json: async () => ({}) }));
-      const r = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
+      const r = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular");
       expect(r, `status ${status}`).toEqual({ ok: false, reason: "unavailable" });
     }
   });
 
   it("returns unavailable on network error (fetch throws)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("network error")));
-    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID)).resolves.toEqual({
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
       ok: false,
       reason: "unavailable",
     });
@@ -252,7 +278,7 @@ describe("getChatData — HTTP errors", () => {
   it("returns unavailable on timeout (AbortError with name TimeoutError)", async () => {
     const err = Object.assign(new Error("timeout"), { name: "TimeoutError" });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(err));
-    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID)).resolves.toEqual({
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
       ok: false,
       reason: "unavailable",
     });
@@ -264,19 +290,19 @@ describe("getChatData — HTTP errors", () => {
       status: 200,
       json: async () => { throw new SyntaxError("bad JSON"); },
     }));
-    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID)).resolves.toEqual({
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
       ok: false,
       reason: "invalid",
     });
   });
 
-  it("returns invalid when the shape has neither columns nor events", async () => {
+  it("returns invalid when body does not match the expected WidgetData shape", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ data_id: VALID_DATA_ID, title: "X", description: "" }),
+      json: async () => ({ data_id: VALID_DATA_ID, title: "X" }),
     }));
-    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID)).resolves.toEqual({
+    await expect(getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular")).resolves.toEqual({
       ok: false,
       reason: "invalid",
     });
@@ -284,14 +310,19 @@ describe("getChatData — HTTP errors", () => {
 });
 
 describe("getChatData — success", () => {
-  it("returns tabular when the body has columns", async () => {
+  it("returns widget-data when the body is a valid WidgetData response", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,
       json: async () => TABULAR_BODY,
     }));
-    const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
-    expect(result).toEqual({ ok: true, kind: "tabular", data: TABULAR_BODY });
+    const result = await getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.kind).toBe("widget-data");
+      expect(result.data.data_id).toBe(VALID_DATA_ID);
+      expect(result.data.view).toBe("tabular");
+    }
   });
 
   it("logs data_id and duration, never row contents", async () => {
@@ -300,7 +331,7 @@ describe("getChatData — success", () => {
       status: 200,
       json: async () => TABULAR_BODY,
     }));
-    await getChatData(VALID_DATA_ID, VALID_REQUEST_ID);
+    await getChatData(VALID_DATA_ID, VALID_REQUEST_ID, "tabular");
     const all = logged.join("\n");
     expect(all).toContain(VALID_DATA_ID);
     expect(all).not.toContain("Missing"); // row cell value

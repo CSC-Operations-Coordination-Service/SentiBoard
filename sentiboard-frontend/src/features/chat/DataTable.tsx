@@ -12,6 +12,7 @@ import {
   sortRows,
   toCsv,
 } from "./table-model";
+import { widgetDataToTabularPayload, type TabularConfig } from "./widget-data";
 import s from "./data-table.module.css";
 
 // ---- State types ----------------------------------------------------------------
@@ -30,11 +31,11 @@ export type TableState =
 
 const promiseCache = new Map<string, Promise<ChatDataResult>>();
 
-export function fetchOnce(dataId: string, requestId: string): Promise<ChatDataResult> {
-  const key = `${requestId}:${dataId}`;
+export function fetchOnce(dataId: string, requestId: string, view: string): Promise<ChatDataResult> {
+  const key = `${requestId}:${dataId}:${view}`;
   const cached = promiseCache.get(key);
   if (cached) return cached;
-  const p = getChatData(dataId, requestId).then((result) => {
+  const p = getChatData(dataId, requestId, view).then((result) => {
     if (!result.ok && result.reason === "unavailable") promiseCache.delete(key);
     return result;
   });
@@ -178,25 +179,27 @@ export default function DataTable({ marker, requestId }: DataTableProps) {
       return;
     }
     setState({ status: "loading" });
-    fetchOnce(marker.data_id, requestId).then((result) => {
+    fetchOnce(marker.data_id, requestId, "tabular").then((result) => {
       if (result.ok) {
-        if (result.kind !== "tabular") {
+        if (result.kind !== "widget-data") {
           setState({ status: "invalid" });
           return;
         }
+        const payload = widgetDataToTabularPayload(result.data);
+        const cfg = result.data.config as TabularConfig;
         const sort = computeInitialSort(
-          result.data.columns,
-          marker.sort_column,
-          marker.sort_order,
+          payload.columns,
+          cfg.sort_column ?? undefined,
+          cfg.sort_order ?? undefined,
         );
-        setState({ status: "done", payload: result.data, sort });
+        setState({ status: "done", payload, sort });
       } else {
         const status =
           result.reason === "disabled" ? "unavailable" : result.reason;
         setState({ status });
       }
     });
-  }, [marker.data_id, marker.sort_column, marker.sort_order, requestId]);
+  }, [marker.data_id, requestId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

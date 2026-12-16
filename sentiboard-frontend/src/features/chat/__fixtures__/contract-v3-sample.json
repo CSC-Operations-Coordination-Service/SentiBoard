@@ -1,5 +1,5 @@
 {
-  "response": "S2 publication completeness from 1 to 7 July 2026 was **96.2 %** <link ref=\"1\" />. 14 datatakes were below 90 %; the lowest was <link ref=\"2\" /> (71.4 %), affected by <link ref=\"3\" />.\n\n<tabular data_id=\"artifact_A1b2C3\" title=\"S2 datatakes below 90 %, 1-7 July 2026\" sort_column=\"completeness_percentage\" sort_order=\"asc\" />\n\n<temporal-plot data_id=\"artifact_D4e5F6\" date_column=\"bucket_start\" numeric_column=\"completeness_percentage\" title=\"S2 completeness per day\" />",
+  "response": "S2 publication completeness from 1 to 7 July 2026 was **96.2 %** <link ref=\"1\" />. 14 datatakes were below 90 %; the lowest was <link ref=\"2\" /> (71.4 %), affected by <link ref=\"3\" />.\n\n<tabular data_id=\"datatakes-A1b2C3\" title=\"S2 datatakes below 90 %, 1-7 July 2026\" />\n\n<temporal-plot data_id=\"trend-D4e5F6\" title=\"S2 completeness per day\" />",
   "actions": [
     {
       "ref": "1",

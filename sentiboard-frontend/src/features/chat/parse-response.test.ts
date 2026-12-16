@@ -7,13 +7,14 @@ import {
   RES_TABULAR,
   RES_TEMPORAL_PLOT,
   RES_COUNT_HISTOGRAM,
+  RES_GAUGE_DATA,
   RES_MIXED,
   RES_PROSE_AROUND,
   RES_MALFORMED_UNKNOWN_TAG,
   RES_MALFORMED_DUPLICATE_ATTR,
   RES_MALFORMED_MISSING_REQUIRED,
-  RES_MALFORMED_BAD_DATA_ID_CASE,
-  RES_MALFORMED_BAD_DATA_ID_PREFIX,
+  RES_MALFORMED_BAD_DATA_ID_DIGIT_START,
+  RES_MALFORMED_BAD_DATA_ID_INVALID_CHAR,
   RES_MALFORMED_BAD_COLUMN_DIGIT,
   RES_MALFORMED_BAD_COLUMN_LONG,
   RES_MALFORMED_BAD_SORT_ORDER,
@@ -60,43 +61,50 @@ function expectInvalidMarker(raw: string, expectedTag?: string): InvalidMarkerSe
 // ---------------------------------------------------------------------------
 
 describe("parseResponse — tabular marker", () => {
-  it("produces a widget segment with correct fields", () => {
+  it("produces a widget segment with data_id and title (v4: no sort attrs)", () => {
     const segs = parseResponse(RES_TABULAR);
     const w = widget(segs);
     expect(w.marker.kind).toBe("tabular");
     if (w.marker.kind !== "tabular") return;
-    expect(w.marker.data_id).toBe("artifact_ABC123");
+    expect(w.marker.data_id).toBe("datatakes-ogD3m22n");
     expect(w.marker.title).toBe("Partial datatakes");
-    expect(w.marker.sort_column).toBe("completeness_percentage");
-    expect(w.marker.sort_order).toBe("asc");
   });
 
   it("parses tabular with only data_id", () => {
-    const segs = parseResponse(`<tabular data_id="artifact_xyz" />`);
+    const segs = parseResponse(`<tabular data_id="datatakes-xyz" />`);
     const w = widget(segs);
     expect(w.marker.kind).toBe("tabular");
     if (w.marker.kind !== "tabular") return;
     expect(w.marker.title).toBeUndefined();
-    expect(w.marker.sort_column).toBeUndefined();
+  });
+
+  it("accepts v4 data_id without artifact_ prefix", () => {
+    const segs = parseResponse(`<tabular data_id="datatakes-ogD3m22n" />`);
+    expect(widget(segs).marker.kind).toBe("tabular");
+  });
+
+  it("rejects sort_column as unknown attribute (v4: sort comes from /chat/data)", () => {
+    expectInvalidMarker(`<tabular data_id="abc123" sort_column="col" />`, "tabular");
   });
 });
 
 describe("parseResponse — temporal-plot marker", () => {
-  it("produces a widget segment with all fields", () => {
+  it("produces a widget segment with data_id, title, and event ids (v4: no column attrs)", () => {
     const segs = parseResponse(RES_TEMPORAL_PLOT);
     const w = widget(segs);
     expect(w.marker.kind).toBe("temporal-plot");
     if (w.marker.kind !== "temporal-plot") return;
-    expect(w.marker.data_id).toBe("artifact_ABC123");
-    expect(w.marker.date_column).toBe("bucket_start");
-    expect(w.marker.numeric_column).toBe("mean_completeness_percentage");
-    expect(w.marker.categorical_column).toBe("mission");
-    expect(w.marker.event_data_id).toBe("artifact_DEF456");
-    expect(w.marker.context_event_data_id).toBe("artifact_GHI789");
+    expect(w.marker.data_id).toBe("completeness-trend-ABC");
+    expect(w.marker.title).toBe("Completeness trend");
+    expect(w.marker.event_data_id).toBe("events-DEF456");
+    expect(w.marker.context_event_data_id).toBe("ctx-events-GHI789");
+    // Column names come from /chat/data config, not the marker text:
+    expect(w.marker.date_column).toBeUndefined();
+    expect(w.marker.numeric_column).toBeUndefined();
   });
 
-  it("parses temporal-plot with only required fields", () => {
-    const raw = `<temporal-plot data_id="artifact_A" date_column="dt" numeric_column="val" />`;
+  it("parses temporal-plot with only data_id (v4 minimal form)", () => {
+    const raw = `<temporal-plot data_id="trend-A" />`;
     const segs = parseResponse(raw);
     const w = widget(segs);
     expect(w.marker.kind).toBe("temporal-plot");
@@ -104,29 +112,41 @@ describe("parseResponse — temporal-plot marker", () => {
     expect(w.marker.categorical_column).toBeUndefined();
     expect(w.marker.event_data_id).toBeUndefined();
   });
+
+  it("rejects date_column as unknown attribute (v4: columns come from /chat/data)", () => {
+    expectInvalidMarker(`<temporal-plot data_id="trend-A" date_column="dt" />`, "temporal-plot");
+  });
+
+  it("validates event_data_id against DATA_ID_RE", () => {
+    expectInvalidMarker(
+      `<temporal-plot data_id="trend-A" event_data_id="bad id" />`,
+      "temporal-plot",
+    );
+  });
 });
 
 describe("parseResponse — count-histogram marker", () => {
-  it("produces a widget segment with date_column", () => {
+  it("produces a widget segment with data_id and title (v4: no column attrs)", () => {
     const segs = parseResponse(RES_COUNT_HISTOGRAM);
     const w = widget(segs);
     expect(w.marker.kind).toBe("count-histogram");
     if (w.marker.kind !== "count-histogram") return;
-    expect(w.marker.count_column).toBe("record_count");
-    expect(w.marker.date_column).toBe("bucket_start");
-    expect(w.marker.category_column).toBe("mission");
+    expect(w.marker.data_id).toBe("datatake-counts-ABC");
+    expect(w.marker.title).toBe("Datatake counts");
+    // Column names come from /chat/data config, not the marker text:
+    expect(w.marker.count_column).toBeUndefined();
+    expect(w.marker.date_column).toBeUndefined();
+    expect(w.marker.category_column).toBeUndefined();
   });
 
-  it("parses count-histogram with only category_column (no date_column)", () => {
-    const raw = `<count-histogram data_id="artifact_A" count_column="n" category_column="cat" />`;
+  it("parses count-histogram with only data_id (v4 minimal form)", () => {
+    const raw = `<count-histogram data_id="counts-A" />`;
     const segs = parseResponse(raw);
     expect(widget(segs).marker.kind).toBe("count-histogram");
   });
 
-  it("parses count-histogram with only date_column (no category_column)", () => {
-    const raw = `<count-histogram data_id="artifact_A" count_column="n" date_column="dt" />`;
-    const segs = parseResponse(raw);
-    expect(widget(segs).marker.kind).toBe("count-histogram");
+  it("rejects count_column as unknown attribute (v4: columns come from /chat/data)", () => {
+    expectInvalidMarker(`<count-histogram data_id="counts-A" count_column="n" />`, "count-histogram");
   });
 });
 
@@ -142,20 +162,22 @@ describe("parseResponse — KPI markers", () => {
     expect(w.marker.delta).toBe("up 1.2 points");
   });
 
-  it("parses artifact-backed KPI", () => {
+  it("kpi with data_id is now invalid-marker (deprecated kpi-artifact — use gauge instead)", () => {
+    // Contract v4: <kpi data_id="…"> → invalid-marker; partner should use <gauge data_id="…">.
     const segs = parseResponse(RES_KPI_ARTIFACT);
-    const w = widget(segs);
-    expect(w.marker.kind).toBe("kpi-artifact");
-    if (w.marker.kind !== "kpi-artifact") return;
-    expect(w.marker.data_id).toBe("artifact_ABC123");
-    expect(w.marker.title).toBe("Availability overview");
+    const inv = segs.find((s): s is InvalidMarkerSegment => s.kind === "invalid-marker");
+    expect(inv, "must emit an invalid-marker segment").toBeDefined();
+    expect(inv!.tag).toBe("kpi");
+    expect(segs.some((s) => s.kind === "widget")).toBe(false);
   });
 
-  it("distinguishes direct from artifact-backed by presence of data_id", () => {
+  it("distinguishes direct kpi from deprecated data-backed form", () => {
     const direct = parseResponse(`<kpi label="L" value="V" />`);
     expect(widget(direct).marker.kind).toBe("kpi-direct");
-    const artifact = parseResponse(`<kpi data_id="artifact_X" />`);
-    expect(widget(artifact).marker.kind).toBe("kpi-artifact");
+    // data_id form is now invalid-marker (use <gauge data_id="…"> instead):
+    const deprecated = parseResponse(`<kpi data_id="datatake-X" />`);
+    expect(deprecated.some((s) => s.kind === "invalid-marker")).toBe(true);
+    expect(deprecated.some((s) => s.kind === "widget")).toBe(false);
   });
 
   it("parses all five valid direct KPI colors", () => {
@@ -234,8 +256,24 @@ describe("parseResponse — gauge marker", () => {
     expectInvalidMarker(`<gauge label="L" value="50" extra="x" />`, "gauge");
   });
 
-  it("rejects gauge with data_id — shows placeholder, never raw text", () => {
-    expectInvalidMarker(`<gauge data_id="artifact_X" />`, "gauge");
+  it("accepts gauge with valid data_id — produces gauge-data widget (contract v4)", () => {
+    const segs = parseResponse(RES_GAUGE_DATA);
+    const w = widget(segs);
+    expect(w.marker.kind).toBe("gauge-data");
+    if (w.marker.kind !== "gauge-data") return;
+    expect(w.marker.data_id).toBe("gauge-s2-completeness");
+    expect(w.marker.title).toBe("S2 completeness");
+  });
+
+  it("accepts gauge with data_id and no title", () => {
+    const segs = parseResponse(`<gauge data_id="gauge-abc" />`);
+    const w = widget(segs);
+    expect(w.marker.kind).toBe("gauge-data");
+    if (w.marker.kind === "gauge-data") expect(w.marker.title).toBeUndefined();
+  });
+
+  it("rejects gauge with data_id and an unknown extra attribute", () => {
+    expectInvalidMarker(`<gauge data_id="gauge-abc" label="L" />`, "gauge");
   });
 });
 
@@ -290,7 +328,7 @@ describe("parseResponse — segment order", () => {
   });
 
   it("drops whitespace-only markdown segments", () => {
-    const raw = `<kpi label="A" value="1" /><tabular data_id="artifact_abc" />`;
+    const raw = `<kpi label="A" value="1" /><tabular data_id="datatake-abc" />`;
     const segs = parseResponse(raw);
     expect(segs.every((s) => s.kind === "widget")).toBe(true);
   });
@@ -321,23 +359,23 @@ describe("parseResponse — rejection rules", () => {
     expectInvalidMarker(RES_MALFORMED_MISSING_REQUIRED, "tabular");
   });
 
-  it("rejects data_id with wrong case prefix (Artifact_) — emits invalid-marker for tabular", () => {
-    expectInvalidMarker(RES_MALFORMED_BAD_DATA_ID_CASE, "tabular");
+  it("rejects data_id starting with underscore (must start with [A-Za-z0-9]) — emits invalid-marker for tabular", () => {
+    expectInvalidMarker(RES_MALFORMED_BAD_DATA_ID_DIGIT_START, "tabular");
   });
 
-  it("rejects data_id without artifact_ prefix — emits invalid-marker for tabular", () => {
-    expectInvalidMarker(RES_MALFORMED_BAD_DATA_ID_PREFIX, "tabular");
+  it("rejects data_id with an invalid character (space) — emits invalid-marker for tabular", () => {
+    expectInvalidMarker(RES_MALFORMED_BAD_DATA_ID_INVALID_CHAR, "tabular");
   });
 
-  it("rejects column name starting with a digit — emits invalid-marker for tabular", () => {
+  it("rejects sort_column (now unknown attr in v4) — emits invalid-marker for tabular", () => {
     expectInvalidMarker(RES_MALFORMED_BAD_COLUMN_DIGIT, "tabular");
   });
 
-  it("rejects column name exceeding 64 characters — emits invalid-marker for tabular", () => {
+  it("rejects sort_column (unknown attr, v4) with long value — emits invalid-marker for tabular", () => {
     expectInvalidMarker(RES_MALFORMED_BAD_COLUMN_LONG, "tabular");
   });
 
-  it("rejects sort_order not in {asc, desc} — emits invalid-marker for tabular", () => {
+  it("rejects sort_order (unknown attr, v4) — emits invalid-marker for tabular", () => {
     expectInvalidMarker(RES_MALFORMED_BAD_SORT_ORDER, "tabular");
   });
 
@@ -349,10 +387,9 @@ describe("parseResponse — rejection rules", () => {
     expectInvalidMarker(RES_MALFORMED_DOUBLE_QUOTE_IN_VALUE, "kpi");
   });
 
-  it("rejects count-histogram with neither date_column nor category_column — emits invalid-marker", () => {
-    const inv = expectInvalidMarker(RES_MALFORMED_HISTOGRAM_NO_GROUP, "count-histogram");
-    expect(inv.missing).toContain("date_column");
-    expect(inv.missing).toContain("category_column");
+  it("rejects count-histogram with unknown attribute (count_column, v4) — emits invalid-marker", () => {
+    // In v4, count_column is an unknown attribute (comes from /chat/data config).
+    expectInvalidMarker(RES_MALFORMED_HISTOGRAM_NO_GROUP, "count-histogram");
   });
 
   it("rejects KPI with both data_id and label (mixed forms) — emits invalid-marker for kpi", () => {
@@ -367,39 +404,40 @@ describe("parseResponse — rejection rules", () => {
     expectInvalidMarker(RES_MALFORMED_EMPTY_REQUIRED, "tabular");
   });
 
-  it("rejects data_id that is only artifact_ with no suffix — emits invalid-marker", () => {
-    expectInvalidMarker(`<tabular data_id="artifact_" />`, "tabular");
+  it("rejects data_id of a single character — emits invalid-marker", () => {
+    // DATA_ID_RE requires at least 2 chars (start char + 1-99 more)
+    expectInvalidMarker(`<tabular data_id="a" />`, "tabular");
   });
 
-  it("rejects ARTIFACT_ in uppercase — emits invalid-marker for tabular", () => {
-    expectInvalidMarker(`<tabular data_id="ARTIFACT_abc" />`, "tabular");
+  it("rejects data_id exceeding 100 chars — emits invalid-marker", () => {
+    expectInvalidMarker(`<tabular data_id="${"a".repeat(101)}" />`, "tabular");
   });
 
-  it("rejects sort_order ascending (verbose form) — emits invalid-marker for tabular", () => {
+  it("rejects sort_order ascending (verbose form) — unknown attr, emits invalid-marker", () => {
     expectInvalidMarker(
-      `<tabular data_id="artifact_A" sort_column="col" sort_order="ascending" />`,
+      `<tabular data_id="datatake-A" sort_column="col" sort_order="ascending" />`,
       "tabular",
     );
   });
 
-  it("rejects temporal-plot missing date_column — emits invalid-marker with date_column in missing", () => {
-    const inv = expectInvalidMarker(
-      `<temporal-plot data_id="artifact_A" numeric_column="val" />`,
+  it("rejects temporal-plot with numeric_column attr (now unknown in v4) — emits invalid-marker", () => {
+    // In v4, numeric_column is unknown in the marker; comes from /chat/data config.
+    expectInvalidMarker(
+      `<temporal-plot data_id="trend-A" numeric_column="val" />`,
       "temporal-plot",
     );
-    expect(inv.missing).toContain("date_column");
   });
 
-  it("rejects temporal-plot missing numeric_column — emits invalid-marker with numeric_column in missing", () => {
-    const inv = expectInvalidMarker(
-      `<temporal-plot data_id="artifact_A" date_column="dt" />`,
+  it("rejects temporal-plot with date_column attr (now unknown in v4) — emits invalid-marker", () => {
+    // In v4, date_column is unknown in the marker; comes from /chat/data config.
+    expectInvalidMarker(
+      `<temporal-plot data_id="trend-A" date_column="dt" />`,
       "temporal-plot",
     );
-    expect(inv.missing).toContain("numeric_column");
   });
 
-  it("rejects kpi-artifact with extra direct-only attr (color) — emits invalid-marker for kpi", () => {
-    expectInvalidMarker(`<kpi data_id="artifact_A" color="green" />`, "kpi");
+  it("rejects kpi with data_id and direct-only attr (color) — emits invalid-marker for kpi", () => {
+    expectInvalidMarker(`<kpi data_id="datatake-A" color="green" />`, "kpi");
   });
 
   it("rejects kpi-direct with extra artifact-only attr (title) — emits invalid-marker for kpi", () => {
@@ -408,13 +446,13 @@ describe("parseResponse — rejection rules", () => {
 
   it("rejects text attr exceeding TEXT_ATTR_MAX_LEN — emits invalid-marker for tabular", () => {
     const longTitle = "a".repeat(TEXT_ATTR_MAX_LEN + 1);
-    expectInvalidMarker(`<tabular data_id="artifact_A" title="${longTitle}" />`, "tabular");
+    expectInvalidMarker(`<tabular data_id="datatake-A" title="${longTitle}" />`, "tabular");
   });
 
   it("accepts text attr at exactly TEXT_ATTR_MAX_LEN", () => {
     const maxTitle = "a".repeat(TEXT_ATTR_MAX_LEN);
     const segs = parseResponse(
-      `<tabular data_id="artifact_A" title="${maxTitle}" />`,
+      `<tabular data_id="datatake-A" title="${maxTitle}" />`,
     );
     expect(segs.some((s) => s.kind === "widget")).toBe(true);
   });
@@ -432,17 +470,20 @@ describe("parseResponse — rejection rules", () => {
     expect(mdText).toContain("<event-calendar");
   });
 
-  // Live sample captured from staging chatbot on 2026-11-17 — the partner emitted temporal-plot
-  // without required date_column and numeric_column.
-  it("live sample: temporal-plot missing date_column and numeric_column → invalid-marker, no raw tag in markdown", () => {
+  // Live sample captured from staging chatbot on 2026-11-17.
+  // Under contract v3 this was invalid (missing date_column, numeric_column).
+  // Under contract v4 these columns come from /chat/data config — the marker is now valid.
+  it("live sample: temporal-plot with no column attrs → valid widget in v4", () => {
     const segs = parseResponse(RES_LIVE_TEMPORAL_PLOT_MISSING_COLS);
-    const inv = segs.find((s): s is InvalidMarkerSegment => s.kind === "invalid-marker");
-    expect(inv, "must emit an invalid-marker segment").toBeDefined();
-    expect(inv!.tag).toBe("temporal-plot");
-    expect(inv!.missing).toContain("date_column");
-    expect(inv!.missing).toContain("numeric_column");
+    expect(segs.some((s) => s.kind === "widget")).toBe(true);
+    expect(segs.some((s) => s.kind === "invalid-marker")).toBe(false);
     const mdText = markdowns(segs).join("");
     expect(mdText).not.toContain("<temporal-plot");
+    const w = widget(segs);
+    expect(w.marker.kind).toBe("temporal-plot");
+    if (w.marker.kind === "temporal-plot") {
+      expect(w.marker.data_id).toBe("artifact-5c7f03953f514cabb0d316327ef2d3c3");
+    }
   });
 });
 

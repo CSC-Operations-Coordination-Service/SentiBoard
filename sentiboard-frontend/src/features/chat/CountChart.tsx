@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CountHistogramMarker, TabularPayload } from "./types";
 import { fetchOnce } from "./DataTable";
+import { widgetDataToTabularPayload, type CountHistogramConfig } from "./widget-data";
 import {
   buildCountModel,
   countReadoutText,
@@ -22,7 +23,7 @@ export type CountChartState =
   | { status: "not_found" }
   | { status: "unavailable" }
   | { status: "invalid" }
-  | { status: "done"; model: CountChartModel };
+  | { status: "done"; model: CountChartModel; richMarker: CountHistogramMarker };
 
 // ---- Color class mapping ---------------------------------------------------
 
@@ -87,6 +88,8 @@ export function CountChartView({
   }
 
   const { model } = state;
+  // richMarker carries column names populated from /chat/data config (v4).
+  const rm = "richMarker" in state ? state.richMarker : marker;
 
   // Table-fallback: date+category case
   if (model.kind === "table-fallback") {
@@ -106,23 +109,24 @@ export function CountChartView({
 
   // "Show as table" mode
   if (showTable) {
+    const count_column = rm.count_column ?? "count";
     const tablePayload: TabularPayload = {
-      data_id: marker.data_id,
+      data_id: rm.data_id,
       title: model.title,
       description: "",
       columns:
         model.kind === "category"
-          ? [marker.category_column!, marker.count_column]
-          : [marker.date_column!, marker.count_column],
+          ? [rm.category_column ?? "category", count_column]
+          : [rm.date_column ?? "date", count_column],
       rows:
         model.kind === "category"
           ? model.bars.map((b) => ({
-              [marker.category_column!]: b.label,
-              [marker.count_column]: b.value,
+              [rm.category_column ?? "category"]: b.label,
+              [count_column]: b.value,
             }))
           : model.bars.map((b) => ({
-              [marker.date_column!]: b.label,
-              [marker.count_column]: b.value,
+              [rm.date_column ?? "date"]: b.label,
+              [count_column]: b.value,
             })),
     };
     const tState: TableState = { status: "done", payload: tablePayload, sort: null };
@@ -249,21 +253,29 @@ export default function CountChart({ marker, requestId }: CountChartProps) {
       return;
     }
     setState({ status: "loading" });
-    fetchOnce(marker.data_id, requestId).then((result) => {
+    fetchOnce(marker.data_id, requestId, "count-histogram").then((result) => {
       if (!result.ok) {
         const status = result.reason === "disabled" ? "unavailable" : result.reason;
         setState({ status });
         return;
       }
-      if (result.kind !== "tabular") {
+      if (result.kind !== "widget-data") {
         setState({ status: "invalid" });
         return;
       }
-      const model = buildCountModel(result.data, marker);
+      const cfg = result.data.config as CountHistogramConfig;
+      const richMarker: CountHistogramMarker = {
+        ...marker,
+        count_column: cfg.count_column ?? undefined,
+        date_column: cfg.date_column ?? undefined,
+        category_column: cfg.category_column ?? undefined,
+      };
+      const payload = widgetDataToTabularPayload(result.data);
+      const model = buildCountModel(payload, richMarker);
       if (model === "invalid") {
         setState({ status: "invalid" });
       } else {
-        setState({ status: "done", model });
+        setState({ status: "done", model, richMarker });
       }
     });
   }, [marker, requestId]);

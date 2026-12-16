@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TemporalPlotMarker, TabularPayload } from "./types";
 import { fetchOnce } from "./DataTable";
+import { widgetDataToTemporalPayload, type TemporalPlotConfig } from "./widget-data";
 import {
   buildTemporalModel,
   resolveSeriesColors,
@@ -282,32 +283,40 @@ export default function TemporalChart({ marker, requestId }: TemporalChartProps)
       return;
     }
     setState({ status: "loading" });
-    fetchOnce(marker.data_id, requestId).then((result) => {
+    fetchOnce(marker.data_id, requestId, "temporal-plot").then((result) => {
       if (!result.ok) {
         const status = result.reason === "disabled" ? "unavailable" : result.reason;
         setState({ status });
         return;
       }
-      if (result.kind !== "tabular") {
+      if (result.kind !== "widget-data") {
         setState({ status: "invalid" });
         return;
       }
-      const model = buildTemporalModel(result.data, marker);
+      const cfg = result.data.config as TemporalPlotConfig;
+      const enrichedMarker: TemporalPlotMarker = {
+        ...marker,
+        date_column: cfg.date_column,
+        numeric_column: cfg.numeric_column,
+        ...(cfg.categorical_column ? { categorical_column: cfg.categorical_column } : {}),
+      };
+      const payload = widgetDataToTemporalPayload(result.data);
+      const model = buildTemporalModel(payload, enrichedMarker);
       if (model === "invalid") {
         setState({ status: "invalid" });
       } else if (model === "too-many-series") {
-        const tr = result.data.temporal_rows ?? [];
+        const tr = payload.temporal_rows ?? [];
         const cols = tr.length > 0 ? Object.keys(tr[0]) : [];
         setState({
           status: "table-only",
           tablePayload: {
-            data_id: result.data.data_id,
-            title: marker.title ?? result.data.title,
+            data_id: payload.data_id,
+            title: marker.title ?? payload.title,
             description: "",
             columns: cols,
             rows: tr,
           },
-          title: marker.title ?? result.data.title,
+          title: marker.title ?? payload.title,
         });
       } else {
         setState({ status: "done", model });

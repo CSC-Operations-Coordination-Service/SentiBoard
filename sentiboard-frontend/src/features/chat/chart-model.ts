@@ -235,6 +235,10 @@ export function buildTemporalModel(
 
   const { date_column, numeric_column, categorical_column } = marker;
 
+  // date_column and numeric_column are populated from /chat/data config (v4).
+  // If they haven't been set yet (config fetch pending or missing), bail out.
+  if (!date_column || !numeric_column) return "invalid";
+
   // Validate required columns exist in temporal_rows
   const sample = rows[0];
   if (!(date_column in sample)) return "invalid";
@@ -326,6 +330,9 @@ export function buildCountModel(
 ): CountChartModel | "invalid" {
   const { count_column, category_column, date_column } = marker;
   const rows = payload.rows;
+
+  // count_column is populated from /chat/data config (v4). Bail out if missing.
+  if (!count_column) return "invalid";
 
   // Validate count_column is numeric in all rows
   for (const row of rows) {
