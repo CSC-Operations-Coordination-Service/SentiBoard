@@ -1,0 +1,18 @@
+{
+  "source": "DEVOCS-311 mock-ups",
+  "strings": {
+    "termsHeroSubtitle": "General terms governing access to and use of the SentiBoard website.",
+    "cookieHeroSubtitle": "How ESA processes personal data and uses cookies on the SentiBoard website.",
+    "tocHeading": "On this page",
+    "cookieTocMeta": "Questions about your data?",
+    "partPrivacy": "Part 1 · Privacy",
+    "partCookies": "Part 2 · Cookies",
+    "optStatusLabel": "Your current status",
+    "optSwitchLabel": "I refuse cookies",
+    "optNoteOptedIn": "Matomo analytics cookies are currently allowed on this website.",
+    "optNoteOptedOut": "Matomo will not track your visits. Untick the box to opt back in.",
+    "toTopLabel": "Back to top",
+    "tocGroupPrivacy": "Privacy",
+    "tocGroupCookies": "Cookies"
+  }
+}

@@ -17,8 +17,8 @@ export const ROUTES = {
   availability: { path: "/availability", title: "Data Availability", ported: false },
   processors: { path: "/processors", title: "Processors", ported: true },
   news: { path: "/news", title: "News", ported: true },
-  terms: { path: "/terms-conditions", title: "Terms & Conditions", ported: false },
-  cookies: { path: "/cookie-notice", title: "Cookie Notice", ported: false },
+  terms: { path: "/terms-conditions", title: "Terms & Conditions", ported: true },
+  cookies: { path: "/cookie-notice", title: "Cookie Notice", ported: true },
 } satisfies Record<string, PageRoute>;
 
 export const SITE_NAME = "Copernicus Dashboard";
