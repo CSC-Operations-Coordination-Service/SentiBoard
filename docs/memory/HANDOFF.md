@@ -60,34 +60,20 @@ Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the 
 
 Backend and collector done and deployed on OER (STATE.md). Open:
 
-- **Frontend — KML plan links (DEVOCS-221, branch `feature/DEVOCS-221-kml-links`, in progress):**
+- **Frontend — KML plan links (DEVOCS-221, branch `feature/DEVOCS-221-kml-links`, ready for PR):**
   a line under the Acquisitions filter bar (both globe routes) links to the ESA KML file per satellite
-  for the selected day (newest file per satellite, satellite order; S3/S5P show a notice).
-  Helpers in `src/features/acquisitions/plan-filter.ts` (`planFilesForDay`, `newestPerSatellite`,
-  `sortBySatelliteOrder`, `planFileLabelDates`, with tests).
-  **Mock data:** `plan-mock-data.ts` is imported in both `page.tsx` files — this branch must not be
-  merged into develop as is.
-  **Wiring to the real endpoint (next step):** call `GET /acquisition-plan/` for the selected day
-  (`date_to` must be after `date_from`; filters on observation start; max 31 days; page with
-  `offset`/`limit`). Skip plans with `file_name` null (collected before the maas-collector
-  `feature/simplehttp-links-report-name` fix reaches OER). Group by `file_name`:
-  `satellite_unit` → `satellite`, `file_url` → `url`, `valid_from`/`valid_to` → `validFrom`/`validTo`,
-  latest `ingestion_time` in the group → `firstSeen`; drop `lastSeen` from `PlanFile`. Then delete
-  `plan-mock-data.ts` and its imports and regenerate `api/openapi.json`.
-  `ingestion_time` is the last write: when a newer file repeats a datatake, the plan is rewritten
-  with the newer file's name and time (Conor, 2026-12-14), so "newest = latest ingestion_time" holds.
-  **Check once deployed:** datetimes end in `Z`/`+00:00`; a `file_url` really opens the KML;
-  duplicate datatakes remain until the clean-up job is scheduled on OER.
-  **Status 2026-12-14 (Commit 6):** wired with real data via `getPlanFiles(dayKey, todayKey)` in
-  `data.ts`. When the backend returns ≥ 1 file, `planFilesSample: false`. When it returns zero
-  files or throws, falls back to `mockPlanFiles(todayKey)` with `planFilesSample: true`; the KML
-  bar then shows "(sample data)" after the prefix. The backend (`sha-4205213`) is not yet on OER —
-  locally the sample path is always taken.
-  **Once OER shows real files:** confirm datetimes end in `Z`/`+00:00`, file URLs open KML
-  downloads, and the bar shows no "(sample data)". Then: delete `plan-mock-data.ts`, remove its
-  import from `data.ts`, simplify `getPlanFiles` to never return `sample: true`, remove the
-  `planFilesSample` prop and its JSX. Re-run lint/type-check/tests/build, re-verify on OER, then
-  the branch is mergeable.
+  for the selected day (newest file per satellite, satellite order; S3/S5P show a notice; no line
+  when the day has no plan files). Helpers in `src/features/acquisitions/plan-filter.ts`
+  (`planFilesFromPlans`, `planFilesForDay`, `newestPerSatellite`, `sortBySatelliteOrder`,
+  `planFileLabelDates`, with tests).
+  **Data:** `getPlanFiles(dayKey)` in `data.ts` calls `GET /acquisition-plan/` for the selected day,
+  skips plans with `file_name` null, groups by `file_name` (newest = latest `ingestion_time`: when a
+  newer file repeats a datatake, the plan is rewritten with the newer file's name, Conor 2026-12-14),
+  and returns `[]` on error. No mock data. `api/openapi.json` exported from backend `sha-4205213`.
+  **Verified 2026-12-16** locally against OER (backend `sha-f3d468d`, collector `sha-95e5a31`):
+  datetimes end in `Z`, `file_url` downloads the KML, older days have file names too.
+  Local dev reaches the OER backend directly with `BACKEND_URL=http://172.28.89.3/sentiboard/backend`
+  (VPN); the public staging domain does not route `/sentiboard/backend/`.
   **Open questions for ESA** (with the detailed proposal): latest file only or all; links for past
   days (old files move to the archive); S3/S5P wording; direct download vs link to the ESA page;
   the page only allows the last 15 days, never future ones.
