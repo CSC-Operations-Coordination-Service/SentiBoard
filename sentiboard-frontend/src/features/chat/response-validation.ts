@@ -25,14 +25,24 @@ function validateEntry(raw: unknown): LinkAction | null {
 
   if (!isPlainObject(action.args)) return null;
   if (typeof action.args.page !== "string" || action.args.page.length === 0) return null;
-  for (const v of Object.values(action.args)) {
-    if (typeof v !== "string") return null;
+
+  const normalizedArgs: Record<string, string> = {};
+  for (const [k, v] of Object.entries(action.args)) {
+    if (typeof v === "string") {
+      normalizedArgs[k] = v;
+    } else if (Array.isArray(v)) {
+      if (v.length === 0) continue; // empty array → omit the key
+      if (!v.every((e) => typeof e === "string")) return null;
+      normalizedArgs[k] = (v as string[]).join(",");
+    } else {
+      return null;
+    }
   }
 
   return {
     ref,
     text: cleanText,
-    action: { type: "link", args: action.args as Record<string, string> },
+    action: { type: "link", args: normalizedArgs },
   };
 }
 

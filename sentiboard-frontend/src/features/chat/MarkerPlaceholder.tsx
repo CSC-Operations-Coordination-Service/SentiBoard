@@ -18,6 +18,7 @@ const INVALID_NOUN: Record<string, string> = {
   "count-histogram": "chart",
   tabular: "table",
   kpi: "KPI",
+  gauge: "gauge",
 };
 
 type Props = { marker: NonDirectMarker } | { invalid: InvalidMarkerSegment };

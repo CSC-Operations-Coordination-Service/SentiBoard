@@ -14,6 +14,7 @@ const TAG_NAMES = [
   "temporal-plot",
   "count-histogram",
   "kpi",
+  "gauge",
   "link",
 ] as const;
 

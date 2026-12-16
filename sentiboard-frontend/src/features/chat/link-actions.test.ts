@@ -261,6 +261,48 @@ describe("validateActions", () => {
     expect(validateActions({ ref: "1" })).toHaveLength(0);
   });
 
+  it("joins a single-element list-of-strings arg", () => {
+    const raw = [
+      { ref: "1", text: "S2 Data", action: { type: "link", args: { page: "availability", missions: ["S2"] } } },
+    ];
+    const result = validateActions(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].action.args.missions).toBe("S2");
+  });
+
+  it("joins a multi-element list-of-strings arg with ','", () => {
+    const raw = [
+      { ref: "1", text: "S1+S2", action: { type: "link", args: { page: "availability", missions: ["S1", "S2"] } } },
+    ];
+    const result = validateActions(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].action.args.missions).toBe("S1,S2");
+  });
+
+  it("drops an action whose list arg contains a non-string element", () => {
+    const raw = [
+      { ref: "1", text: "Bad", action: { type: "link", args: { page: "availability", missions: ["S1", 2] } } },
+    ];
+    expect(validateActions(raw)).toHaveLength(0);
+  });
+
+  it("drops an action whose arg is an object", () => {
+    const raw = [
+      { ref: "1", text: "Bad", action: { type: "link", args: { page: "availability", missions: {} } } },
+    ];
+    expect(validateActions(raw)).toHaveLength(0);
+  });
+
+  it("omits an empty-array arg and keeps the action when page is present", () => {
+    const raw = [
+      { ref: "1", text: "No missions", action: { type: "link", args: { page: "availability", missions: [] } } },
+    ];
+    const result = validateActions(raw);
+    expect(result).toHaveLength(1);
+    expect(result[0].action.args).not.toHaveProperty("missions");
+    expect(result[0].action.args.page).toBe("availability");
+  });
+
   it("keeps good entries and drops bad ones in a mixed array", () => {
     const raw = [
       { ref: "1", text: "Good", action: { type: "link", args: { page: "home" } } },

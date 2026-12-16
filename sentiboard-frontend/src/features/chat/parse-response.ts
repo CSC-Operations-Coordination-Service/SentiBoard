@@ -10,7 +10,7 @@ const log = logger("chat");
 // "link" is intentionally absent: it is handled inline (never becomes a segment) and a marker
 // with a missing/wrong-type action is silently dropped rather than showing a placeholder block.
 const KNOWN_TAG_NAMES = new Set([
-  "kpi", "tabular", "temporal-plot", "count-histogram",
+  "kpi", "tabular", "temporal-plot", "count-histogram", "gauge",
 ]);
 
 /**
@@ -76,6 +76,7 @@ const ALLOWED_COUNT_HISTOGRAM = new Set([
 const ALLOWED_KPI_BROAD = new Set(["data_id", "title", "label", "value", "color", "delta"]);
 const ALLOWED_KPI_ARTIFACT = new Set(["data_id", "title"]);
 const ALLOWED_KPI_DIRECT = new Set(["label", "value", "color", "delta"]);
+const ALLOWED_GAUGE_DIRECT = new Set(["label", "value", "color", "delta"]);
 
 // Returns the names of required attributes that are absent or empty.
 // Used only after validateMarker already returned null, so this is diagnostic only.
@@ -95,6 +96,11 @@ function requiredMissing(tagName: string, attrs: Map<string, string>): string[] 
         if (!attrs.get("label")) absent.push("label");
         if (!attrs.get("value")) absent.push("value");
       }
+      break;
+    }
+    case "gauge": {
+      if (!attrs.get("label")) absent.push("label");
+      if (!attrs.get("value")) absent.push("value");
       break;
     }
   }
@@ -218,6 +224,29 @@ function validateMarker(tagName: string, attrs: Map<string, string>): WidgetMark
         kind: "kpi-direct",
         label,
         value,
+        ...(color !== undefined && { color }),
+        ...(delta !== undefined && { delta }),
+      };
+    }
+
+    case "gauge": {
+      // data_id is not in ALLOWED_GAUGE_DIRECT, so a gauge with data_id hits the
+      // hasUnknownAttrs check and returns null → invalid-marker placeholder.
+      if (hasUnknownAttrs(attrs, ALLOWED_GAUGE_DIRECT)) return null;
+      const label = req(attrs, "label");
+      if (!label || !isTextAttr(label)) return null;
+      const rawValue = req(attrs, "value");
+      if (!rawValue) return null;
+      const numValue = Number(rawValue);
+      if (!Number.isFinite(numValue) || numValue < 0 || numValue > 100) return null;
+      const color = opt(attrs, "color");
+      if (color !== undefined && !isKpiColor(color)) return null;
+      const delta = opt(attrs, "delta");
+      if (delta !== undefined && !isTextAttr(delta)) return null;
+      return {
+        kind: "kpi-direct",
+        label,
+        value: numValue.toFixed(1) + "%",
         ...(color !== undefined && { color }),
         ...(delta !== undefined && { delta }),
       };

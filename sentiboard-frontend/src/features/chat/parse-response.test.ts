@@ -179,6 +179,67 @@ describe("parseResponse — KPI markers", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Gauge marker
+// ---------------------------------------------------------------------------
+
+describe("parseResponse — gauge marker", () => {
+  it("parses real gauge from contract v4: value rounded to one decimal, label and color kept", () => {
+    const raw = `<gauge label="S2 publication completeness (1-7 Dec 2026)" value="59.736" color="orange" />`;
+    const segs = parseResponse(raw);
+    const w = widget(segs);
+    expect(w.marker.kind).toBe("kpi-direct");
+    if (w.marker.kind !== "kpi-direct") return;
+    expect(w.marker.value).toBe("59.7%");
+    expect(w.marker.label).toBe("S2 publication completeness (1-7 Dec 2026)");
+    expect(w.marker.color).toBe("orange");
+  });
+
+  it("accepts all five valid gauge colors", () => {
+    for (const color of ["green", "orange", "red", "blue", "gray"] as const) {
+      const segs = parseResponse(`<gauge label="L" value="50" color="${color}" />`);
+      const w = widget(segs);
+      expect(w.marker.kind).toBe("kpi-direct");
+      if (w.marker.kind === "kpi-direct") expect(w.marker.color).toBe(color);
+    }
+  });
+
+  it("parses gauge with no optional fields — value rounded, no color or delta", () => {
+    const segs = parseResponse(`<gauge label="L" value="99.999" />`);
+    const w = widget(segs);
+    expect(w.marker.kind).toBe("kpi-direct");
+    if (w.marker.kind === "kpi-direct") {
+      expect(w.marker.value).toBe("100.0%");
+      expect(w.marker.color).toBeUndefined();
+      expect(w.marker.delta).toBeUndefined();
+    }
+  });
+
+  it("rejects gauge with value > 100 — emits invalid-marker", () => {
+    expectInvalidMarker(`<gauge label="L" value="150" />`, "gauge");
+  });
+
+  it("rejects gauge with non-numeric value 'abc' — emits invalid-marker", () => {
+    expectInvalidMarker(`<gauge label="L" value="abc" />`, "gauge");
+  });
+
+  it("rejects gauge with partially-numeric value '59.7abc' — emits invalid-marker", () => {
+    expectInvalidMarker(`<gauge label="L" value="59.7abc" />`, "gauge");
+  });
+
+  it("rejects gauge with unknown color 'purple' — emits invalid-marker", () => {
+    expectInvalidMarker(`<gauge label="L" value="50" color="purple" />`, "gauge");
+  });
+
+  it("rejects gauge with an extra attribute — emits invalid-marker", () => {
+    expectInvalidMarker(`<gauge label="L" value="50" extra="x" />`, "gauge");
+  });
+
+  it("rejects gauge with data_id — shows placeholder, never raw text", () => {
+    expectInvalidMarker(`<gauge data_id="artifact_X" />`, "gauge");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Segment order and merging
 // ---------------------------------------------------------------------------
 
