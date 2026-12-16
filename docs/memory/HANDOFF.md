@@ -4,6 +4,8 @@ Open work and known issues, newest first. Completed history → [HANDOFF-archive
 
 ## Chatbot — DEVOCS-263 (branch `feature/DEVOCS-263-chatbot-UI-integration`)
 
+**Contract:** `docs/design/chatbot-contract-v4.md` is the current one (partner's document of 15 Dec 2026; "v4" is our name, the document has no number). Previous: `chatbot-contract-v3.md` (9 Dec 2026). Both are local only (git-excluded).
+
 State: inline links (`<link ref="n"/>`) rendered; contract v3 request side complete. See [features/chatbot.md](features/chatbot.md).
 
 **Settings:** `CHATBOT_SEND_REQUEST_ID=false` (default); set `true` once SERCO deploys contract-v3 that accepts `request_id` on assistant messages. Staging returns 422 for it today.
