@@ -195,6 +195,7 @@ Done and verified, see [features/chatbot.md](features/chatbot.md). Open:
 Deleted: `src/features/acquisitions/mock-data.ts`.
 
 Updated files:
+
 - `src/features/acquisitions/stations.ts` — new; `COPERNICUS_STATIONS: Station[]` with the 5 real fixed positions (values from prototype mock-up `AcquisitionsGlobeEarth.tsx` STATIONS constant)
 - `src/features/acquisitions/data.ts` — `getAcquisitions(dayKey)` now returns `{ datatakes: [], stations: COPERNICUS_STATIONS }` with a TODO for the real endpoint
 - `src/app/acquisitions-globe-earth/page.tsx` — removed `resolveMockTimes`, `dayMs`, early-return; always adapts and renders `AcquisitionsGlobe`
@@ -204,6 +205,7 @@ Updated files:
 ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean (both routes PPR ◐).
 
 **What to check in the browser:**
+
 - `/acquisitions-globe-earth` loads; globe shows with 5 station markers and sim clock running; KPIs show 0 / "—"; toolbar renders (all dropdowns empty); empty-state message "Acquisition data is not available yet." appears between toolbar and globe.
 - `/acquisitions-globe` same with stylised planet.
 - No console errors.
@@ -216,23 +218,23 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean 
 
 **Per datatake** (fields of `RawAcqDatatake`, which is `AcqDatatake` without `comp`/`cls` — those are derived by the adapter):
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | `string` | Unique datatake identifier |
-| `sat` | `string` | Full satellite name, e.g. `"Sentinel-2A"` |
-| `unit` | `string` | Short unit code, e.g. `"S2A"` |
-| `station` | `string` | Downlink station name |
-| `lat` | `number` | Footprint centre latitude (degrees) |
-| `lon` | `number` | Footprint centre longitude (degrees) |
-| `swathKm` | `number` | Swath width in km (used for footprint geometry) |
-| `periodMin` | `number` | Orbital period in minutes (used for trail and ahead-track) |
-| `startIso` | `string` | Sensing start time, ISO 8601 UTC |
-| `sensingS` | `number` | Sensing duration in seconds |
-| `status` | `string` | `"Published"` \| `"Processing"` \| `"Failed"` |
-| `mode` | `string` | Instrument mode label, e.g. `"IW · DV"` |
-| `absOrbit` | `string` | Absolute orbit number (zero-padded string) |
-| `levels` | `AcqLevel[]` | Product types with pct per level (drives `comp`/`cls` in adapter) |
-| `kmlLink` | `{ url: string; filename: string }` *(optional)* | Acquisition plan KML download |
+| Field       | Type                                             | Notes                                                             |
+| ----------- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| `id`        | `string`                                         | Unique datatake identifier                                        |
+| `sat`       | `string`                                         | Full satellite name, e.g. `"Sentinel-2A"`                         |
+| `unit`      | `string`                                         | Short unit code, e.g. `"S2A"`                                     |
+| `station`   | `string`                                         | Downlink station name                                             |
+| `lat`       | `number`                                         | Footprint centre latitude (degrees)                               |
+| `lon`       | `number`                                         | Footprint centre longitude (degrees)                              |
+| `swathKm`   | `number`                                         | Swath width in km (used for footprint geometry)                   |
+| `periodMin` | `number`                                         | Orbital period in minutes (used for trail and ahead-track)        |
+| `startIso`  | `string`                                         | Sensing start time, ISO 8601 UTC                                  |
+| `sensingS`  | `number`                                         | Sensing duration in seconds                                       |
+| `status`    | `string`                                         | `"Published"` \| `"Processing"` \| `"Failed"`                     |
+| `mode`      | `string`                                         | Instrument mode label, e.g. `"IW · DV"`                           |
+| `absOrbit`  | `string`                                         | Absolute orbit number (zero-padded string)                        |
+| `levels`    | `AcqLevel[]`                                     | Product types with pct per level (drives `comp`/`cls` in adapter) |
+| `kmlLink`   | `{ url: string; filename: string }` _(optional)_ | Acquisition plan KML download                                     |
 
 **Ground stations** are real fixed positions committed in `src/features/acquisitions/stations.ts` — the backend does not need to serve them.
 
@@ -243,6 +245,7 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean 
 ## Acquisitions — Session 6b: Slice 6 audit fixes (2026-11-10, branch `feature/DEVOCS-219-acquisitions`)
 
 Updated files:
+
 - `src/features/acquisitions/model.ts` — `kpiStats`: `acquiredPct` now counts `status !== "Failed"`; `failedCount` stays `comp === 0`
 - `src/features/acquisitions/model.test.ts` — 8 new kpiStats tests (468 total); covers Failed-with-comp-gt-0
 - `src/features/acquisitions/AcquisitionsGlobe.tsx` — F2: `log.warn` via `logger("acquisitions-globe")`; F7: simbar span = `YYYY-MM-DD HH:MM:SSZ`, `<small>SIMULATION TIME</small>`; F8: station cap/ring/link all `0x00e5ff` (cap 0.06, ring 0.28, link 0.75 dashSize 0.006 gapSize 0.006); removed `fillColour` helper and its CSS-root setup (now unused)
@@ -252,6 +255,7 @@ Updated files:
 ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean (both routes PPR ◐).
 
 **ESLint disable comments confirmed real (kept in place):**
+
 - `AcquisitionsGlobe.tsx:427` — `set-state-in-effect`: `setDisplayedDtk` inside a `useEffect` (the timer-delayed unmount path). Lint flags it without the comment.
 - `AcquisitionsGlobe.tsx:1172-1178` — `react-hooks/immutability`: `.visible` mutations on Three.js mesh refs inside a `useEffect`. Lint flags it without the comment.
 
@@ -262,9 +266,11 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 468/468 tests, `pnpm build` clean 
 ## Acquisitions — Session 6: datatake detail panel (2026-11-10, branch `feature/DEVOCS-219-acquisitions`)
 
 New files:
+
 - `src/features/acquisitions/DatatakePanel.tsx` — panel component (eyebrow, ID, satellite, status pill with glow, close button, completeness KPI, sensing/missing, 15 record rows after 6b fixes)
 
 Updated files:
+
 - `src/features/acquisitions/AcquisitionsGlobe.tsx` — selection via `?datatake=` URL param; `displayedDtk` state with 500 ms fade-out delay; `navigateRef`, `urlViewRef`, `filteredDatatakesRef` stable refs (render-body assignment); `selectedDtkIdRef`, `selectedSatUnitRef`, `prevDtkIdRef`; extended document keydown handler (`[`/`]` cycle, `Enter` play/pause, `Escape` → close dropdown then deselect); fly-to `useEffect` with out-first (1.2) when switching while zoom > 1.6; `fitZoom` + `geoDistRad` helpers; globe picking via `THREE.Raycaster` in `onPointerUp`; `⌖` deselects when something is selected; footprint pulse + selected visuals in rAF; `aheadTrail` (`LineDashedMaterial`) shown for selected satellite; side column JSX (`hasSel`, `sideCol`, `dtkRail`)
 - `src/features/acquisitions/acq-globe.module.css` — `.sideCol`, `.hasSel`, `.dtkRail`, `.dtkBlock`, `@keyframes acqIn`, `.eyebrow`, `.dtkHead`, `.acqHeadR`, `.pill`, `.acqClose`, `.dtkId`, `.mission`, `.dtkKpi`, `.big`, `.dtkAside`, `.gap`, `.acqRecord`; responsive (< 980 px panel drops below globe); reduced-motion
 
@@ -303,6 +309,7 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean 
 ## Acquisitions — Session 5: filter toolbar + KPIs (2026-11-10, branch `feature/DEVOCS-219-acquisitions`)
 
 Updated files:
+
 - `src/features/acquisitions/AcquisitionsGlobe.tsx` — `useSearchParams` + `parseAcqView` → `view`; three-tier filter cascade (`satFilteredDatatakes` → `satDayDatatakes` → `filteredDatatakes`; `dropdownDatatakes` = sat + day + search); KPI row; toolbar with Satellite / Day / Datatake dropdowns and Search; visibility effect `[scene, prepared, filteredDatatakes, ...]` toggles `.visible` on `footprintMeshesRef` without rebuilding geometry; `filteredUnitsRef` hides satellite dots/trails in rAF; Escape closes open dropdown (single document handler, no canvas Escape — `0` already resets view); outside-click handler; `openDropdownRef` synced via `useEffect`
 - `src/features/acquisitions/acq-globe.module.css` — KPI row, toolbar, in-flow dropdowns (`.fdropOpen` class-driven: `grid-template-rows: 1fr` + `visibility: visible; transition-delay: 0s`), calendar, search, responsive breakpoints
 
@@ -326,11 +333,13 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean 
 > DECISIONS.md 2026-11-30 decisions 1 and 4.
 
 **What is NOT in Slice 5:**
+
 - Datatake detail panel (open on pick, close on deselect, fly-to on open)
 - Deselect with Escape (Slice 5; `0` already resets the view)
 - Footprint pulse / selected-trail highlight
 
 **Browser checks (compare vs mock-up):**
+
 1. Load `/acquisitions-globe-earth`. KPI row with four figures appears above the globe. Date heading shows "9 – 10 November 2026".
 2. Open Satellite dropdown → list expands in-flow, globe stays below; caption turns cyan. Pick "S2A" → URL gets `?satellite=S2A`, only S2 footprints visible, S1/S3 satellite dots hidden.
 3. Open Day → calendar shows November 2026; only today (10) is a `<button>` with cyan dot; all other days are plain `<span>` (no click). Picking 10 adds `&day=2026-11-10`; heading changes to "10 November 2026".
@@ -358,6 +367,7 @@ Fixed after first browser comparison against mock-up. All checks pass; ready to 
 5. **Mock data on wrong day** — `getMockData` was computing `startIso = dayStart − offsetS` (yesterday). Restructured: `getMockData` now returns raw `RawAcqSpec[]` (pure, cacheable); `resolveMockTimes(specs, nowMs, dayMs)` in `mock-data.ts` computes `startIso = nowMs − offsetS` and filters `minutesFromMidnight >= 0`. Both page components call it after `connection()`. Trail "long lines" bug was a symptom of this — resolved.
 
 Updated files:
+
 - `src/features/acquisitions/acqGeometry.ts` — added `FILL_R`, `OUTLINE_R`, `geoToXyz`, `buildFootprintFill`
 - `src/features/acquisitions/acqGeometry.test.ts` — 18 new `buildFootprintFill` tests (460 total)
 - `src/features/acquisitions/AcquisitionsGlobe.tsx` — badge ref reset removed; SpaceBackdrop added; footprint section rewritten; `THREE.Line`+`OUTLINE_R`+renderOrder
@@ -370,6 +380,7 @@ Updated files:
 ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean.
 
 **Browser checks for Session 4 (compare vs mock-up at port 5180):**
+
 1. Station and satellite labels appear next to their markers in both looks.
 2. At any time outside ~06:00–18:00 UTC over Europe, the terminator and city lights are visible.
 3. Starfield (SpaceBackdrop) shows behind the globe in both looks.
@@ -379,16 +390,19 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 460/460 tests, `pnpm build` clean.
 ## Acquisitions — Session 3: datatake overlays + simulation clock (2026-11-10, branch `feature/DEVOCS-219-acquisitions`)
 
 New files:
+
 - `src/features/acquisitions/acqGeometry.ts` — orbital mechanics (prepDatatake, subPoint, buildFootprint, dest, bearing); no browser deps; pure module
 - `src/features/acquisitions/acqGeometry.test.ts` — 24 tests (minutesFromMidnight, prepDatatake, subPoint, dest, bearing, buildFootprint)
 
 Updated files:
+
 - `src/features/acquisitions/AcquisitionsGlobe.tsx` — renamed `_scene`/`_data` stubs; added prepared+satUnits useMemos; parent useEffect building all 3D overlays; rAF loop extended for clock + satellite/station/overlay updates; simbar JSX; overlay badge JSX (DOM-ref driven)
 - `src/features/acquisitions/acq-globe.module.css` — simbar, overlayBadges container, .stn/.sat badge classes
 
 ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 442/442 tests, `pnpm build` all clean.
 
 **What is in Slice 3:**
+
 - Footprint fills (fan-triangulated from centroid, opacity 0.24) and outlines (LineLoop), colour by `cls` (ok/warn/crit → `0x34d399`/`0xf5b544`/`0xff5c5c`)
 - Satellite dot (SphereGeometry r=0.012) + trail (31 pts, 0.8 min spacing, opacity 0.28)
 - Station cap (fan triangles at 22° threshold), ring (LineLoop), dashed contact links (LineDashedMaterial) per satellite
@@ -398,6 +412,7 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 442/442 tests, `pnpm build` all cl
 - Off-screen pause (IntersectionObserver from Slice 2) skips clock + all overlay updates too
 
 **Slice 5 hook-in points (not in code):**
+
 - Selected datatake pulsing footprint: change fill opacity from 0.24 → 0.34–0.52 animated
 - Selected satellite trail: opacity 0.28 → 0.70, plus dashed ahead-track line
 - Fly-to on click: call `rotateTo(lon, lat, zoom)` from the datatake click handler
@@ -408,6 +423,7 @@ ESLint: 0 errors, 0 warnings. `tsc --noEmit`, 442/442 tests, `pnpm build` all cl
 Wide-swath footprints (swathKm > 500) are fan-triangulated the same as narrow ones. The mock-up used slerp subdivision across-track for those; this implementation uses simple `dest()` calls for each step edge, which is correct for Slice 3. If noticeable distortion appears at high zoom on S1 Extra-Wide (400 km), add slerp subdivision in Slice 5.
 
 **Browser checks (compare vs mock-up dev server on port 5180):**
+
 1. Open `/acquisitions-globe-earth` or `/acquisitions-globe`. Globe renders with footprint fills and outlines over the datatake area.
 2. Each satellite shows a dot and a 31-point trail behind it.
 3. Station markers appear. When a satellite is within 22° of a station, the dashed link is visible and the station badge gets the cyan ring + colour.
@@ -419,6 +435,7 @@ Wide-swath footprints (swathKm > 500) are fan-triangulated the same as narrow on
 ## Acquisitions — Session 2: globe engine (2026-11-09, branch `feature/DEVOCS-219-acquisitions`)
 
 New files:
+
 - `src/features/acquisitions/ThreeEarth.tsx` — WebGLRenderer, stars/atmosphere, `paused` prop via `useLayoutEffect`-synced ref, `forceContextLoss()` after `renderer.dispose()` in cleanup
 - `src/features/acquisitions/dayNightEarth.ts` — day/night shader material; textures via `asset()`
 - `src/features/acquisitions/stylizedEarth.ts` — vector coastline/land/graticule shader material
@@ -427,6 +444,7 @@ New files:
 - `public/assets/globe/earth-day.jpg`, `public/assets/globe/earth-night.jpg` — equirectangular textures
 
 Updated files:
+
 - `src/features/acquisitions/acq-globe.module.css` — added Slice 2 classes (`.stageRow`, `.globeStage`, `.canvasWrap`, `.globeZoomed`, `.zoomCtl`, `.acqWheelHint`, responsive)
 - `src/app/acquisitions-globe-earth/page.tsx` — wired `<AcquisitionsGlobe look="imagery" ...>`
 - `src/app/acquisitions-globe/page.tsx` — wired `<AcquisitionsGlobe look="stylized" ...>`
@@ -438,6 +456,7 @@ ESLint: 0 errors, 2 expected warnings (`_data` and `_scene` are Slice 3 stubs). 
 **WebGL leak check:** navigate between `/acquisitions-globe` and `/acquisitions-globe-earth` about 20 times in `pnpm build && pnpm start`. Open the browser console. No "Too many active WebGL contexts" warning must appear. If it does, `forceContextLoss()` is not being called — check that cleanup order in ThreeEarth is `renderer.dispose()` then `renderer.forceContextLoss()`.
 
 **Slice 3 hook-in points:**
+
 - `const [_scene, setScene]` → rename to `scene`; add `useEffect(() => { if (!scene) return; buildOverlays(scene, ...); }, [scene])`
 - `const _data` parameter → rename to `data`; pass to `buildOverlays`
 - `simTimeRef.current` is currently frozen at mount time; Slice 3 (simulation bar) advances it
@@ -445,10 +464,12 @@ ESLint: 0 errors, 2 expected warnings (`_data` and `_scene` are Slice 3 stubs). 
 ## Acquisitions — Session 1b: route shells (2026-11-09, branch `feature/DEVOCS-219-acquisitions`)
 
 New files:
+
 - `src/features/acquisitions/copy.ts` — SEO, ACQ_HERO_IMG, ACQ_TITLE, ACQ_SUBTITLE
 - `src/features/acquisitions/acq-globe.module.css` — `.page` and `.empty` (Slice 2 extends)
 
 Updated files:
+
 - `src/app/acquisitions-globe-earth/page.tsx` — full route with metadata, Suspense, AcquisitionsContent
 - `src/app/acquisitions-globe/page.tsx` — same; canonical → `/acquisitions-globe-earth`
 - `sentiboard-frontend/next.config.ts` — 308 redirects for `/acquisitions-status.html` and `/acquisitions-status`
@@ -463,6 +484,7 @@ ESLint, `tsc --noEmit`, 418/418 tests, `pnpm build` all clean. Both routes show 
 ## Acquisitions — Session 1a: data layer (2026-11-09, branch `feature/DEVOCS-219-acquisitions`)
 
 New files:
+
 - `src/lib/missions.ts` — shared MissionId, MISSION_ORDER, MISSION_DISPLAY, MISSION_ID_OF, SATELLITES_OF, ALL_SATELLITES, DAY_MS, fmtDate, fmtDateTime, kpiFmt
 - `src/lib/url-params.ts` — shared ParamSource, reader(), parseOffSet()
 - `src/features/acquisitions/types.ts` — AcqDatatake, AcqLevel, AcqProductType, Station, AcquisitionsData
@@ -476,6 +498,7 @@ New files:
 - `src/features/acquisitions/url-state.test.ts`
 
 Updated files:
+
 - `src/features/availability/model.ts` — now imports+re-exports from @/lib/missions; keeps all availability-specific symbols
 - `src/features/availability/url-state.ts` — now imports ParamSource/reader/parseOffSet from @/lib/url-params
 
@@ -554,7 +577,7 @@ ESLint, `tsc --noEmit`, 366/366 tests, `pnpm build` all clean.
 - **Tooltip:** single fixed `<div>` portal on `document.body` (created after mount). Populated on
   bar `mouseenter` and keyboard `focus`; hidden on `mouseleave`, `blur` and scroll. Content: ID,
   Acquisition %, Publication % (via `cardSides`), Start/Stop UTC HH:MM. Position: `clientX+18,
-  clientY−h−14`; right-overflow flips to `clientX−w−18`; top-overflow drops to `clientY+20`.
+clientY−h−14`; right-overflow flips to `clientX−w−18`; top-overflow drops to `clientY+20`.
 - **Bar buttons:** `aria-label="<id> <status>"`. `tileSelected` ring on the picked bar.
 - **Animation state management:** `animating` starts `true` from `useState`; mount effect schedules
   `setAnimating(false)` via `setTimeout` (not synchronously in the effect body — avoids the
@@ -707,11 +730,11 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
 
 - Shell, `/processors`, `/events` and `/` (home) are ported. Placeholders ("coming soon", noindex,
   not in the sitemap) remain for `/acquisitions-globe`, `/acquisitions-globe-earth`,
-  `/availability`, `/terms-conditions`, `/cookie-notice`. Port each as its own vertical slice
-  (AGENTS.md §7), from the prototype at `~/work/SentiBoard/design/react-mockups`. Their final URLs
-  and legacy redirects are not decided yet: the placeholders use the prototype's paths; apply the
-  308 rule in DECISIONS.md when each is ported (legacy URLs on `origin/main`, e.g.
-  `/data-availability`, `/acquisitions-status.html`, `/newsList.html`).
+  `/availability`. Port it as its own vertical slice
+  (AGENTS.md §7), from the prototype at `~/work/SentiBoard/design/react-mockups`. Its final URL
+  and legacy redirects are not decided yet: the placeholder uses the prototype's path; apply the
+  308 rule in DECISIONS.md when it is ported (legacy URLs on `origin/main`, e.g.
+  `/data-availability`).
 - The Acquisitions pages need Three.js (`ThreeEarth`, `AcquisitionGlobe*`): load with
   `next/dynamic({ ssr: false })` from a client component, as the Processors timeline does.
 - **`src/styles/global.css` was copied verbatim** from the prototype and contains the styles of
@@ -729,6 +752,7 @@ routes 503), exits with code 3 on a TLS error, and every route of the frontend a
 ## DEVOCS-219 — Data Availability + Events + News + Acquisitions + Chat widget bugs (updated 2026-12-03)
 
 Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-219-frontend-bugs was merged):
+
 - **ec6946f** `src/features/availability/url-state.ts` header comment was wrong (said range 1|7|30|null, default 30); corrected to range 1|7|30|90|null, default 7. Docs only, no logic change.
 - **df8b923** Home news panel no longer covers the screen on phones (≤640px).
   - Panel capped at `60dvh` (60vh fallback) with `overflow-y: auto` on phones; was uncapped and pushed visible page content to 28 px (375px) / 4 px (320px). After fix: 198 / 175 px visible below.
@@ -743,6 +767,7 @@ Done on bugfix/DEVOCS-219-frontend-bugs-2 (follow-up branch after bugfix/DEVOCS-
 Before a delivery, also check navigation with a BASE_PATH build (plain `pnpm dev` has no base path).
 
 Done on bugfix/DEVOCS-219-frontend-bugs:
+
 - Mission/Status filters: "All" option, "All" in trigger, summary row
   with colored dots (status legend colors; MISSION_COLOR now in src/lib/mission-colors.ts, copied
   from mock-ups AcquisitionsLadder.tsx:121), n/m counts removed
@@ -754,7 +779,7 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
   months" label); tabs now render [1D, 7D, 30D, 3M, Custom]
 - Default range changed to 7D (legacy default was 'week'); range=7 omitted
   from URL as default, range=30/90 explicit
-Events done on bugfix/DEVOCS-219-frontend-bugs:
+  Events done on bugfix/DEVOCS-219-frontend-bugs:
 - Reset always visible: always-rendered `<a className={s.reset}>`, href from
   `resetView(view)` (clears type/mission/satellite/search/event, keeps year/month);
   cyan restyled to match DA's look
@@ -769,9 +794,9 @@ Events done on bugfix/DEVOCS-219-frontend-bugs:
 - Reset moved next to Search (`.searchReset` wrapper), 49px tall, like DA
 - Filters 170px (dead 170px rule removed; base widths changed): the filter row fits on one line from ~900px; 768px keeps two rows
 - Day drawer: opens at the selected event's header (`scrollTo` / `scrollIntoView` block start, `scroll-margin-top` 26px); opaque background
-  + safe-area padding on phones; re-open and Back/Forward no longer hang on "LOADING…" (`restoreLoadedDay`, `router.refresh` on popstate);
-  `DayManifest` keyed by day; focus moves into the drawer on user open and back on close
-Home + News done on bugfix/DEVOCS-219-frontend-bugs (commits 0e70128, 6a7ae47, 971f8e9, 81a0305):
+  - safe-area padding on phones; re-open and Back/Forward no longer hang on "LOADING…" (`restoreLoadedDay`, `router.refresh` on popstate);
+    `DayManifest` keyed by day; focus moves into the drawer on user open and back on close
+    Home + News done on bugfix/DEVOCS-219-frontend-bugs (commits 0e70128, 6a7ae47, 971f8e9, 81a0305):
 - **Home news panel — expandable cards** (`src/features/news/NewsCard.tsx`): native `<details>`
   per card; one open at a time (all others close when a new one opens); cards close when the panel
   closes. "See all news →" link styled as the nav grey/white link (not a button).
@@ -787,9 +812,10 @@ Home + News done on bugfix/DEVOCS-219-frontend-bugs (commits 0e70128, 6a7ae47, 9
 - `/news` uses `src/components/Pager.tsx` (server `<Link>` prev/next); DA keeps its own pager in
   `Explorer.tsx` with different behaviour; `pager.module.css` mirrored from DA's CSS and adapted
   (small duplication accepted); CSS `composes` across modules rejected — see DECISIONS.md 2026-11-26.
-- Events `events.module.css` `.headArt + .page` rules (~2670–2693) are inert (noscript between
-  them in page.tsx) and left in place on purpose — see DECISIONS.md 2026-11-26.
-Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → fca9920):
+- Events `events.module.css` `.headArt ~ .page` rules (~2670–2693): were inert (noscript between
+  them in page.tsx); since DEVOCS-311 (2026-12-16) the selector is `~`, so they apply — see
+  DECISIONS.md 2026-11-26.
+  Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → fca9920):
 - Default selection on arrival: first satellite (ALL_SATELLITES order), today or latest
   day with data, first datatake auto-selected; replaceState (no Back trap) (f432e7b).
 - Filters like production: no "All" option, closing panel keeps the selection (c30087d).
@@ -807,7 +833,7 @@ Acquisitions bugs done on bugfix/DEVOCS-219-frontend-bugs (commits f432e7b → f
 - Fly-to zoom fits the footprint for short and full-orbit datatakes (fca9920).
 - Relative orbit and downlink stations/time in the datatake panel (48b1db3).
 - Datatake list ordered by status colour group, then observation start, then id (9597d7f).
-Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
+  Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
 - Tester bug: chat window covered most of the page on small screens.
 - Desktop (>640px): width min(360px, calc(100vw - 40px)); height min(480px, 60dvh,
   calc(100dvh - var(--nav-h) - 110px)), with a vh fallback line before it. Was 400×560 fixed.
@@ -816,20 +842,20 @@ Chat widget done on bugfix/DEVOCS-219-frontend-bugs (commit 865eca7):
   height min(clamp(280px, 50dvh, 420px), calc(100dvh - var(--nav-h) - 24px)), with a vh fallback line before it.
 - Textarea font-size 16px on phones (prevents iOS Safari zoom on focus).
 - File: sentiboard-frontend/src/features/chat/chat-widget.module.css only.
-Acquisitions known limits (not fixed in this branch):
+  Acquisitions known limits (not fixed in this branch):
 - Footprint always drawn on the descending branch (`uc = π − asin(…)`, `acqGeometry.ts:35,95`);
   ascending datatakes are placed on the wrong track.
 - S3 swath fixed at 1270 km for all modes (SRA is a narrow altimeter, not 1270 km wide).
 - "Missing time" in the datatake panel is summed across all product types and can exceed the
   sensing time.
-DA known issues:
+  DA known issues:
 - **DA skeleton missing prefers-reduced-motion.** `AvailabilitySkeleton` has no
   `prefers-reduced-motion` rule; Events' skeleton has one. DA should follow suit.
 - **DA /datatake/ 10 s timeout.** `client.ts` aborts after 10 s; the 3-month load
   (~3.5 MB / ~14.5 s per month from outside the server) consistently exceeds this.
   The abort surfaces as `ApiError "parse"`. Staging OK today (frontend next to
   backend); local dev over the VPN hits this. Needs a separate ticket + backend note.
-Open follow-ups (not yet done):
+  Open follow-ups (not yet done):
 - **Swath row in datatake panel.** `instrument_swath` returns `'0'` from the backend. Confirm
   whether a real value will be added; drop the Swath row if no data exists. — resolved
   2026-12-03: row removed (no data, no backend answer); see DECISIONS.md.
@@ -845,21 +871,34 @@ Open follow-ups (not yet done):
 - **Large-screen font scaling.** Toolbar/label text is fixed px (11/13/14 px), matching the
   prototype. If it should scale: shared `clamp()` tokens in `tokens.css` for all pages
   together. Needs design OK; separate ticket.
-- **Terms & Conditions and Cookie Notice:** pages still to build, both need the Earth band.
 - **Earth band on Home:** check the mock-up first; may be optional.
-Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
-events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
-ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.
-Decisions: DA only (Processors/Events have their own periods). Datatake
-ID search stays within the selected period (no widening to 3M).
-3M = calendar months (setUTCMonth −3), id 90. The backend fetch
-(computeDataWindow, model.ts:267) starts at today−3 months, so it covers it.
-Processors chevron is static (processors.module.css:129 comment now outdated).
-Backend fetches 3 months, client discards most (perf).
-Legacy reference: old datatakes.js: window includes planned datatakes
-up to tomorrow 23:59:59.
-Large screens (≥1280px): toolbar/label text is fixed px (11/13/14px, ticks 10px), matching the prototype exactly and identical on DA, Processors, Acquisitions (Events labels 10px). If it should scale: a separate ticket with shared font-size tokens in tokens.css using clamp() (e.g. labels clamp(11px, 0.7vw, 13px)), applied to all pages together. Not DA-only. Needs design OK.
-No chat bugs left. Next on this branch: push.
+
+## Legal pages and cookie consent — open points (DEVOCS-311, 2026-12-16)
+
+- **Terms & Conditions text to revise:** it was based on Sentinel Online's Terms page (requested
+  by Salvatore in 2025) and refers to that site. Agreed with Giulia (2026-12-16): integrate now
+  with the current text, revise later. Only
+  `src/features/legal/content/terms-conditions.content.json` will need updating.
+- **Matomo:** Anthony will deploy Matomo (set MATOMO_URL and MATOMO_SITE_ID
+  at build time). He is checking with Salvatore whether Matomo stays or a cookieless monitoring option
+  is used. Consent behaviour still PENDING (see DECISIONS.md 2026-12-11): the new code only tracks
+  after Accept, while the legacy app tracked every visitor. Until deployed, the code is inactive.
+- **Page hero height reduced on all pages** (≈410–460px at 1920, was 750). The title block is now
+  in normal flow (PageHeader place() removed); gap between the Description button and the content
+  ≈60px (48–76 measured). Reviewers should check every page, not only the legal ones.
+  Staging data (checked 2026-11-30): datatakes 1 Aug → 25 Nov 2026, no planned acquisitions;
+  events and news stop ~10 Oct 2026. S1C datatakes appear to be test data (all 0.0 % Failed,
+  ids like S1C-10486000). A full refresh can be requested from Anthony/Conor.
+  Decisions: DA only (Processors/Events have their own periods). Datatake
+  ID search stays within the selected period (no widening to 3M).
+  3M = calendar months (setUTCMonth −3), id 90. The backend fetch
+  (computeDataWindow, model.ts:267) starts at today−3 months, so it covers it.
+  Processors chevron is static (processors.module.css:129 comment now outdated).
+  Backend fetches 3 months, client discards most (perf).
+  Legacy reference: old datatakes.js: window includes planned datatakes
+  up to tomorrow 23:59:59.
+  Large screens (≥1280px): toolbar/label text is fixed px (11/13/14px, ticks 10px), matching the prototype exactly and identical on DA, Processors, Acquisitions (Events labels 10px). If it should scale: a separate ticket with shared font-size tokens in tokens.css using clamp() (e.g. labels clamp(11px, 0.7vw, 13px)), applied to all pages together. Not DA-only. Needs design OK.
+  No chat bugs left. Next on this branch: push.
 
 ## Processors — timeline label drop + counters layout (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
 
@@ -885,6 +924,7 @@ Open follow-ups (later, not this branch):
 ## Last round of page checks (2026-12-01, branch `bugfix/DEVOCS-219-frontend-bugs`)
 
 Done:
+
 - de89ae2 Data Availability: no open-state flash before the detail card/sheet animates in. The start state (sheet off-screen + backdrop transparent; inline card collapsed) was set in a useEffect, which runs after paint → first frame showed the card fully open (seen at 375 and 920). Now useLayoutEffect (DatatakeCard.tsx).
 - 4db5ffd Events filters: included Mission/Satellite options white, excluded dimmed immediately. Base colour was a 60-66% grey; hover (opacity 1 !important) no longer overrides the off state; hover rules only under @media (hover: hover) (no sticky hover after a tap).
 - e137661 Events: S1B removed from the Satellite filter (MISSIONS.s1 = S1A, S1C, S1D, matching lib/missions.ts). Old URLs with S1B are ignored; S1B events still shown under All (hiding data is for DB permissions). +2 tests (772).
@@ -894,6 +934,7 @@ Done:
 - 3c54575 Detail panels: close buttons more visible — Acquisitions × 42% → 85%, Processors "Overview" 55% → 85%, Data Availability × 78% → 85%.
 
 Open follow-ups (later, not this branch):
+
 - S1A: kept everywhere (appears in 2025 data); ask Anthony whether it is retired.
 - S1A/S1B events and Events category whitelist: may move to DB permissions (Anthony); then simplify adapter.ts.
 - /acquisition-plan/ (Conor, on develop): possible source for planned acquisitions on the Acquisitions page.

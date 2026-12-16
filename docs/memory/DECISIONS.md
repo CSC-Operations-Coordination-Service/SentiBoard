@@ -509,6 +509,7 @@ request-time component; the hero, module panels and FAQ remain in the static she
 (Partial Prerender) in the route table. Pages added in future must follow the same pattern.
 
 ## 2026-10-27 — The backend starts without OpenSearch, and refuses to start when it is wrong
+
 **Context.** The backend installs its index templates and first indices at startup, so it writes to
 OpenSearch. It used to exit on any failure, including an OpenSearch that was merely down, and it
 printed (and ignored) a conflicting plain index. In the swarm a rolling update starts the new task
@@ -529,6 +530,7 @@ liveness (always 200), `/readyz` is readiness (OpenSearch answers and the indice
 conflicting index instead of printing it.
 
 ## 2026-10-27 — The frontend is built for a sub-path with BASE_PATH
+
 **Context.** The swarm ingress routes `/sentiboard/frontend` to the frontend and does not strip the
 prefix, so the app must serve under it. Next.js reads `basePath` at build time.
 **Decision.** `next.config.ts` reads `BASE_PATH` (empty = served at `/`, otherwise `/a/b` with no
@@ -568,7 +570,7 @@ pass peaks at ~+18 MB instead of ~+600 MB. A future sanitizer caller should keep
 
 ## 2026-11-09 — Data Availability Session 2: three decisions resolved
 
-**#1 Coverage gaps KPI formula.** The KPI counts *satellite-days with no matching datatake* (the
+**#1 Coverage gaps KPI formula.** The KPI counts _satellite-days with no matching datatake_ (the
 prototype's formula): for every (satellite, calendar day) pair in the active window, if zero
 datatakes pass the mission+status+search filters for that pair, it counts as one gap. This matches
 the operational meaning (a hole in the daily schedule). Implemented in `kpiStats()` in
@@ -701,6 +703,7 @@ The centre is nadir: S1's right-looking SAR swath (offset ~250–500 km) is not 
 datatakes just sensed have 0 % published while still processing. HANDOFF.md left open how to show
 datatakes whose sensing has not started.
 **Decision.**
+
 - `comp` = legacy PUB % (mean of the level completeness values), as Data Availability; the mean of
   products (`meanCompleteness`) is only a fallback when the status is unknown.
 - Labels from PUB status: PUBLISHED → Published, PARTIAL → Partial (new, amber pill),
@@ -711,8 +714,8 @@ datatakes whose sensing has not started.
   as Processing.
 - Downlink station: the first pass of the same satellite still running at sensing start or starting
   after it, within 12 h of sensing stop. A heuristic: the indices hold no datatake → pass link.
-**Consequences.** Reversible in `adapter.ts` / `model.ts` only. The station is a best guess until
-MAAS-CDS links datatakes and passes.
+  **Consequences.** Reversible in `adapter.ts` / `model.ts` only. The station is a best guess until
+  MAAS-CDS links datatakes and passes.
 
 ## 2026-11-17 — Data Availability on real data (Session 5)
 
@@ -720,6 +723,7 @@ MAAS-CDS links datatakes and passes.
 ACQ/PUB status. The card derived both rings from one completeness value (`× 0.7`, `× 0.85`, a
 mock-up simulation), and the backend allows 31 days per request while the page shows three months.
 **Decision.**
+
 - Status from the PUB side: PUBLISHED → Acquired, PARTIAL → Partial, UNAVAILABLE → Unavailable,
   PLANNED → Planned, PROCESSING / DELAYED → Processing (#14). Completeness = PUB %, as Acquisitions.
 - `Datatake.acq` / `.pub` carry the real values; `cardSides()` shows them as they are (badge = the
@@ -729,14 +733,14 @@ mock-up simulation), and the backend allows 31 days per request while the page s
 - Backend: `GET /datatake/` keeps a built window 60 s (`application/cache.py`), so the pages of one
   window cost one OpenSearch scan, not one per page.
 - `SATELLITES_OF.S1` gains `S1D` (operational, in the production data; coverage gaps counted it not).
-**Consequences.** At production volume a three-month window is tens of thousands of datatakes
-sent whole to the client Explorer: payload size is open (HANDOFF.md).
+  **Consequences.** At production volume a three-month window is tens of thousands of datatakes
+  sent whole to the client Explorer: payload size is open (HANDOFF.md).
 
 ## 2026-11-17 — Prototype refs live in develop
 
 **Context.** Data Availability and Acquisitions linked to their prototype refs in the mock-up worktree by
 absolute path, which exists only on one machine.
-**Decision.** Every page's *-prototype-ref.md is copied to docs/design/ when the page is ported.
+**Decision.** Every page's \*-prototype-ref.md is copied to docs/design/ when the page is ported.
 **Consequences.** Plans, HANDOFF and DECISIONS cite docs/design/... only.
 
 ## 2026-11-18 — DEVOCS-219: .hero-in made click-through (pointer-events)
@@ -801,6 +805,9 @@ no effect. The Events layout was verified without them.
 markup ever changes. They are not dead globally (the selector is valid CSS); the noscript placement
 is the reason they are inert today.
 **Consequences.** No visual change. Document here so future agents do not spend time re-investigating.
+**Superseded 2026-12-16 (DEVOCS-311, hero height):** the four rules now use `.headArt ~ .page`, so
+they apply despite the `<noscript>`. They are part of the new hero layout (gap below the Description
+button). Do not remove them.
 
 ## 2026-11-30 — Acquisitions bugs (DEVOCS-219): ten decisions on bugfix/DEVOCS-219-frontend-bugs
 
@@ -856,14 +863,15 @@ that existed in `AcquisitionsGlobe` was removed. Commit `9166faa` adds the Earth
 bottom of both acquisitions routes, matching the other pages.
 
 **9. Responsive toolbar from measured widths.**
+
 - `≥ 1280 px`: heading + 4 controls on one row (1130 px content in 1169 px available).
 - `≤ 1279 px`: date heading on its own row above the 4 controls.
 - `≤ 979 px`: 2 × 2 control grid.
 - `≤ 599 px`: single-column controls.
 - KPIs: 4 columns; `≤ 680 px`: 2 × 2.
-Filter-box widths are fixed (not `min-content`) so the toolbar does not reflow when the
-selected datatake label changes length. Breakpoints and pixel arithmetic documented in
-`acq-globe.module.css:851-885`. Commit `0f9dc15`.
+  Filter-box widths are fixed (not `min-content`) so the toolbar does not reflow when the
+  selected datatake label changes length. Breakpoints and pixel arithmetic documented in
+  `acq-globe.module.css:851-885`. Commit `0f9dc15`.
 
 **10. Effects must come after useMemos in AcquisitionsGlobe.tsx (React Compiler rule).**
 The React Compiler lint plugin requires that a value be declared before it is used by an
@@ -1004,6 +1012,7 @@ pause per slice (garbage collection; the backend process sits at ~457 of its 512
 frontend restart (every deploy) waits.
 
 **Decision.**
+
 - Frontend `features/availability/data.ts`: the slices are fetched with `Promise.all`, each still
   page by page. The backend's window cache is per window, so three windows build side by side.
 - Backend `interface/routes.py`, `/datatake/` only: the page is validated from the domain
@@ -1027,6 +1036,7 @@ and a cold load of 13 s on OER after the parallel slices above. The plan (featur
 "Server-side date filtering is mandatory") already called for the server to filter by date.
 
 **Decision.**
+
 - `url-state.ts` `viewDataRange(view, windowStart, windowLast)` gives the datatakes a view needs:
   its strip's whole UTC days, clamped to the three-month data window, as [from, to) ISO strings.
   `viewWindow` (was `computeWindow` in Explorer.tsx) moved there so the server and the Explorer
@@ -1064,3 +1074,25 @@ is unchanged: a view inside the loaded blocks stays in the browser.
 ranges that share a block share its entry. The default 7-day view loads two blocks (8 to 14 days).
 Most pager steps stay in the browser; one crossing into an older block costs one block. Checked in
 headless Chromium on a local build against the OER backend: four steps back, one server request.
+
+## 2026-12-11 — Cookie consent and Matomo (PENDING team confirmation)
+
+Status: proposed, not yet confirmed by the team. This changes legacy behaviour (AGENTS.md section
+3, rule 6).
+
+- Matomo is loaded with `requireConsent`: no tracking and no Matomo cookies until the visitor
+  accepts. The legacy app tracked every visitor from the first page view, also after "No, thanks!".
+- Refusing calls `forgetConsentGiven` and `deleteCookies`; accepting calls
+  `rememberConsentGiven`.
+- When no choice is stored yet, the opt-out widget on `/cookie-notice` shows "Opted out" (nothing
+  is tracked) and the banner stays visible until a choice is made.
+- Matomo is not loaded at all when `MATOMO_URL` or `MATOMO_SITE_ID` is
+  not set at build time.
+- The legacy localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) is kept, so existing
+  choices still apply.
+
+2026-12-16: Anthony will deploy Matomo and is checking with Salvatore whether Matomo stays or a
+cookieless monitoring option is used. He suggested keeping the legacy behaviour for now; asked him to
+confirm, given that the legacy app tracked visitors even after "No, thanks!". Still PENDING.
+
+Record the confirmation, or any change, here when it arrives.

@@ -1,0 +1,16 @@
+{
+  "source": "Legacy Flask app, branch support/sentiboard-2026-10-09: apps/static/assets/lib/cookies/res/cookie-consent-popup-handler.js lines 67-73 (banner) and apps/templates/home/cookie-notice.html line 268 (accept link, hidden by default). Render banner as: messageBefore + ' ' + <link>linkText</link> + ' ' + messageAfter",
+  "banner": {
+    "messageBefore": "We use cookies which are essential for you to access our website and to provide you with our services and allow us to measure and improve the performance of our website. Please consult our",
+    "linkText": "Cookie Notice",
+    "messageAfter": "for further information or to change your preferences.",
+    "allow": "Accept all cookies",
+    "deny": "No, thanks!"
+  },
+  "optout": {
+    "statusOptedIn": "Opted in",
+    "statusOptedOut": "Opted out",
+    "accept": "I accept cookies",
+    "refuse": "I refuse cookies"
+  }
+}

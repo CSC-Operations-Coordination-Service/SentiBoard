@@ -442,8 +442,12 @@
   grid-template-columns: repeat(4, minmax(0, 220px));
   justify-content: center;
   gap: 10px 0;
+  /* No .headArt wrapper: match the same effective distance from button-bottom as headArt+page pages.
+     margin-top = 16px − hero-after-pad mirrors the headArt+page formula (hero-after-pad cancels with
+     the hero-after's own padding, same as it does for sibling .page elements).
+     padding-top is fixed at 22px (not vw-clamped) so the 60px gap holds at all viewport widths. */
   margin-top: calc(16px - var(--hero-after-pad, 72px));
-  padding: clamp(10px, 1.4vw, 22px) 0 clamp(8px, 1vw, 16px);
+  padding: 22px 0 clamp(8px, 1vw, 16px);
 }
 
 .kpi {

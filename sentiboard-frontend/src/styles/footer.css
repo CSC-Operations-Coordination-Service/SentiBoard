@@ -61,6 +61,10 @@
   color: var(--mf-accent);
 }
 
+.footer-legal a[aria-current="page"] {
+  color: var(--mf-accent);
+}
+
 .footer-legal .divider {
   width: 1px;
   height: 12px;

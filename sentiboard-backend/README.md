@@ -48,6 +48,37 @@ docker compose run --rm api python migrate_processors.py /legacy_data/config_too
 - Safe to re-run, same as above.
 - A version saved as `undefined` by the Config Tool (3 releases) is stored as no version, e.g. `S1_L1L2:`.
 
+### Countries and cities (`senti-geo-place`)
+
+Natural Earth outlines and points, for searches by place (the chatbot intersects them with the
+acquisition plan footprints). Public domain; the files are not kept in the repo.
+
+```
+B=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson
+curl -sfLO $B/ne_50m_admin_0_countries.geojson
+curl -sfLO $B/ne_10m_populated_places_simple.geojson
+
+python load_geo_places.py ne_50m_admin_0_countries.geojson ne_10m_populated_places_simple.geojson          # dry run
+python load_geo_places.py ne_50m_admin_0_countries.geojson ne_10m_populated_places_simple.geojson --apply  # write
+```
+
+- 242 countries (id: ISO alpha-3 like code, e.g. `DEU`) and 7342 cities (id `city-<ne_id>`). Safe to re-run.
+- Plans over Germany in a window: a `geo_shape` filter on `footprint` with
+  `"indexed_shape": {"index": "senti-geo-place", "id": "DEU", "path": "geometry"}`, next to a
+  `range` on `observation_time_start`.
+
+### Superseded acquisition plans (`senti-footprint`)
+
+ESA reissues plan files and the newest one is the authority (the date in its name): a newer file
+replaces what older ones planned over the span it covers (first to last datatake), as CDS's
+`CONSOLIDATE_MP_FILE` does (CDS has no end to the span).
+Run after each collect:
+
+```
+python consolidate_footprints.py            # dry run: counts per plan file
+python consolidate_footprints.py --apply    # delete them
+```
+
 Check it worked:
 
 ```

@@ -18,8 +18,9 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
 - **Third vertical slice ported** (2026-10-27, branch `feature/DEVOCS-219-home`):
   - Home page at `/` — hero video, module panels, FAQ, live news bar — see [features/home.md](features/home.md).
   - Legacy `/index.html` and `/index` redirect there with 308.
-- Remaining pages (acquisitions ×2, terms, cookie notice) are
+- Remaining pages (acquisitions ×2) are
   "coming soon" placeholders (noindex, not in the sitemap).
+- **Legal pages and cookie consent (DEVOCS-311, 2026-12-15, branch `feature/DEVOCS-311-missing-legal-pages`):** `/terms-conditions` and `/cookie-notice` ported and styled after the DEVOCS-311 mock-ups. Text from approved JSON files in `src/features/legal/content/`, rendered by `LegalSections.tsx` (section cards with anchors) and `LegalToc.tsx` (sticky TOC). `CookieBanner` and `OptOutWidget` in `src/features/consent/`; consent stored in localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) via `src/lib/consent.ts`; `CookieBanner` and `OptOutWidget` stay in sync through `"cookie-consent-change"`. Chat button sits above the banner at all widths. Matomo (`src/lib/matomo.ts`) loads with `requireConsent`, only when `MATOMO_URL` and `MATOMO_SITE_ID` are set at build time; `MatomoPageTracker` tracks client-side navigation. 308 redirects from `.html` URLs. Footer legal links via `FooterLegalLinks.tsx`. Verified: ESLint, tsc, 819/819 tests, build, and browser check on a `BASE_PATH=/sentiboard/frontend` standalone build.
 - **Acquisitions — Slice 2 done (Session 2, 2026-11-09, branch `feature/DEVOCS-219-acquisitions`):**
   Globe engine: `ThreeEarth.tsx` (paused prop + forceContextLoss), `dayNightEarth.ts`,
   `stylizedEarth.ts`, `land.ts`, `AcquisitionsGlobe.tsx` (both looks, zoom controls, drag/wheel/key
@@ -64,7 +65,7 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
   selected, 0.14 others when any selected, 0.24 default); selected satellite: white dot + 70% trail +
   dashed `aheadTrail`; outline opacity corrected to 1.0; trail corrected to white.
   acq-globe.module.css: `.sideCol` (820 ms cubic-bezier expand), `.dtkRail`, `.dtkBlock` + `@keyframes
-  acqIn`, panel typography + record rows; < 980 px panel drops below globe; reduced-motion.
+acqIn`, panel typography + record rows; < 980 px panel drops below globe; reduced-motion.
   460/460 tests pass. Lint + build clean (both routes PPR ◐).
 - **Acquisitions — Slice 7 done (2026-11-10, branch `feature/DEVOCS-219-acquisitions`): ready for PR.**
   `mock-data.ts` deleted. `stations.ts` added with the 5 real Copernicus ground stations. `data.ts` returns empty stub `{ datatakes: [], stations: COPERNICUS_STATIONS }`. Both page components simplified (no `resolveMockTimes`, no early-return). `AcquisitionsGlobe.tsx`: `simDayMs2` duplicate removed; `navigate` function removed (all 6 inline call sites now use `navigateRef.current`); empty-state message shown when datatakes empty. 468/468 tests. ESLint + tsc + build clean (both routes PPR ◐).
@@ -138,6 +139,9 @@ Last updated: 2026-11-17 (branch `feature/DEVOCS-219-acquisitions-backend`, not 
   `/sentiboard/backend/acquisition-plan/` with plans and footprints (Traefik `ingress_traefik`, port
   80, PathPrefix `/sentiboard/backend`; from a Swarm node call `127.0.0.1`, `localhost` resolves to
   `::1` and hangs).
+- **Places (2026-12-03, DEVOCS-287 branch):** `senti-geo-place` (countries and cities from Natural
+  Earth, `geometry` geo_shape) loaded by `load_geo_places.py`; lets a search intersect the plan
+  footprints with a country or city by id (`indexed_shape`). Local only so far. 132/132 tests.
 
 ## Memory tooling
 
