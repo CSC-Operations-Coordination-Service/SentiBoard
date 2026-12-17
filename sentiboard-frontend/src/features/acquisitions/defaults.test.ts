@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareDatatakes,
+  compareDatatakesByTime,
   pickArrivalView,
   pickViewForSatellite,
 } from "./defaults";
@@ -338,5 +339,24 @@ describe("pickViewForSatellite", () => {
     const result = pickViewForSatellite(MIXED, TODAY, "S1A", TODAY);
     // S1A has S1A-00001 (10:00) and S1A-00002 (12:00); both ok; 10:00 < 12:00 → S1A-00001
     expect(result.datatake).toBe("S1A-00001");
+  });
+});
+
+describe("compareDatatakesByTime (DEVOCS-312: chronological list)", () => {
+  type Dt = Parameters<typeof compareDatatakesByTime>[0];
+  const dt = (id: string, startIso: string, cls: string) => ({ id, startIso, cls } as unknown as Dt);
+
+  it("orders by start time, ignoring the status colour", () => {
+    const late = dt("S1C-2", "2026-12-01T10:00:00Z", "ok");
+    const early = dt("S1C-1", "2026-12-01T08:00:00Z", "crit");
+    const mid = dt("S1C-3", "2026-12-01T09:00:00Z", "unk");
+    const sorted = [late, early, mid].sort(compareDatatakesByTime);
+    expect(sorted.map((d) => d.id)).toEqual(["S1C-1", "S1C-3", "S1C-2"]);
+  });
+
+  it("breaks ties on equal start time by id", () => {
+    const b = dt("S1C-20", "2026-12-01T08:00:00Z", "ok");
+    const a = dt("S1C-10", "2026-12-01T08:00:00Z", "warn");
+    expect([b, a].sort(compareDatatakesByTime).map((d) => d.id)).toEqual(["S1C-10", "S1C-20"]);
   });
 });

@@ -19,6 +19,15 @@ export function compareDatatakes(a: AcqDatatake, b: AcqDatatake): number {
   return 0;
 }
 
+/** Chronological order for the datatake list (dropdown and [ ] keys): start time, then id. DEVOCS-312. */
+export function compareDatatakesByTime(a: AcqDatatake, b: AcqDatatake): number {
+  if (a.startIso < b.startIso) return -1;
+  if (a.startIso > b.startIso) return 1;
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
+}
+
 /** Default satellite: first unit in ALL_SATELLITES order that has at least one datatake. */
 function defaultSatellite(datatakes: AcqDatatake[]): string | null {
   const present = new Set(datatakes.map((d) => d.unit));
