@@ -51,6 +51,20 @@ Detailed history in HANDOFF-archive.md. Open:
 - **Backend memory:** ~457/512 MiB on OER before 2026-12-03; limit raised to 768M; 277 MiB after cold load.
 - **Slim timeline payload (no products)** would shrink 30D/3M loads — not done.
 
+## Legal pages and cookie consent — open items (DEVOCS-311, 2026-12-16)
+
+- **Terms & Conditions text to revise:** it was based on Sentinel Online's Terms page (requested
+  by Salvatore in 2025) and refers to that site. Agreed with Giulia (2026-12-16): integrate now
+  with the current text, revise later. Only
+  `src/features/legal/content/terms-conditions.content.json` will need updating.
+- **Matomo:** Anthony will deploy Matomo (set MATOMO_URL and MATOMO_SITE_ID
+  at build time). He is checking with Salvatore whether Matomo stays or a cookieless monitoring option
+  is used. Consent behaviour still PENDING (see DECISIONS.md 2026-12-11): the new code only tracks
+  after Accept, while the legacy app tracked every visitor. Until deployed, the code is inactive.
+- **Page hero height reduced on all pages** (≈410–460px at 1920, was 750). The title block is now
+  in normal flow (PageHeader place() removed); gap between the Description button and the content
+  ≈60px (48–76 measured). Reviewers should check every page, not only the legal ones.
+
 ## Own indices renamed to `senti-*` / `ocs-processor` (2026-11-26)
 
 Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the same day. Open:
@@ -70,6 +84,8 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   each plan carries `file_name`, `file_url`, `valid_from`, `valid_to` (from `reportName`) and
   `ingestion_time`. The file fields are null where `reportName` is still the page URL, i.e. plans
   collected before the maas-collector `feature/simplehttp-links-report-name` fix reaches OER.
+- **`GET /acquisition-plan-days/` (DEVOCS-301 "covered days", on `develop`, not yet deployed):**
+  `{mission: {satellite: [UTC days with plans]}}` (legacy shape), one aggregation, for the Acquisitions day selector.
 - **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; older files (~85 locally) need one wider run if wanted.
 
@@ -97,7 +113,6 @@ Before a delivery, check navigation with a BASE_PATH build: `cd sentiboard-front
 
 ## Still to port
 
-- `/terms-conditions` and `/cookie-notice` — both need the Earth band.
 - `src/styles/global.css` still contains styles for all prototype pages — split per page as each is ported and delete what no page uses.
 - Processor test fixtures (`src/features/processors/__fixtures__/processor-records.ts`) — 6 real records from 2026-10-22; refresh if feed note formats change.
 - Processors: mobile layouts not yet compared with the prototype.
@@ -119,6 +134,7 @@ Before a delivery, check navigation with a BASE_PATH build: `cd sentiboard-front
 
 - **Without JS the release detail pane never shows.** `.focus` class set only by `setFocusClass(true)` in a client-side `useEffect` (`Explorer.tsx:590-628`); the pane stays `display:none`. Conflicts with AGENTS.md §5 no-JS rule. Pre-existing; not fixed in DEVOCS-219.
 - **Timeline scrollbar thumb is faint** (white 16%); users may not notice the timeline scrolls.
+- **Chevron is static:** `processors.module.css:129` comment is now outdated.
 
 ## Frontend — known issues (2026-10-21)
 

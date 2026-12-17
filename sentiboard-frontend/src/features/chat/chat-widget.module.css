@@ -17,6 +17,7 @@
   gap: 12px;
   font-family: var(--font-sans);
   pointer-events: none;
+  transition: bottom 0.35s ease;
 }
 
 .root > * {
@@ -307,9 +308,26 @@
   .panel:not([hidden]) + .launcher {
     display: none;
   }
+
+  /* While the cookie banner is visible, shrink the panel height so its top stays on screen. */
+  :global(body.cc-open) .panel {
+    height: min(calc(50vh - var(--cc-h, 0px)), calc(100vh - var(--nav-h) - 24px - var(--cc-h, 0px)));
+    height: min(calc(50dvh - var(--cc-h, 0px)), calc(100dvh - var(--nav-h) - 24px - var(--cc-h, 0px)));
+  }
+}
+
+/* While the cookie banner is visible, lift root and shrink the panel (desktop/tablet). */
+:global(body.cc-open) .root {
+  bottom: calc(var(--cc-h, 80px) + 20px);
+}
+
+:global(body.cc-open) .panel {
+  height: min(480px, calc(60vh - var(--cc-h, 0px)), calc(100vh - var(--nav-h) - 110px - var(--cc-h, 0px)));
+  height: min(480px, calc(60dvh - var(--cc-h, 0px)), calc(100dvh - var(--nav-h) - 110px - var(--cc-h, 0px)));
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .root,
   .panel,
   .dots,
   .launcher {

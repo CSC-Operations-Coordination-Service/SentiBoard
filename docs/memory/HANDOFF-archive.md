@@ -4,6 +4,13 @@ Completed history from HANDOFF.md, newest first. Add here when marking items don
 
 ---
 
+## Legal pages ported (DEVOCS-311, 2026-12-16)
+
+`/terms-conditions` and `/cookie-notice` ported. Both needed the Earth band; ported with it.
+Open items moved to HANDOFF.md `## Legal pages and cookie consent — open items`.
+
+---
+
 ## Chatbot — inline link actions rendered (2026-12-10, branch `feature/DEVOCS-263-chatbot-UI-integration`)
 
 `<link ref="n" />` markers are replaced inline with the action text and a URL built by

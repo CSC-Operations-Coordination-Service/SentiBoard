@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail } from "lucide-react";
 import { ROUTES } from "@/lib/routes";
 import { asset } from "@/lib/asset";
+import FooterLegalLinks from "./FooterLegalLinks";
 
 /** From the prototype's src/data/about.ts. */
 const ABOUT_CONTACT_EMAIL = "sentiboard@coordination-service.eu";
@@ -40,9 +41,7 @@ export default function Footer() {
             <img src={asset("/assets/img/sentiboard.png")} alt="SentiBoard" />
           </Link>
           <nav className="footer-legal" aria-label="Legal">
-            <Link href={ROUTES.terms.path}>Terms &amp; Conditions</Link>
-            <span className="divider" aria-hidden="true" />
-            <Link href={ROUTES.cookies.path}>Cookie Notice</Link>
+            <FooterLegalLinks />
           </nav>
         </div>
 

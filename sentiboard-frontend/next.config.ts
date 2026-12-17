@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
       { source: "/acquisitions-status", destination: "/acquisitions-globe-earth", permanent: true },
       { source: "/newsList.html", destination: "/news", permanent: true },
       { source: "/newsList", destination: "/news", permanent: true },
+      { source: "/terms-conditions.html", destination: "/terms-conditions", permanent: true },
+      { source: "/cookie-notice.html", destination: "/cookie-notice", permanent: true },
     ];
   },
 };

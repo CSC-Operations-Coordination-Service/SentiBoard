@@ -860,6 +860,9 @@ no effect. The Events layout was verified without them.
 markup ever changes. They are not dead globally (the selector is valid CSS); the noscript placement
 is the reason they are inert today.
 **Consequences.** No visual change. Document here so future agents do not spend time re-investigating.
+**Superseded 2026-12-16 (DEVOCS-311, hero height):** the four rules now use `.headArt ~ .page`, so
+they apply despite the `<noscript>`. They are part of the new hero layout (gap below the Description
+button). Do not remove them.
 
 ## 2026-11-30 — Acquisitions bugs (DEVOCS-219): ten decisions on bugfix/DEVOCS-219-frontend-bugs
 
@@ -1064,6 +1067,7 @@ pause per slice (garbage collection; the backend process sits at ~457 of its 512
 frontend restart (every deploy) waits.
 
 **Decision.**
+
 - Frontend `features/availability/data.ts`: the slices are fetched with `Promise.all`, each still
   page by page. The backend's window cache is per window, so three windows build side by side.
 - Backend `interface/routes.py`, `/datatake/` only: the page is validated from the domain
@@ -1150,6 +1154,7 @@ and a cold load of 13 s on OER after the parallel slices above. The plan (featur
 "Server-side date filtering is mandatory") already called for the server to filter by date.
 
 **Decision.**
+
 - `url-state.ts` `viewDataRange(view, windowStart, windowLast)` gives the datatakes a view needs:
   its strip's whole UTC days, clamped to the three-month data window, as [from, to) ISO strings.
   `viewWindow` (was `computeWindow` in Explorer.tsx) moved there so the server and the Explorer
@@ -1221,3 +1226,25 @@ missing, empty, whitespace, zero, negative, float, or non-numeric → 10 000 (th
 value). Read at request time, not at build time, so it can be changed with a restart.
 **Consequences.** Default behaviour is identical to before. Local dev over VPN: set
 `BACKEND_TIMEOUT_MS=30000` in `.env.local`.
+
+## 2026-12-11 — Cookie consent and Matomo (PENDING team confirmation)
+
+Status: proposed, not yet confirmed by the team. This changes legacy behaviour (AGENTS.md section
+3, rule 6).
+
+- Matomo is loaded with `requireConsent`: no tracking and no Matomo cookies until the visitor
+  accepts. The legacy app tracked every visitor from the first page view, also after "No, thanks!".
+- Refusing calls `forgetConsentGiven` and `deleteCookies`; accepting calls
+  `rememberConsentGiven`.
+- When no choice is stored yet, the opt-out widget on `/cookie-notice` shows "Opted out" (nothing
+  is tracked) and the banner stays visible until a choice is made.
+- Matomo is not loaded at all when `MATOMO_URL` or `MATOMO_SITE_ID` is
+  not set at build time.
+- The legacy localStorage key `"cookie-consent"` (`"accepted"`/`"refused"`) is kept, so existing
+  choices still apply.
+
+2026-12-16: Anthony will deploy Matomo and is checking with Salvatore whether Matomo stays or a
+cookieless monitoring option is used. He suggested keeping the legacy behaviour for now; asked him to
+confirm, given that the legacy app tracked visitors even after "No, thanks!". Still PENDING.
+
+Record the confirmation, or any change, here when it arrives.

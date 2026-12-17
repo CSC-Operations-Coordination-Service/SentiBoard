@@ -13,7 +13,7 @@ import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
 import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
-import { compareDatatakes, pickArrivalView, pickViewForSatellite } from "./defaults";
+import { compareDatatakesByTime, pickArrivalView, pickViewForSatellite } from "./defaults";
 import { acqDayRange } from "./acq-day-range";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
@@ -555,7 +555,7 @@ export default function AcquisitionsGlobe({
       if (e.key === "[" || e.key === "]") {
         const fds = satDayDatatakesRef.current;
         if (!fds.length) return;
-        const sorted = [...fds].sort(compareDatatakes);
+        const sorted = [...fds].sort(compareDatatakesByTime);
         const curId = urlViewRef.current.datatake;
         const curIdx = sorted.findIndex((dt) => dt.id === curId);
         const delta = e.key === "]" ? 1 : -1;
@@ -1461,7 +1461,7 @@ export default function AcquisitionsGlobe({
               <div className={s.fdropPad}>
                 <div className={s.fdropScroll} ref={dtkScrollRef}>
                   {[...dropdownDatatakes]
-                    .sort(compareDatatakes)
+                    .sort(compareDatatakesByTime)
                     .map((dt) => {
                       const dotColor =
                         dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : dt.cls === "crit" ? "#ff5c5c" : "#6b7280";
