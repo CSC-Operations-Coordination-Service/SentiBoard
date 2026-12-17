@@ -38,3 +38,21 @@ class OpenSearchFootprintRepository:
             plan_from_document(hit["_id"], hit.get("_source", {}))
             for hit in result["hits"]["hits"]
         ]
+
+    def plan_days(self, satellite: str | None) -> dict[str, dict[str, list[str]]]:
+        body = {
+            "size": 0,
+            "query": {"term": {"satellite_unit": satellite}} if satellite else {"match_all": {}},
+            "aggs": {"satellites": {
+                "terms": {"field": "satellite_unit", "size": 100},
+                "aggs": {"days": {"date_histogram": {
+                    "field": "observation_time_start", "calendar_interval": "day",
+                    "format": "yyyy-MM-dd", "min_doc_count": 1,
+                }}},
+            }},
+        }
+        result = self._client.search(index=PLAN_INDEX, body=body, **_SEARCH_OPTIONS)
+        days: dict[str, dict[str, list[str]]] = {}
+        for sat in result.get("aggregations", {}).get("satellites", {}).get("buckets", []):
+            days.setdefault(sat["key"][:2], {})[sat["key"]] = [d["key_as_string"] for d in sat["days"]["buckets"]]
+        return days

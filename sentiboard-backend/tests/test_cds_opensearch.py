@@ -89,3 +89,18 @@ def test_list_plans_query_and_mapping():
     assert body["sort"][0] == {"observation_time_start": "asc"}
     assert body["query"]["bool"]["filter"] == [{"range": {"observation_time_start": {
         "gte": "2026-11-16T00:00:00.000Z", "lt": "2026-11-18T00:00:00.000Z"}}}]
+
+
+def test_plan_days_one_aggregation_per_satellite_and_utc_day():
+    from infrastructure.footprint_opensearch import OpenSearchFootprintRepository
+
+    client = mock.Mock()
+    client.search.return_value = {"aggregations": {"satellites": {"buckets": [
+        {"key": "S1C", "days": {"buckets": [{"key_as_string": "2026-12-16"}, {"key_as_string": "2026-12-30"}]}},
+    ]}}}
+
+    assert OpenSearchFootprintRepository(client).plan_days("S1C") == {"S1": {"S1C": ["2026-12-16", "2026-12-30"]}}
+    body = client.search.call_args.kwargs["body"]
+    assert body["size"] == 0 and body["query"] == {"term": {"satellite_unit": "S1C"}}
+    assert body["aggs"]["satellites"]["aggs"]["days"]["date_histogram"]["calendar_interval"] == "day"
+    assert OpenSearchFootprintRepository(mock.Mock(search=mock.Mock(return_value={}))).plan_days(None) == {}
