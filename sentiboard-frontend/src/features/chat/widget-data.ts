@@ -212,5 +212,6 @@ export function widgetDataToTemporalPayload(data: WidgetData): TabularPayload {
     columns: data.fields.map((f) => f.name),
     rows: data.records,
     temporal_rows: data.records as TemporalRow[],
+    fields: data.fields,
   };
 }

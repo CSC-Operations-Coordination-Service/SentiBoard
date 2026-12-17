@@ -86,6 +86,13 @@ describe("TemporalChartView — done state (chart)", () => {
     expect(html).toContain(temporalFixture.title.slice(0, 20));
   });
 
+  it("percentage series: y-axis tick labels contain '%'", () => {
+    const html = render(doneState());
+    // isPercentage=true for completeness_percentage; y-axis ticks are 0, 25, 50, 75, 100
+    expect(html).toContain("100 %");
+    expect(html).toContain("0 %");
+  });
+
   it("renders a 'Show as table' button", () => {
     const html = render(doneState());
     expect(html).toContain("Show as table");
@@ -200,6 +207,17 @@ describe("TemporalChartView — show as table", () => {
   it("showTable=true renders a 'Show chart' button", () => {
     const html = render(doneState(), { showTable: true });
     expect(html).toContain("Show chart");
+  });
+
+  it("showTable=true: 'Day' header appears before 'Publication completeness'", () => {
+    const html = render(doneState(), { showTable: true });
+    const doc = parse(html);
+    const headers = [...doc.querySelectorAll("th button")].map((el) => el.textContent?.trim() ?? "");
+    const dayIdx = headers.indexOf("Day");
+    const pctIdx = headers.indexOf("Publication completeness");
+    expect(dayIdx).toBeGreaterThanOrEqual(0);
+    expect(pctIdx).toBeGreaterThanOrEqual(0);
+    expect(dayIdx).toBeLessThan(pctIdx);
   });
 
   it("showTable=true table has 29 data rows", () => {

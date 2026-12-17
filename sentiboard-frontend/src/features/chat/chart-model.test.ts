@@ -164,6 +164,47 @@ describe("buildTemporalModel — validation", () => {
   });
 });
 
+// ---- buildTemporalModel — tablePayload metadata -----------------------------
+
+describe("buildTemporalModel — tablePayload metadata", () => {
+  it("tablePayload.columns order: date, categorical, numeric for multi-series", () => {
+    const rows = [
+      { bucket_start: "2026-06-01T00:00:00Z", completeness_percentage: 98, mission: "S1A" },
+      { bucket_start: "2026-06-01T00:00:00Z", completeness_percentage: 97, mission: "S2B" },
+    ];
+    const payload = minPayload({ temporal_rows: rows });
+    const marker: TemporalPlotMarker = { ...temporalMarker, categorical_column: "mission" };
+    const result = buildTemporalModel(payload, marker);
+    const model = result as Exclude<typeof result, string>;
+    expect(model.tablePayload.columns).toEqual(["bucket_start", "mission", "completeness_percentage"]);
+  });
+
+  it("tablePayload.fields has unit metadata from source fields", () => {
+    const sourceFields = [
+      { name: "bucket_start", type: "datetime", role: "time", unit: null, shown_by_default: true as boolean },
+      { name: "completeness_percentage", type: "number", role: "measure", unit: "percentage", shown_by_default: true as boolean },
+    ];
+    const payload = minPayload({
+      temporal_rows: [{ bucket_start: "2026-06-01T00:00:00Z", completeness_percentage: 98 }],
+      fields: sourceFields,
+    });
+    const result = buildTemporalModel(payload, temporalMarker);
+    const model = result as Exclude<typeof result, string>;
+    const pctField = model.tablePayload.fields?.find((f) => f.name === "completeness_percentage");
+    expect(pctField?.unit).toBe("percentage");
+    expect(pctField?.shown_by_default).toBe(true);
+  });
+
+  it("tablePayload.fields has shown_by_default: true even when source fields are absent", () => {
+    const payload = minPayload({
+      temporal_rows: [{ bucket_start: "2026-06-01T00:00:00Z", completeness_percentage: 98 }],
+    });
+    const result = buildTemporalModel(payload, temporalMarker);
+    const model = result as Exclude<typeof result, string>;
+    expect(model.tablePayload.fields?.every((f) => f.shown_by_default === true)).toBe(true);
+  });
+});
+
 // ---- buildTemporalModel — multi-series / mission colours --------------------
 
 describe("buildTemporalModel — multi-series", () => {

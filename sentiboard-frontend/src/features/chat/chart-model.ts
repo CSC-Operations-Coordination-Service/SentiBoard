@@ -1,6 +1,7 @@
 /* Pure chart-model helpers — no React, no DOM, no network side effects. */
 
 import type { TabularPayload, TemporalPlotMarker, CountHistogramMarker } from "./types";
+import type { WidgetField } from "./widget-data";
 
 // ---- Types -----------------------------------------------------------------
 
@@ -303,12 +304,22 @@ export function buildTemporalModel(
     }),
   );
 
+  const sourceFields = payload.fields ?? [];
+  const sourceFieldMap = new Map(sourceFields.map((f) => [f.name, f]));
+  const tableFields: WidgetField[] = tableColumns.map((col) => {
+    const f = sourceFieldMap.get(col);
+    return f
+      ? { ...f, shown_by_default: true }
+      : { name: col, type: "string", role: "dimension", unit: null, shown_by_default: true };
+  });
+
   const tablePayload: TabularPayload = {
     data_id: payload.data_id,
     title,
     description: "",
     columns: tableColumns,
     rows: tableRows,
+    fields: tableFields,
   };
 
   return {

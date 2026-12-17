@@ -5,6 +5,8 @@ import type { WidgetField } from "./widget-data";
 // ---- Column labels -----------------------------------------------------------
 
 export const COLUMN_LABELS: Record<string, string> = {
+  // Temporal plot
+  bucket_start: "Day",
   // Availability / datatakes
   datatake_id: "Datatake",
   datatake_ref: "Data take ID",
@@ -185,6 +187,15 @@ export function selectColumns(
     } else {
       hidden.push(col);
     }
+  }
+
+  if (hasDefaultFlags) {
+    // When field metadata explicitly marks columns, preserve config.columns order
+    // for both visible and hidden.
+    return {
+      visible: applyReadableSuppress(visible),
+      hidden,
+    };
   }
 
   return {

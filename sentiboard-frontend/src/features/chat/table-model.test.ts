@@ -134,6 +134,51 @@ describe("selectColumns", () => {
     expect(hidden).toHaveLength(0);
   });
 
+  it("preserves config.columns order for visible columns when shown_by_default is set", () => {
+    // bucket_start is NOT in KNOWN_COLUMNS (would be last without the fix);
+    // completeness_percentage IS (would be first with orderedSet).
+    // The fix must keep config.columns order: bucket_start first.
+    const fields: WidgetField[] = [
+      makeField("bucket_start", null, true),
+      makeField("completeness_percentage", "percentage", true),
+    ];
+    const cols = ["bucket_start", "completeness_percentage"];
+    const { visible, hidden } = selectColumns(fields, undefined, cols);
+    expect(visible[0]).toBe("bucket_start");
+    expect(visible[1]).toBe("completeness_percentage");
+    expect(hidden).toHaveLength(0);
+  });
+
+  it("preserves config.columns order for hidden columns when shown_by_default is set", () => {
+    const fields: WidgetField[] = [
+      makeField("mission", null, true),
+      makeField("satellite_unit", null, true),
+      makeField("completeness_percentage", "percentage", false),
+      makeField("bucket_start", null, false),
+    ];
+    const cols = ["mission", "satellite_unit", "completeness_percentage", "bucket_start"];
+    const { visible, hidden } = selectColumns(fields, undefined, cols);
+    expect(visible[0]).toBe("mission");
+    expect(visible[1]).toBe("satellite_unit");
+    expect(hidden[0]).toBe("completeness_percentage");
+    expect(hidden[1]).toBe("bucket_start");
+  });
+
+  it("real tabular fixture column order: mission before satellite_unit when shown_by_default is set", () => {
+    // The real tabular fixture sends config.columns as ['mission', 'satellite_unit', 'datatake_ref', ...].
+    // In KNOWN_COLUMNS, the order is datatake_ref < satellite_unit < mission.
+    // When shown_by_default flags are present, config.columns order must be preserved.
+    const fields: WidgetField[] = [
+      makeField("mission", null, true),
+      makeField("satellite_unit", null, true),
+      makeField("datatake_ref", null, true),
+    ];
+    const cols = ["mission", "satellite_unit", "datatake_ref"];
+    const { visible } = selectColumns(fields, "availability", cols);
+    expect(visible.indexOf("mission")).toBeLessThan(visible.indexOf("satellite_unit"));
+    expect(visible.indexOf("satellite_unit")).toBeLessThan(visible.indexOf("datatake_ref"));
+  });
+
   it("applies HIDDEN_WHEN_READABLE suppression within visible set", () => {
     // Both expected and expected_sensing in visible → suppress expected
     const fields: WidgetField[] = [

@@ -169,7 +169,7 @@ export function TemporalChartView({
                 textAnchor="end"
                 dominantBaseline="middle"
               >
-                {tick}
+                {model.isPercentage ? `${tick} %` : tick}
               </text>
             </g>
           );
