@@ -70,6 +70,8 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   each plan carries `file_name`, `file_url`, `valid_from`, `valid_to` (from `reportName`) and
   `ingestion_time`. The file fields are null where `reportName` is still the page URL, i.e. plans
   collected before the maas-collector `feature/simplehttp-links-report-name` fix reaches OER.
+- **`GET /acquisition-plan-days/` (DEVOCS-301 "covered days", on `develop`, not yet deployed):**
+  `{mission: {satellite: [UTC days with plans]}}` (legacy shape), one aggregation, for the Acquisitions day selector.
 - **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after the
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA

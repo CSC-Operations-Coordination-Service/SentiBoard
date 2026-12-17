@@ -77,6 +77,10 @@ class FakePlanRepository:
     def __init__(self):
         self.calls = []
 
+    def plan_days(self, satellite):
+        self.calls.append(satellite)
+        return {"S1": {"S1C": ["2026-12-16", "2026-12-30"]}}
+
     def list_plans(self, date_from, date_to, satellite, offset, limit):
         self.calls.append((date_from, date_to, satellite, offset, limit))
         return [plan_from_document("f1", {
@@ -309,3 +313,14 @@ def test_plan_file_fields_for_s2_and_for_an_old_page_url_report_name():
     )
     old = plan_from_document("f3", {"reportName": "https://sentinels.copernicus.eu/copernicus/sentinel-1/acquisition-plans"})
     assert (old.file_name, old.file_url, old.valid_from) == (None, None, None)
+
+
+def test_list_acquisition_plan_days(client):
+    fake = FakePlanRepository()
+    override(dependencies.acquisition_plan_repository, fake)
+
+    response = client.get("/acquisition-plan-days/", params={"satellite": "S1C"})
+
+    assert response.status_code == 200
+    assert response.json() == {"S1": {"S1C": ["2026-12-16", "2026-12-30"]}}
+    assert fake.calls == ["S1C"]

@@ -49,6 +49,10 @@ class AcquisitionPlanRepository(Protocol):
         """Planned datatakes whose observation starts in [date_from, date_to), by start."""
         ...
 
+    def plan_days(self, satellite: str | None) -> dict[str, dict[str, list[str]]]:
+        """{mission: {satellite unit: sorted UTC days ("YYYY-MM-DD") with a planned start}}."""
+        ...
+
 
 class OrbitsUnavailable(Exception):
     """No orbit data could be obtained, and no recent enough copy is kept."""

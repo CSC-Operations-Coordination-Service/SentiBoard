@@ -7,8 +7,8 @@ HTTP clients never block the event loop.
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime, timezone
-from typing import List, Literal, Optional
+from datetime import date, datetime, timezone
+from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import TypeAdapter
@@ -120,6 +120,17 @@ def list_acquisition_plan(
     date_from, date_to = _window(date_from, date_to)
     plans = repository.list_plans(date_from, date_to, satellite, offset, limit)
     return [AcquisitionPlanOut.model_validate(asdict(p)) for p in plans]
+
+
+@router.get("/acquisition-plan-days/", response_model=Dict[str, Dict[str, List[date]]], tags=["acquisition-plan"])
+def list_acquisition_plan_days(
+    satellite: Optional[str] = Query(None, description='Satellite unit, e.g. "S1C".'),
+    repository: AcquisitionPlanRepository = Depends(dependencies.acquisition_plan_repository),
+) -> Dict[str, Dict[str, List[date]]]:
+    """The UTC days each satellite has planned datatakes on (observation start), future days
+    included, by mission as the legacy /api/acquisitions/acquisition-plan-days, e.g.
+    {"S1": {"S1C": ["2026-12-16", "2026-12-17"]}}: for a day selector."""
+    return repository.plan_days(satellite)
 
 
 @router.get("/orbit/", response_model=List[SatelliteOrbit], tags=["orbit"])
