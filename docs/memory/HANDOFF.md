@@ -6,7 +6,7 @@ Open work and known issues, newest first. Completed history → [HANDOFF-archive
 
 **Contract:** `docs/design/chatbot-contract-v4.md` is the current one (partner's document of 15 Dec 2026; "v4" is our name, the document has no number). Previous: `chatbot-contract-v3.md` (9 Dec 2026). Both are local only (git-excluded).
 
-State: Slice 1 of v4 complete (2026-12-16): parser accepts `<TYPE data_id="…" />` markers; `getChatData` fetches `/chat/data/${dataId}?view=${view}`; adapters bridge `WidgetData` → existing `TabularPayload`. See [features/chatbot.md](features/chatbot.md).
+State: Slice 2 of v4 in progress (2026-12-17): column visibility (`shown_by_default`, kind fallbacks for `availability`/`event_calendar`/`processor_releases`), value formatting by unit (`percentage`, `microseconds` → duration), row-count truncation notice ("N of M rows"), row links for `datatake_ref`/`event_id`/`release_ref` (first column, built even when ID column is hidden), "Columns (+N)" toggle, CSV all columns with raw values and unit suffix in header. See [features/chatbot.md](features/chatbot.md).
 
 **`kpi-artifact` removed (v4):** parser now returns `invalid-marker` for `<kpi data_id="…"/>`. Partner should use `<gauge data_id="…"/>` instead. `KpiDirectMarker` (no data_id) still works.
 

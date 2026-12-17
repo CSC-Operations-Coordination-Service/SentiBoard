@@ -96,4 +96,10 @@ export type TabularPayload = {
   rows: Record<string, unknown>[];
   temporal_rows?: TemporalRow[];
   aggregation?: Record<string, unknown>;
+  /** Per-field metadata from /chat/data (unit, shown_by_default, role). */
+  fields?: import("./widget-data").WidgetField[];
+  /** row_count from the server — may exceed rows.length when the response is truncated. */
+  serverRowCount?: number;
+  /** Data-set kind from /chat/data (e.g. "availability", "event_calendar"). */
+  kind?: string;
 };

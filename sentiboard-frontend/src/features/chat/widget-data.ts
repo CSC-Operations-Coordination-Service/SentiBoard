@@ -48,6 +48,7 @@ export type WidgetConfig =
 
 export type WidgetData = {
   data_id: string;
+  kind: string;
   title: string;
   row_count: number;
   view: string;
@@ -148,6 +149,7 @@ export function parseWidgetData(json: unknown, expectedView: string): WidgetData
   const data_id = typeof json.data_id === "string" ? json.data_id : null;
   if (!data_id || !isDataId(data_id)) return null;
 
+  const kind = typeof json.kind === "string" ? json.kind : "";
   const title = typeof json.title === "string" ? json.title : "";
 
   const row_count = typeof json.row_count === "number" ? json.row_count : 0;
@@ -171,7 +173,7 @@ export function parseWidgetData(json: unknown, expectedView: string): WidgetData
     unknown
   >[];
 
-  return { data_id, title, row_count, view: json.view, config, fields, records };
+  return { data_id, kind, title, row_count, view: json.view, config, fields, records };
 }
 
 // ---- Adapters ----------------------------------------------------------------
@@ -192,6 +194,9 @@ export function widgetDataToTabularPayload(data: WidgetData): TabularPayload {
     description: "",
     columns,
     rows: data.records,
+    fields: data.fields,
+    serverRowCount: data.row_count,
+    kind: data.kind,
   };
 }
 
