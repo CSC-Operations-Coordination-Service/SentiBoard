@@ -912,11 +912,9 @@ export default function Explorer({
                       className={`${s.fitem} ${s.fitemMission} ${isOff ? s.fitemOff : ""}`}
                       aria-pressed={!isOff}
                       onClick={() => {
-                        navigate({
-                          ...view,
-                          missionsOff: nextOffList(MISSION_ORDER, view.missionsOff, m),
-                          pick: null,
-                        });
+                        const next = nextOffList(MISSION_ORDER, view.missionsOff, m);
+                        if (next === view.missionsOff) return;
+                        navigate({ ...view, missionsOff: next, pick: null });
                       }}
                     >
                       <u>{MISSION_DISPLAY[m]}</u>
@@ -981,11 +979,9 @@ export default function Explorer({
                       className={`${s.fitem} ${isOff ? s.fitemOff : ""}`}
                       aria-pressed={!isOff}
                       onClick={() => {
-                        navigate({
-                          ...view,
-                          statusesOff: nextOffList(STATUS_ORDER, view.statusesOff, st),
-                          pick: null,
-                        });
+                        const next = nextOffList(STATUS_ORDER, view.statusesOff, st);
+                        if (next === view.statusesOff) return;
+                        navigate({ ...view, statusesOff: next, pick: null });
                       }}
                     >
                       <i style={{ background: dot } as CSSProperties} />

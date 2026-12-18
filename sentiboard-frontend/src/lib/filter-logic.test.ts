@@ -5,6 +5,7 @@ import {
   isAllSelected,
   selectedIds,
   nextOffList,
+  keepSomeOn,
 } from "@/lib/filter-logic";
 
 const ORDER = ["a", "b", "c"] as const;
@@ -79,11 +80,32 @@ describe("nextOffList", () => {
     expect(result).toEqual(new Set(["c", "b"]));
   });
 
-  // (d) one selected + click it → all options off (empty selection, today's behaviour kept)
-  it("(d) last selected option clicked → all options off", () => {
-    // start: only "a" on → off = {b, c}; click "a" to remove it → off = {a, b, c}
-    const result = nextOffList(ORDER, new Set<Opt>(["b", "c"]), "a");
-    expect(result).toEqual(new Set(["b", "c", "a"]));
+  // (d) one selected + click it → at-least-one rule fires, same object returned
+  it("(d) one selected + click it → result is the same object as currentOff", () => {
+    // start: only "a" on → off = {b, c}; click "a" → guard fires, currentOff unchanged
+    const currentOff = new Set<Opt>(["b", "c"]);
+    const result = nextOffList(ORDER, currentOff, "a");
+    expect(result).toBe(currentOff);
+  });
+
+  it("two selected + click one → one selected (still allowed)", () => {
+    // start: "a" and "c" on → off = {b}; click "c" → off = {b, c}
+    const result = nextOffList(ORDER, new Set<Opt>(["b"]), "c");
+    expect(result).toEqual(new Set(["b", "c"]));
+  });
+
+  it("stale off value + one option on + click it → same object", () => {
+    // "z" not in ORDER; only "a" on → off = {b, c, z}; click "a" → guard fires
+    const currentOff = new Set(["b", "c", "z"] as unknown as Opt[]);
+    const result = nextOffList(ORDER, currentOff, "a");
+    expect(result).toBe(currentOff);
+  });
+
+  it("all options off + click X → X is on (off = all except X)", () => {
+    // start: all off → off = {a, b, c}; click "b" → NOT allSelected (some are in off)
+    // so falls through to toggleOption: "b" is in off → removes it → off = {a, c}
+    const result = nextOffList(ORDER, new Set<Opt>(["a", "b", "c"]), "b");
+    expect(result).toEqual(new Set(["a", "c"]));
   });
 
   // (e) one-option list, all selected, click it → off stays empty (all shown)
@@ -120,5 +142,27 @@ describe("nextOffList", () => {
 
     const r2 = nextOffList(ORDER, new Set<Opt>(["b"]), "b");
     expect(r2.size).toBe(new Set([...r2]).size);
+  });
+});
+
+describe("keepSomeOn", () => {
+  it("all options off → removes those entries, keeps out-of-scope entries", () => {
+    // allOptions = ORDER = ["a","b","c"], all in off; "z" is out-of-scope
+    const off = new Set(["a", "b", "c", "z"] as unknown as Opt[]);
+    const result = keepSomeOn(ORDER, off);
+    expect([...result]).toEqual(["z"]);
+  });
+
+  it("some options on → returns same object unchanged", () => {
+    // "b" is on (not in off)
+    const off = new Set<Opt>(["a", "c"]);
+    const result = keepSomeOn(ORDER, off);
+    expect(result).toBe(off);
+  });
+
+  it("empty allOptions → returns same object unchanged", () => {
+    const off = new Set<Opt>(["a", "b"]);
+    const result = keepSomeOn([] as unknown as readonly Opt[], off);
+    expect(result).toBe(off);
   });
 });

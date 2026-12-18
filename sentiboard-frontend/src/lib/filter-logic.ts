@@ -46,15 +46,17 @@ export function selectedIds<T extends string>(
  *
  * - All selected + click X → off-set = out-of-scope entries (unchanged) +
  *   every option in `allOptions` except `clicked` (in `allOptions` order).
+ * - `clicked` is the only ON option → return `currentOff` unchanged (at-least-one rule).
  * - Otherwise → toggleOption(currentOff, clicked).
  */
 export function nextOffList<T extends string>(
   allOptions: readonly T[],
   currentOff: ReadonlySet<T>,
   clicked: T,
-): Set<T> {
+): ReadonlySet<T> {
   const allSelected = allOptions.every((o) => !currentOff.has(o));
   if (allSelected) {
+    if (allOptions.every((o) => o === clicked)) return currentOff;
     const next = new Set<T>();
     // Preserve any off-set entries that are not in allOptions (unchanged, same order).
     for (const v of currentOff) {
@@ -66,5 +68,29 @@ export function nextOffList<T extends string>(
     }
     return next;
   }
-  return toggleOption(currentOff, clicked) as Set<T>;
+  const onlyClickedIsOn =
+    !currentOff.has(clicked) &&
+    allOptions.every((o) => o === clicked || currentOff.has(o));
+  if (onlyClickedIsOn) return currentOff;
+  return toggleOption(currentOff, clicked);
+}
+
+/**
+ * Ensures at least one option in `allOptions` remains ON in the off-set.
+ *
+ * If every option in `allOptions` is in `off` (all off), returns a new set with those
+ * entries removed (out-of-scope entries preserved, same order). Otherwise returns `off`
+ * unchanged (same object).
+ */
+export function keepSomeOn<T extends string>(
+  allOptions: readonly T[],
+  off: ReadonlySet<T>,
+): ReadonlySet<T> {
+  if (allOptions.length === 0) return off;
+  if (!allOptions.every((o) => off.has(o))) return off;
+  const next = new Set<T>();
+  for (const v of off) {
+    if (!allOptions.includes(v)) next.add(v);
+  }
+  return next;
 }

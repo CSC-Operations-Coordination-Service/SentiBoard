@@ -63,7 +63,7 @@ import {
 } from "./event-types";
 import s from "./events.module.css";
 import { withBasePath } from "@/lib/asset";
-import { isAllSelected, nextOffList, selectAll, selectedIds } from "@/lib/filter-logic";
+import { isAllSelected, keepSomeOn, nextOffList, selectAll, selectedIds } from "@/lib/filter-logic";
 
 const SpaceBackdrop = dynamic(() => import("@/components/SpaceBackdrop"), { ssr: false });
 
@@ -992,7 +992,9 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         style={{ color }}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          navigate({ ...view, typesOff: nextOffList(CATEGORIES, view.typesOff, c), event: null });
+                          const next = nextOffList(CATEGORIES, view.typesOff, c);
+                          if (next === view.typesOff) return;
+                          navigate({ ...view, typesOff: next, event: null });
                         }}
                       >
                         <CategoryIcon category={c} color={color} size={14} />
@@ -1044,7 +1046,13 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         className={`${s.fmisItem} ${isOff ? s.filterItemOff : ""}`}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          navigate({ ...view, missionsOff: nextOffList(MISSION_ORDER, view.missionsOff, m), event: null });
+                          const nextMissionsOff = nextOffList(MISSION_ORDER, view.missionsOff, m);
+                          if (nextMissionsOff === view.missionsOff) return;
+                          const nextVisibleSats = MISSION_ORDER
+                            .filter((ms) => !nextMissionsOff.has(ms))
+                            .flatMap((ms) => MISSIONS[ms]);
+                          const nextSatellitesOff = keepSomeOn(nextVisibleSats, view.satellitesOff);
+                          navigate({ ...view, missionsOff: nextMissionsOff, satellitesOff: nextSatellitesOff, event: null });
                         }}
                       >
                         {MISSION_DISPLAY[m]}
@@ -1098,7 +1106,9 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                           className={`${s.fsatItem} ${isOff ? s.filterItemOff : ""}`}
                           aria-pressed={!isOff}
                           onClick={() => {
-                            navigate({ ...view, satellitesOff: nextOffList(visibleSats, view.satellitesOff, sat), event: null });
+                            const next = nextOffList(visibleSats, view.satellitesOff, sat);
+                            if (next === view.satellitesOff) return;
+                            navigate({ ...view, satellitesOff: next, event: null });
                           }}
                         >
                           {sat}
