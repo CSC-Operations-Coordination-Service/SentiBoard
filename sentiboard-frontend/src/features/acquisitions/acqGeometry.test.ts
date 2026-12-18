@@ -12,11 +12,16 @@ import {
   pointerToNdc,
   simSecondsForDatatake,
   fitZoom,
+  fitZoomForRing,
+  unwrapRing,
+  densifyRing,
+  planPolygonCentre,
+  buildPlanRingFill,
   HOME_ZOOM,
   GLOBE_FOV_DEG,
   GLOBE_RADIUS_FRAC,
 } from "./acqGeometry";
-import type { PreparedDatatake } from "./acqGeometry";
+import type { GeoPoint, PreparedDatatake } from "./acqGeometry";
 
 // 2024-06-15 00:00:00 UTC
 const TODAY_MS = Date.UTC(2024, 5, 15);
@@ -580,5 +585,193 @@ describe("fitZoom", () => {
   it("same zoom for two landscape viewports with the same 16:9 aspect ratio", () => {
     const prep = prepDatatake({ ...DT_BASE, sensingS: 300, swathKm: 290, periodMin: 98.6 }, TODAY_MS);
     expect(fitZoom(prep, 1920, 1080)).toBeCloseTo(fitZoom(prep, 2560, 1440), 10);
+  });
+});
+
+// ── THREE.ShapeUtils availability in Vitest ───────────────────────────────────
+
+describe("THREE.ShapeUtils in Vitest", () => {
+  it("triangulateShape is available and returns 2 triangles for a 4-vertex square", () => {
+    const contour = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(1, 0),
+      new THREE.Vector2(1, 1),
+      new THREE.Vector2(0, 1),
+    ];
+    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    expect(Array.isArray(tris)).toBe(true);
+    expect(tris).toHaveLength(2);
+  });
+});
+
+// ── unwrapRing ────────────────────────────────────────────────────────────────
+
+describe("unwrapRing", () => {
+  it("unwraps a ring that crosses +180 (east to west across antimeridian)", () => {
+    // 170° → 175° → 185° (crosses +180): without unwrap the third point would be -175
+    const coords = [[170, 0], [175, 1], [185, 0], [170, 0]]; // last = closing duplicate
+    const ring = unwrapRing(coords);
+    expect(ring).toHaveLength(3);
+    expect(ring[2][0]).toBeCloseTo(185, 6); // stays unwrapped, not -175
+  });
+
+  it("unwraps a ring that crosses -180 (west to east across antimeridian)", () => {
+    // -170° → -175° → -185° (crosses -180): unwrapped the third is -185 (not +175)
+    const coords = [[-170, 0], [-175, 1], [-185, 0], [-170, 0]];
+    const ring = unwrapRing(coords);
+    expect(ring).toHaveLength(3);
+    expect(ring[2][0]).toBeCloseTo(-185, 6);
+  });
+
+  it("drops the GeoJSON closing duplicate", () => {
+    const coords = [[10, 20], [15, 25], [20, 20], [10, 20]]; // 4 raw, last = first
+    const ring = unwrapRing(coords);
+    expect(ring).toHaveLength(3);
+  });
+
+  it("returns the ring unchanged when no wrapping is needed", () => {
+    const coords = [[0, 10], [5, 15], [10, 10], [0, 10]];
+    const ring = unwrapRing(coords);
+    expect(ring.map(([lo]) => lo)).toEqual([0, 5, 10]);
+  });
+
+  it("returns empty array for empty input", () => {
+    expect(unwrapRing([])).toEqual([]);
+  });
+});
+
+// ── densifyRing ───────────────────────────────────────────────────────────────
+
+describe("densifyRing", () => {
+  it("inserts points when an edge exceeds maxStepKm", () => {
+    // Two points ≈ 10 000 km apart (from equatorial lon 0 to lon 90 ≈ 10 008 km).
+    // With MAX_STEP_KM = 500, the ring of 2 points produces 2 edges (wrapping); each
+    // half-arc is ≈ 5 000 km, so each edge gets ~20 extra points.
+    const ring: GeoPoint[] = [[0, 0], [90, 0]];
+    const densified = densifyRing(ring, 500);
+    expect(densified.length).toBeGreaterThan(2);
+  });
+
+  it("leaves a short edge unchanged", () => {
+    // Two points < 100 km apart (1° apart at equator ≈ 111 km — just over 100 km,
+    // so use 0.5° ≈ 55 km).
+    const ring: GeoPoint[] = [[0, 0], [0.5, 0]];
+    const densified = densifyRing(ring, 500);
+    // Both original points should be present and no extras
+    expect(densified).toHaveLength(2);
+    expect(densified[0][0]).toBeCloseTo(0, 6);
+    expect(densified[1][0]).toBeCloseTo(0.5, 6);
+  });
+
+  it("returns a copy for a single-point ring", () => {
+    const ring: GeoPoint[] = [[5, 10]];
+    expect(densifyRing(ring)).toEqual([[5, 10]]);
+  });
+});
+
+// ── planPolygonCentre ─────────────────────────────────────────────────────────
+
+describe("planPolygonCentre", () => {
+  it("returns null for null input", () => {
+    expect(planPolygonCentre(null)).toBeNull();
+  });
+
+  it("returns null for non-Polygon type", () => {
+    expect(planPolygonCentre({ type: "MultiPolygon", coordinates: [] as unknown as number[][][] })).toBeNull();
+  });
+
+  it("returns null for fewer than 3 coordinates", () => {
+    expect(planPolygonCentre({ type: "Polygon", coordinates: [[[0, 0], [1, 1], [0, 0]]] })).toBeNull();
+    // Closing dup dropped → 2 unique points
+    expect(planPolygonCentre({ type: "Polygon", coordinates: [[[0, 0], [1, 0]]] })).toBeNull();
+  });
+
+  it("returns a centre near lat 85 for a small near-polar ring", () => {
+    // Small ring at ~lat 85
+    const poly = {
+      type: "Polygon" as const,
+      coordinates: [[[10, 84], [15, 85], [20, 84], [15, 83], [10, 84]]],
+    };
+    const c = planPolygonCentre(poly);
+    expect(c).not.toBeNull();
+    expect(c![1]).toBeGreaterThan(80);
+  });
+
+  it("returns a centre near ±180 for an antimeridian-crossing ring", () => {
+    // Ring straddling the antimeridian: lons 175, 180, -175 (= 185 unwrapped)
+    const poly = {
+      type: "Polygon" as const,
+      coordinates: [[[175, -5], [180, 0], [-175, 5], [-175, -5], [175, -5]]],
+    };
+    const c = planPolygonCentre(poly);
+    expect(c).not.toBeNull();
+    // Centre lon should be near ±180, not near 0
+    expect(Math.abs(c![0])).toBeGreaterThan(170);
+  });
+});
+
+// ── buildPlanRingFill ─────────────────────────────────────────────────────────
+
+// Ray-casting point-in-polygon for the centroid check.
+function pointInPolygon(px: number, py: number, poly: GeoPoint[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+describe("buildPlanRingFill", () => {
+  it("returns null for fewer than 3 points", () => {
+    expect(buildPlanRingFill([])).toBeNull();
+    expect(buildPlanRingFill([[0, 0], [1, 0]])).toBeNull();
+  });
+
+  it("4-point parallelogram ring produces 2 triangles and 4 vertices", () => {
+    const ring: GeoPoint[] = [[0, 0], [10, 0], [10, 5], [0, 5]];
+    const result = buildPlanRingFill(ring);
+    expect(result).not.toBeNull();
+    expect(result!.positions).toHaveLength(4 * 3);
+    expect(result!.indices).toHaveLength(2 * 3); // 2 triangles × 3 indices
+  });
+
+  it("every triangle centroid from a curved (banana-shaped) strip lies inside the ring", () => {
+    // A banana-shaped strip: outer edge arcs higher than the inner edge.
+    const left: GeoPoint[] = [[0, 0], [5, 2], [10, 5], [15, 2], [20, 0]];
+    const right: GeoPoint[] = [[0, -2], [5, 0], [10, 3], [15, 0], [20, -2]];
+    const ring: GeoPoint[] = [...left, ...[...right].reverse()];
+    const result = buildPlanRingFill(ring);
+    expect(result).not.toBeNull();
+    const { indices } = result!;
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      const cx = (ring[a][0] + ring[b][0] + ring[c][0]) / 3;
+      const cy = (ring[a][1] + ring[b][1] + ring[c][1]) / 3;
+      expect(pointInPolygon(cx, cy, ring)).toBe(true);
+    }
+  });
+
+  it("positions lie at FILL_R (within tolerance)", () => {
+    const ring: GeoPoint[] = [[0, 0], [10, 0], [10, 5], [0, 5]];
+    const result = buildPlanRingFill(ring);
+    const { positions } = result!;
+    for (let i = 0; i < positions.length; i += 3) {
+      const r = Math.sqrt(positions[i] ** 2 + positions[i + 1] ** 2 + positions[i + 2] ** 2);
+      expect(r).toBeCloseTo(FILL_R, 4);
+    }
+  });
+});
+
+// ── fitZoomForRing ────────────────────────────────────────────────────────────
+
+describe("fitZoomForRing", () => {
+  it("gives the same result as fitZoom for a standard datatake ring", () => {
+    const prep = prepDatatake({ ...DT_BASE, sensingS: 300, swathKm: 290, periodMin: 98.6 }, TODAY_MS);
+    const { ring } = buildFootprint(prep);
+    const centre: GeoPoint = [prep.lon, prep.lat];
+    expect(fitZoomForRing(ring, centre, 1920, 1080)).toBeCloseTo(fitZoom(prep, 1920, 1080), 10);
   });
 });

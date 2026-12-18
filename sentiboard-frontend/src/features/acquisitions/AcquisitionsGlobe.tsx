@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
 import type { AcquisitionsData } from "./types";
-import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
+import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, fitZoomForRing, unwrapRing, densifyRing, planPolygonCentre, buildPlanRingFill, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
@@ -602,10 +602,23 @@ export default function AcquisitionsGlobe({
     }
     if (dtId === prevDtkIdRef.current) return; // already at this id; prepared re-fired but nothing to do
     const prep = prepared.get(dtId);
-    if (!prep) return; // data not loaded yet — will re-run when prepared updates
+    if (!prep) {
+      // Planned entries are intentionally absent from prepared; fly to polygon centre if available.
+      const dt = data.datatakes.find((d) => d.id === dtId);
+      if (dt?.planned && dt.planPolygon?.type === "Polygon") {
+        const centre = planPolygonCentre(dt.planPolygon);
+        if (centre) {
+          prevDtkIdRef.current = dtId;
+          const { W, H } = canvasSizeRef.current;
+          const ring = densifyRing(unwrapRing(dt.planPolygon.coordinates[0]));
+          const zoom = fitZoomForRing(ring, centre, W || 800, H || 600);
+          rotateToRef.current(centre[0], centre[1], zoom);
+        }
+      }
+      return; // non-planned: data not loaded yet — will re-run when prepared updates
+    }
     const dt = data.datatakes.find((d) => d.id === dtId);
     if (!dt) return;
-    if (dt.planned) return; // planned entries have no globe position; not flown to
     const prev = prevDtkIdRef.current;
     prevDtkIdRef.current = dtId;
     const { W, H } = canvasSizeRef.current;
@@ -1147,6 +1160,43 @@ export default function AcquisitionsGlobe({
 
       // Outline at OUTLINE_R — ring already closes (first === last), use THREE.Line
       const outlinePts = fp.ring.map(([lo, la]) => latLonToV3(la, lo, OUTLINE_R));
+      const outlineGeo = new THREE.BufferGeometry().setFromPoints(outlinePts);
+      const outlineMat = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 1.0, depthWrite: false, depthTest: true });
+      const outlineMesh = new THREE.Line(outlineGeo, outlineMat);
+      outlineMesh.renderOrder = 18 + idx;
+      group.add(outlineMesh);
+
+      footprintMeshesRef.current.push({ id: dt.id, fill: fillMesh, outline: outlineMesh, hex });
+    });
+
+    // ── Planned footprints (from ESA polygon geometry) ────────────────────────
+    data.datatakes.forEach((dt, idx) => {
+      if (!dt.planned || dt.planPolygon?.type !== "Polygon") return;
+      const rawRing = dt.planPolygon.coordinates[0];
+      if (!rawRing || rawRing.length < 3) return;
+      const ring = densifyRing(unwrapRing(rawRing));
+      const hex = STATUS_HEX[dt.cls] ?? STATUS_HEX.planned;
+
+      const fillData = buildPlanRingFill(ring);
+      if (!fillData) return;
+
+      const fillGeo = new THREE.BufferGeometry();
+      fillGeo.setAttribute("position", new THREE.BufferAttribute(fillData.positions, 3));
+      fillGeo.setIndex(new THREE.BufferAttribute(fillData.indices, 1));
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+      });
+      const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+      fillMesh.renderOrder = 14 + idx;
+      group.add(fillMesh);
+
+      const closedRing = [...ring, ring[0]];
+      const outlinePts = closedRing.map(([lo, la]) => latLonToV3(la, lo, OUTLINE_R));
       const outlineGeo = new THREE.BufferGeometry().setFromPoints(outlinePts);
       const outlineMat = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 1.0, depthWrite: false, depthTest: true });
       const outlineMesh = new THREE.Line(outlineGeo, outlineMat);
