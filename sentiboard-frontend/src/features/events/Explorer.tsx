@@ -63,7 +63,7 @@ import {
 } from "./event-types";
 import s from "./events.module.css";
 import { withBasePath } from "@/lib/asset";
-import { isAllSelected, selectAll, selectedIds } from "@/lib/filter-logic";
+import { isAllSelected, nextOffList, selectAll, selectedIds } from "@/lib/filter-logic";
 
 const SpaceBackdrop = dynamic(() => import("@/components/SpaceBackdrop"), { ssr: false });
 
@@ -992,9 +992,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         style={{ color }}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          const next = new Set(view.typesOff);
-                          if (isOff) next.delete(c); else next.add(c);
-                          navigate({ ...view, typesOff: next, event: null });
+                          navigate({ ...view, typesOff: nextOffList(CATEGORIES, view.typesOff, c), event: null });
                         }}
                       >
                         <CategoryIcon category={c} color={color} size={14} />
@@ -1046,9 +1044,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         className={`${s.fmisItem} ${isOff ? s.filterItemOff : ""}`}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          const next = new Set(view.missionsOff);
-                          if (isOff) next.delete(m); else next.add(m);
-                          navigate({ ...view, missionsOff: next, event: null });
+                          navigate({ ...view, missionsOff: nextOffList(MISSION_ORDER, view.missionsOff, m), event: null });
                         }}
                       >
                         {MISSION_DISPLAY[m]}
@@ -1102,9 +1098,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                           className={`${s.fsatItem} ${isOff ? s.filterItemOff : ""}`}
                           aria-pressed={!isOff}
                           onClick={() => {
-                            const next = new Set(view.satellitesOff);
-                            if (isOff) next.delete(sat); else next.add(sat);
-                            navigate({ ...view, satellitesOff: next, event: null });
+                            navigate({ ...view, satellitesOff: nextOffList(visibleSats, view.satellitesOff, sat), event: null });
                           }}
                         >
                           {sat}

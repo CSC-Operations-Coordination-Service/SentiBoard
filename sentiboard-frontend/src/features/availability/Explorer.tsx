@@ -64,9 +64,9 @@ import {
 } from "./url-state";
 import {
   isAllSelected,
+  nextOffList,
   selectAll,
   selectedIds,
-  toggleOption,
 } from "@/lib/filter-logic";
 import { withBasePath } from "@/lib/asset";
 import { useHoverCapable, useMediaQuery } from "@/lib/use-media-query";
@@ -914,7 +914,7 @@ export default function Explorer({
                       onClick={() => {
                         navigate({
                           ...view,
-                          missionsOff: toggleOption(view.missionsOff, m),
+                          missionsOff: nextOffList(MISSION_ORDER, view.missionsOff, m),
                           pick: null,
                         });
                       }}
@@ -983,7 +983,7 @@ export default function Explorer({
                       onClick={() => {
                         navigate({
                           ...view,
-                          statusesOff: toggleOption(view.statusesOff, st),
+                          statusesOff: nextOffList(STATUS_ORDER, view.statusesOff, st),
                           pick: null,
                         });
                       }}
