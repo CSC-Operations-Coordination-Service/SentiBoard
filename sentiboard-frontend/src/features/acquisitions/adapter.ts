@@ -287,18 +287,19 @@ export function toneOf(pubStatus: string | null | undefined): AcqDatatake["cls"]
 }
 
 export function adaptAcquisitions(
-  raw: { datatakes: RawAcqDatatake[]; stations: Station[] },
+  raw: { datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] },
   nowMs: number,
 ): AcquisitionsData {
+  // Drop real datatakes that have not started yet, then merge plan entries.
+  // Merging after the filter ensures a future-start real entry does not shadow its plan.
+  const startedReal = raw.datatakes.filter((d) => Date.parse(d.startIso) <= nowMs);
+  const merged = mergePlansWithDatatakes(raw.plans, startedReal);
   return {
-    datatakes: raw.datatakes
-      // Not started yet: skip real datatakes that haven't begun; keep planned entries.
-      .filter((d) => d.planned || Date.parse(d.startIso) <= nowMs)
-      .map(({ pubPct, pubStatus, ...d }) => {
-        // planned entries have pubPct=0; ensure comp is exactly 0, not NaN from an empty average.
-        const comp = d.planned ? 0 : Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
-        return { ...d, comp, cls: d.planned ? ("planned" as const) : toneOf(pubStatus) };
-      }),
+    datatakes: merged.map(({ pubPct, pubStatus, ...d }) => {
+      // planned entries have pubPct=0; ensure comp is exactly 0, not NaN from an empty average.
+      const comp = d.planned ? 0 : Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
+      return { ...d, comp, cls: d.planned ? ("planned" as const) : toneOf(pubStatus) };
+    }),
     stations: raw.stations,
   };
 }

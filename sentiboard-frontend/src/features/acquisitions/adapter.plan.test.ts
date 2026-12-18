@@ -132,37 +132,24 @@ describe("mergePlansWithDatatakes", () => {
 // ── adaptAcquisitions filter ──────────────────────────────────────────────────
 
 describe("adaptAcquisitions — planned and not-started filter", () => {
-  it("planned entry is kept even when its start is in the future", () => {
-    const futureStart = "2026-12-18T23:00:00Z"; // past NOW_MS
-    const raw: RawAcqDatatake = {
-      ...makeReal(),
-      id: "S1C-85001",
-      startIso: futureStart,
-      pubPct: 0,
-      pubStatus: null,
-      planned: true,
-    };
-    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+  it("plan entry is added even when its start is after nowMs", () => {
+    const plan = makePlan({
+      observation_time_start: "2026-12-18T23:00:00Z",
+      observation_time_stop: "2026-12-18T23:05:00Z",
+    });
+    const result = adaptAcquisitions({ datatakes: [], plans: [plan], stations: NO_STATIONS }, NOW_MS);
     expect(result.datatakes.map((d) => d.id)).toContain("S1C-85001");
+    expect(result.datatakes.find((d) => d.id === "S1C-85001")?.planned).toBe(true);
   });
 
   it("real datatake is still filtered out when its start is in the future", () => {
-    const raw = makeReal("S1C-99999");
-    raw.startIso = "2026-12-18T23:00:00Z"; // past NOW_MS
-    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const raw = { ...makeReal("S1C-99999"), startIso: "2026-12-18T23:00:00Z" };
+    const result = adaptAcquisitions({ datatakes: [raw], plans: [], stations: NO_STATIONS }, NOW_MS);
     expect(result.datatakes).toHaveLength(0);
   });
 
   it("comp is exactly 0 (not NaN) for a planned entry", () => {
-    const raw: RawAcqDatatake = {
-      ...makeReal(),
-      id: "S1C-85001",
-      levels: [],
-      pubPct: 0,
-      pubStatus: null,
-      planned: true,
-    };
-    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const result = adaptAcquisitions({ datatakes: [], plans: [makePlan()], stations: NO_STATIONS }, NOW_MS);
     const dt = result.datatakes.find((d) => d.id === "S1C-85001");
     expect(dt).toBeDefined();
     expect(dt!.comp).toBe(0);
@@ -170,22 +157,37 @@ describe("adaptAcquisitions — planned and not-started filter", () => {
   });
 
   it("planned entry gets cls 'planned', not 'none'", () => {
-    const raw: RawAcqDatatake = {
-      ...makeReal(),
-      id: "S1C-85001",
-      pubPct: 0,
-      pubStatus: null,
-      planned: true,
-    };
-    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const result = adaptAcquisitions({ datatakes: [], plans: [makePlan()], stations: NO_STATIONS }, NOW_MS);
     const dt = result.datatakes.find((d) => d.id === "S1C-85001");
     expect(dt!.cls).toBe("planned");
   });
 
   it("real entry with null pubStatus gets cls 'none' (unchanged)", () => {
     const raw = { ...makeReal("S1C-99999"), pubStatus: null };
-    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const result = adaptAcquisitions({ datatakes: [raw], plans: [], stations: NO_STATIONS }, NOW_MS);
     const dt = result.datatakes.find((d) => d.id === "S1C-99999");
     expect(dt!.cls).toBe("none");
+  });
+
+  it("real with start > nowMs and plan with same id → planned entry shown, real dropped", () => {
+    const futureReal = { ...makeReal("S1C-85001"), startIso: "2026-12-18T23:00:00Z" };
+    const result = adaptAcquisitions(
+      { datatakes: [futureReal], plans: [makePlan()], stations: NO_STATIONS },
+      NOW_MS,
+    );
+    expect(result.datatakes).toHaveLength(1);
+    expect(result.datatakes[0]!.id).toBe("S1C-85001");
+    expect(result.datatakes[0]!.planned).toBe(true);
+  });
+
+  it("real with start <= nowMs and plan with same id → real wins, one entry only", () => {
+    const startedReal = makeReal("S1C-85001"); // startIso "2026-12-18T08:00:00Z" < NOW_MS
+    const result = adaptAcquisitions(
+      { datatakes: [startedReal], plans: [makePlan()], stations: NO_STATIONS },
+      NOW_MS,
+    );
+    expect(result.datatakes).toHaveLength(1);
+    expect(result.datatakes[0]!.id).toBe("S1C-85001");
+    expect(result.datatakes[0]!.planned).toBeUndefined();
   });
 });
