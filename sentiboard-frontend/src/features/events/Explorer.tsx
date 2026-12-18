@@ -979,7 +979,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    All
                   </button>
                   {CATEGORIES.map((c) => {
                     const isOff = view.typesOff.has(c);
@@ -1035,7 +1035,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    All
                   </button>
                   {MISSION_ORDER.map((m) => {
                     const isOff = view.missionsOff.has(m);
@@ -1090,7 +1090,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    ALL
                   </button>
                   <div className={s.fsatRow}>
                     {visibleSats.map((sat) => {
