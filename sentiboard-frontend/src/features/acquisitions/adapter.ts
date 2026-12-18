@@ -297,7 +297,7 @@ export function adaptAcquisitions(
       .map(({ pubPct, pubStatus, ...d }) => {
         // planned entries have pubPct=0; ensure comp is exactly 0, not NaN from an empty average.
         const comp = d.planned ? 0 : Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
-        return { ...d, comp, cls: toneOf(pubStatus) };
+        return { ...d, comp, cls: d.planned ? ("planned" as const) : toneOf(pubStatus) };
       }),
     stations: raw.stations,
   };

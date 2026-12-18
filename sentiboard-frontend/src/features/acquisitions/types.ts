@@ -22,7 +22,7 @@ export interface AcqDatatake {
   startIso: string;
   sensingS: number;
   comp: number;
-  cls: "ok" | "warn" | "crit" | "none";
+  cls: "ok" | "warn" | "crit" | "none" | "planned";
   status: string;
   mode: string;
   absOrbit: string;

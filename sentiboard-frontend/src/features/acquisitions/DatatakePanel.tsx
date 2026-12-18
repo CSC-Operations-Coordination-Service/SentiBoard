@@ -143,12 +143,12 @@ export default function DatatakePanel({
         <dl className={s.dtkAside}>
           <div>
             <dt>Sensing</dt>
-            <dd>{fmtSeconds(dt.sensingS)}</dd>
+            <dd>{dt.planned ? "—" : fmtSeconds(dt.sensingS)}</dd>
           </div>
           <div>
             <dt>Missing</dt>
-            <dd className={missingSec > 0.5 ? s.gap : ""}>
-              {missingSec > 0.5 ? fmtSeconds(missingSec) : "none"}
+            <dd className={!dt.planned && missingSec > 0.5 ? s.gap : ""}>
+              {dt.planned ? "—" : missingSec > 0.5 ? fmtSeconds(missingSec) : "none"}
             </dd>
           </div>
         </dl>

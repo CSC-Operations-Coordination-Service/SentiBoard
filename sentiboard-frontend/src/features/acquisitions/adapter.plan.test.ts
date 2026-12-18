@@ -168,4 +168,24 @@ describe("adaptAcquisitions — planned and not-started filter", () => {
     expect(dt!.comp).toBe(0);
     expect(Number.isNaN(dt!.comp)).toBe(false);
   });
+
+  it("planned entry gets cls 'planned', not 'none'", () => {
+    const raw: RawAcqDatatake = {
+      ...makeReal(),
+      id: "S1C-85001",
+      pubPct: 0,
+      pubStatus: null,
+      planned: true,
+    };
+    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const dt = result.datatakes.find((d) => d.id === "S1C-85001");
+    expect(dt!.cls).toBe("planned");
+  });
+
+  it("real entry with null pubStatus gets cls 'none' (unchanged)", () => {
+    const raw = { ...makeReal("S1C-99999"), pubStatus: null };
+    const result = adaptAcquisitions({ datatakes: [raw], stations: NO_STATIONS }, NOW_MS);
+    const dt = result.datatakes.find((d) => d.id === "S1C-99999");
+    expect(dt!.cls).toBe("none");
+  });
 });
