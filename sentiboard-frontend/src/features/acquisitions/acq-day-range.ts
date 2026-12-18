@@ -29,3 +29,55 @@ export function resolveAcqDay(dayRaw: string | null, todayKey: string): string {
   if (dayRaw && isValidAcqDay(dayRaw, todayKey)) return dayRaw;
   return todayKey;
 }
+
+const YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Flattens {mission → {satelliteUnit → days[]}} into {satelliteUnit → days[]}.
+ *  Accepts `unknown` and returns {} on any wrong shape. Days are sorted ascending;
+ *  duplicates and strings that are not YYYY-MM-DD are dropped. */
+export function flattenPlanDays(response: unknown): Record<string, string[]> {
+  if (!isPlainObject(response)) return {};
+  const bySat: Record<string, Set<string>> = {};
+  for (const satMap of Object.values(response)) {
+    if (!isPlainObject(satMap)) continue;
+    for (const [sat, days] of Object.entries(satMap)) {
+      if (!Array.isArray(days)) continue;
+      if (!bySat[sat]) bySat[sat] = new Set();
+      for (const d of days) {
+        if (typeof d === "string" && YYYY_MM_DD.test(d)) bySat[sat].add(d);
+      }
+    }
+  }
+  const result: Record<string, string[]> = {};
+  for (const [sat, daySet] of Object.entries(bySat)) {
+    result[sat] = [...daySet].sort();
+  }
+  return result;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** All days the day selector should allow: the existing 15-day range (today − ACQ_DAY_COUNT …
+ *  today, inclusive) plus any plan days for `satellite` that are strictly after `todayKey`.
+ *  Plan days before the range are ignored. Returns sorted ascending. */
+export function buildAllowedDays(
+  planDaysBySat: Record<string, string[]> | null,
+  satellite: string,
+  todayKey: string,
+): string[] {
+  const { first } = acqDayRange(todayKey);
+  const days = new Set<string>();
+  const firstMs = Date.parse(`${first}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayKey}T00:00:00Z`);
+  for (let ms = firstMs; ms <= todayMs; ms += DAY_MS) {
+    days.add(new Date(ms).toISOString().slice(0, 10));
+  }
+  if (planDaysBySat) {
+    for (const d of planDaysBySat[satellite] ?? []) {
+      if (d > todayKey) days.add(d);
+    }
+  }
+  return [...days].sort();
+}

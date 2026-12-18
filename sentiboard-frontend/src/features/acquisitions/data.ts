@@ -9,7 +9,7 @@
 
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { ApiError, apiGet, type ApiErrorKind } from "@/lib/api/client";
+import { ApiError, apiGet, type ApiErrorKind, type GetResponse } from "@/lib/api/client";
 import { fetchAll } from "@/lib/api/paginate";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
@@ -80,5 +80,24 @@ export async function getAcquisitions(dayKey: string): Promise<AcquisitionsResul
     log.error("could not load acquisitions", { err });
     if (err instanceof ApiError) return { ok: false, kind: err.kind, message: err.message };
     return { ok: false, kind: "unknown", message: "Unexpected error." };
+  }
+}
+
+export type AcquisitionPlanDaysResponse = GetResponse<"/acquisition-plan-days/">;
+
+async function fetchAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 3600 });
+  cacheTag("acquisition-plan-days");
+  return apiGet("/acquisition-plan-days/");
+}
+
+/** Never throws: returns null on any network or HTTP error. The response shape is checked by flattenPlanDays. */
+export async function loadAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse | null> {
+  try {
+    return await fetchAcquisitionPlanDays();
+  } catch (err) {
+    log.warn("could not load acquisition plan days", { err });
+    return null;
   }
 }
