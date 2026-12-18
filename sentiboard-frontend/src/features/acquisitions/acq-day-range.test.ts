@@ -4,7 +4,9 @@ import {
   buildAllowedDays,
   flattenPlanDays,
   isValidAcqDay,
+  monthsOfDays,
   resolveAcqDay,
+  resolveAcqDayWithPlans,
 } from "./acq-day-range";
 
 const TODAY = "2026-11-26";
@@ -132,6 +134,70 @@ describe("buildAllowedDays", () => {
 
   it("empty planDaysBySat returns exactly the 15-day range", () => {
     expect(buildAllowedDays({}, "S1C", TODAY)).toEqual(rangeFor(TODAY));
+  });
+});
+
+describe("resolveAcqDayWithPlans", () => {
+  const PLAN = { S1C: ["2026-11-28", "2026-11-29"], S2A: ["2026-11-30"] };
+
+  it("null plans, day in 15-day range, returns day", () => {
+    expect(resolveAcqDayWithPlans("2026-11-15", TODAY, null, null)).toBe("2026-11-15");
+  });
+
+  it("null plans, day older than range, returns today", () => {
+    expect(resolveAcqDayWithPlans("2026-11-01", TODAY, null, null)).toBe(TODAY);
+  });
+
+  it("null plans, future day with satellite, returns today", () => {
+    expect(resolveAcqDayWithPlans("2026-12-01", TODAY, null, "S1C")).toBe(TODAY);
+  });
+
+  it("future plan day accepted for its satellite (S1C)", () => {
+    expect(resolveAcqDayWithPlans("2026-11-28", TODAY, PLAN, "S1C")).toBe("2026-11-28");
+  });
+
+  it("future plan day rejected for satellite without that plan (S3A)", () => {
+    expect(resolveAcqDayWithPlans("2026-11-28", TODAY, PLAN, "S3A")).toBe(TODAY);
+  });
+
+  it("no satellite: accepted if any satellite has that future plan day", () => {
+    expect(resolveAcqDayWithPlans("2026-11-28", TODAY, PLAN, null)).toBe("2026-11-28");
+  });
+
+  it("garbage string returns today", () => {
+    expect(resolveAcqDayWithPlans("not-a-date", TODAY, PLAN, "S1C")).toBe(TODAY);
+  });
+
+  it("null dayRaw returns today", () => {
+    expect(resolveAcqDayWithPlans(null, TODAY, PLAN, "S1C")).toBe(TODAY);
+  });
+});
+
+describe("monthsOfDays", () => {
+  it("days spanning two months returns both months", () => {
+    expect(monthsOfDays(["2026-11-28", "2026-12-01", "2026-12-05"])).toEqual(
+      new Set(["2026-11", "2026-12"]),
+    );
+  });
+
+  it("days spanning a year boundary returns both months", () => {
+    expect(monthsOfDays(["2026-12-28", "2027-01-03"])).toEqual(
+      new Set(["2026-12", "2027-01"]),
+    );
+  });
+
+  it("empty array returns empty Set", () => {
+    expect(monthsOfDays([])).toEqual(new Set());
+  });
+
+  it("single day returns its month", () => {
+    expect(monthsOfDays(["2026-11-26"])).toEqual(new Set(["2026-11"]));
+  });
+
+  it("multiple days in same month deduplicate to one entry", () => {
+    expect(monthsOfDays(["2026-11-01", "2026-11-15", "2026-11-30"])).toEqual(
+      new Set(["2026-11"]),
+    );
   });
 });
 

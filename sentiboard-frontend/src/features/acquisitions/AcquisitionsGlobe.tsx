@@ -14,7 +14,7 @@ import type { AcqDatatake } from "./types";
 import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
 import { compareDatatakesByTime, pickArrivalView, pickViewForSatellite } from "./defaults";
-import { acqDayRange } from "./acq-day-range";
+import { buildAllowedDays, monthsOfDays } from "./acq-day-range";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
 import SpaceBackdrop from "@/components/SpaceBackdrop";
@@ -183,6 +183,7 @@ export default function AcquisitionsGlobe({
   notice,
   dayKey,
   todayKey,
+  planDaysBySat,
 }: {
   look: GlobeLook;
   nowMs: number;
@@ -191,6 +192,9 @@ export default function AcquisitionsGlobe({
   notice?: string;
   dayKey: string;
   todayKey: string;
+  /** Plan days by satellite unit, flattened from the acquisition-plan-days endpoint. Null when
+   *  the endpoint is unavailable; falls back to the 15-day range for calendar navigation. */
+  planDaysBySat: Record<string, string[]> | null;
 }) {
   // Modifier key: "Ctrl" on server and by default; "⌘" on Mac clients (no hydration mismatch).
   const modKey = useSyncExternalStore(
@@ -458,10 +462,12 @@ export default function AcquisitionsGlobe({
     () => Array.from(new Set(data.datatakes.map((dt) => dt.unit))).sort(),
     [data.datatakes],
   );
-  const { first: acqRangeFirst, months: acqRangeMonths } = useMemo(
-    () => acqDayRange(todayKey),
-    [todayKey],
+  const allowedDays = useMemo(
+    () => buildAllowedDays(planDaysBySat, view.satellite ?? "", todayKey),
+    [planDaysBySat, view.satellite, todayKey],
   );
+  const allowedSet = useMemo(() => new Set(allowedDays), [allowedDays]);
+  const allowedMonths = useMemo(() => monthsOfDays(allowedDays), [allowedDays]);
 
   // ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──
 
@@ -1385,7 +1391,7 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Previous month"
-                          disabled={!acqRangeMonths.has(
+                          disabled={!allowedMonths.has(
                             new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 7)
                           )}
                           onClick={() => setCalMonth(Date.UTC(year, month - 1, 1))}
@@ -1399,7 +1405,7 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Next month"
-                          disabled={!acqRangeMonths.has(
+                          disabled={!allowedMonths.has(
                             new Date(Date.UTC(year, month + 1, 1)).toISOString().slice(0, 7)
                           )}
                           onClick={() => setCalMonth(Date.UTC(year, month + 1, 1))}
@@ -1419,7 +1425,7 @@ export default function AcquisitionsGlobe({
                         {Array.from({ length: daysInMonth }, (_, i) => {
                           const dayNum = i + 1;
                           const dateStr = ymd(calMonth + i * DAY_MS);
-                          const inRange = dateStr >= acqRangeFirst && dateStr <= todayKey;
+                          const inRange = allowedSet.has(dateStr);
                           const isOn = view.day === dateStr || (view.day === null && dateStr === dayKey);
                           return inRange ? (
                             <button

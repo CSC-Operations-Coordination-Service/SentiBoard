@@ -81,3 +81,37 @@ export function buildAllowedDays(
   }
   return [...days].sort();
 }
+
+/** Returns dayRaw if it is a valid YYYY-MM-DD and allowed for the given context:
+ *  - always allowed if in the existing 15-day range;
+ *  - satellite given + planDaysBySat not null: allowed if it is a future plan day for that satellite;
+ *  - no satellite + planDaysBySat not null: allowed if any satellite has it as a future plan day;
+ *  - planDaysBySat null: behaves exactly as resolveAcqDay (15-day range only). */
+export function resolveAcqDayWithPlans(
+  dayRaw: string | null,
+  todayKey: string,
+  planDaysBySat: Record<string, string[]> | null,
+  satellite: string | null,
+): string {
+  if (!dayRaw || !/^\d{4}-\d{2}-\d{2}$/.test(dayRaw)) return todayKey;
+  if (isValidAcqDay(dayRaw, todayKey)) return dayRaw;
+  if (!planDaysBySat) return todayKey;
+  if (satellite !== null) {
+    const satDays = planDaysBySat[satellite] ?? [];
+    return satDays.includes(dayRaw) && dayRaw > todayKey ? dayRaw : todayKey;
+  }
+  for (const days of Object.values(planDaysBySat)) {
+    if (dayRaw > todayKey && days.includes(dayRaw)) return dayRaw;
+  }
+  return todayKey;
+}
+
+/** The sorted, unique "YYYY-MM" months covering the given day strings, as a Set.
+ *  Matches the shape of acqDayRange().months for use in the calendar month navigation. */
+export function monthsOfDays(days: string[]): Set<string> {
+  const months = new Set<string>();
+  for (const d of days) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) months.add(d.slice(0, 7));
+  }
+  return months;
+}
