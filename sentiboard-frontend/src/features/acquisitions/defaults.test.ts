@@ -342,6 +342,43 @@ describe("pickViewForSatellite", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// defaultDatatake — planned-entry preference
+// ---------------------------------------------------------------------------
+
+describe("defaultDatatake — planned entries are deprioritised", () => {
+  it("pool with real + planned (planned sorts first by compareDatatakes) → a real entry is chosen, via pickArrivalView", () => {
+    // Planned has cls="ok" (green, tier 0) and earlier start → sorts first under compareDatatakes.
+    // Real has cls="warn" (orange, tier 1) and later start → sorts second.
+    // defaultDatatake must still return the real one.
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published", planned: true }),
+      mkDtk({ id: "S1A-REAL", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-REAL");
+  });
+
+  it("pool with only planned entries → a planned entry is chosen", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN-B", unit: "S1A", startIso: `${TODAY}T12:00:00Z`, cls: "none", status: "Planned", planned: true }),
+      mkDtk({ id: "S1A-PLAN-A", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "none", status: "Planned", planned: true }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    // Both planned; compareDatatakes picks earliest startIso → S1A-PLAN-A
+    expect(result?.datatake).toBe("S1A-PLAN-A");
+  });
+
+  it("pickViewForSatellite on a day with real + planned → a real entry is chosen", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published", planned: true }),
+      mkDtk({ id: "S1A-REAL", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+    ];
+    const result = pickViewForSatellite(pool, TODAY, "S1A", TODAY);
+    expect(result.datatake).toBe("S1A-REAL");
+  });
+});
+
 describe("compareDatatakesByTime (DEVOCS-312: chronological list)", () => {
   type Dt = Parameters<typeof compareDatatakesByTime>[0];
   const dt = (id: string, startIso: string, cls: string) => ({ id, startIso, cls } as unknown as Dt);

@@ -42,11 +42,13 @@ function defaultDay(datatakes: AcqDatatake[], sat: string, todayKey: string): st
   return days.reduce((a, b) => (a > b ? a : b));
 }
 
-/** First datatake (by compareDatatakes) for the given sat+day pair. */
+/** First datatake (by compareDatatakes) for the given sat+day pair.
+ *  Prefers real (non-planned) entries; falls back to planned when the pool has only planned. */
 function defaultDatatake(datatakes: AcqDatatake[], sat: string, day: string): string | null {
   const pool = datatakes.filter((d) => d.unit === sat && d.startIso.slice(0, 10) === day);
   if (!pool.length) return null;
-  return pool.sort(compareDatatakes)[0].id;
+  const real = pool.filter((d) => !d.planned);
+  return (real.length ? real : pool).sort(compareDatatakes)[0]!.id;
 }
 
 /**

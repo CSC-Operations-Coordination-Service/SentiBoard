@@ -13,7 +13,7 @@ import { ApiError, apiGet, type ApiErrorKind, type GetResponse } from "@/lib/api
 import { fetchAll } from "@/lib/api/paginate";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
-import { buildDatatakes, type ApiAcquisitionPass, type RawAcqDatatake } from "./adapter";
+import { buildDatatakes, mergePlansWithDatatakes, type ApiAcquisitionPass, type ApiAcquisitionPlan, type RawAcqDatatake } from "./adapter";
 import { COPERNICUS_STATIONS } from "./stations";
 import type { Station } from "./types";
 
@@ -56,13 +56,19 @@ async function loadAcquisitions(
 
   const { from, to } = acqWindow(dayKey);
   const passTo = new Date(Date.parse(to) + PASS_LOOKAHEAD_MS).toISOString();
-  const [records, passes, orbits] = await Promise.all([
+  const planDateTo = new Date(Date.parse(`${dayKey}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+  const [records, passes, orbits, plans] = await Promise.all([
     fetchAll("/datatake/", { date_from: from, date_to: to }),
     loadPasses(from, passTo),
     apiGet("/orbit/"),
+    fetchAll("/acquisition-plan/", { date_from: dayKey, date_to: planDateTo }).catch((err: unknown) => {
+      log.warn("could not load acquisition plans; planned datatakes are not shown", { err });
+      return [] as ApiAcquisitionPlan[];
+    }),
   ]);
 
-  const { datatakes, skipped } = buildDatatakes(records, passes, orbits);
+  const { datatakes: realDatatakes, skipped } = buildDatatakes(records, passes, orbits);
+  const datatakes = mergePlansWithDatatakes(plans, realDatatakes);
   if (skipped.length) {
     log.warn(`${skipped.length} of ${records.length} datatakes cannot be placed and are not shown`, {
       skipped: skipped.slice(0, 10),

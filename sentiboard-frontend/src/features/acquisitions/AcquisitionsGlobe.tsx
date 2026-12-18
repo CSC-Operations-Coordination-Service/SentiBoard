@@ -331,9 +331,14 @@ export default function AcquisitionsGlobe({
   // simTimeRef: seconds into the day at mount (Slice 2 is frozen; Slice 3 will advance it).
   const simTimeRef = useRef((nowMs % 86_400_000) / 1000);
 
-  // Pre-compute orbital constants for each datatake (once per datatakes/nowMs change)
+  // Pre-compute orbital constants for each datatake (once per datatakes/nowMs change).
+  // Planned entries have lat/lon/periodMin=0 and no TLE; exclude them from this map.
   const prepared = useMemo(
-    () => new Map(data.datatakes.map((dt) => [dt.id, prepDatatake(dt, simDayMs)])),
+    () => new Map(
+      data.datatakes
+        .filter((dt) => !dt.planned)
+        .map((dt) => [dt.id, prepDatatake(dt, simDayMs)]),
+    ),
     [data.datatakes, simDayMs],
   );
 
@@ -342,6 +347,7 @@ export default function AcquisitionsGlobe({
     const seen = new Set<string>();
     const result: { unit: string; cls: string; prep: PreparedDatatake }[] = [];
     for (const dt of data.datatakes) {
+      if (dt.planned) continue; // planned entries have no TLE; no satellite dot for them
       if (!seen.has(dt.unit)) {
         seen.add(dt.unit);
         const p = prepared.get(dt.id);
@@ -457,7 +463,7 @@ export default function AcquisitionsGlobe({
     );
   }, [satDayDatatakes, searchQuery]);
 
-  const kpi = useMemo(() => kpiStats(satDayDatatakes), [satDayDatatakes]);
+  const kpi = useMemo(() => kpiStats(satDayDatatakes.filter((dt) => !dt.planned)), [satDayDatatakes]);
   const uniqueSatellites = useMemo(
     () => Array.from(new Set(data.datatakes.map((dt) => dt.unit))).sort(),
     [data.datatakes],
@@ -598,6 +604,7 @@ export default function AcquisitionsGlobe({
     if (!prep) return; // data not loaded yet — will re-run when prepared updates
     const dt = data.datatakes.find((d) => d.id === dtId);
     if (!dt) return;
+    if (dt.planned) return; // planned entries have no globe position; not flown to
     const prev = prevDtkIdRef.current;
     prevDtkIdRef.current = dtId;
     const { W, H } = canvasSizeRef.current;
@@ -1114,6 +1121,7 @@ export default function AcquisitionsGlobe({
     // ── Footprints ────────────────────────────────────────────────────────────
     footprintMeshesRef.current = [];
     data.datatakes.forEach((dt, idx) => {
+      if (dt.planned) return; // slice 4 will draw planned footprints from planPolygon
       const prep = prepared.get(dt.id);
       if (!prep) return;
       const fp = buildFootprint(prep);

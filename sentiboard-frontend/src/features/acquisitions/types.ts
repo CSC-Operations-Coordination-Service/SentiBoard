@@ -29,6 +29,8 @@ export interface AcqDatatake {
   relOrbit: string;
   levels: AcqLevel[];
   kmlLink?: { url: string; filename: string };
+  planned?: true;
+  planPolygon?: { type: "Polygon"; coordinates: number[][][] } | null;
 }
 
 export interface Station {
