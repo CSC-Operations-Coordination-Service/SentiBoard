@@ -406,7 +406,7 @@ export default function AcquisitionsGlobe({
     pushDayRef.current = (nextDayKey: string) => {
       setPendingDay(nextDayKey);
       const target: AcqView = {
-        satellite: null,
+        satellite: view.satellite,
         day: nextDayKey === todayKey ? null : nextDayKey,
         datatake: null,
       };
