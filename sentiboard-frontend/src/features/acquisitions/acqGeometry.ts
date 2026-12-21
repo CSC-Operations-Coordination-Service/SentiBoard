@@ -4,6 +4,7 @@
  * All angles in degrees unless noted; [lon, lat] order throughout.
  */
 
+import { ShapeUtils, Vector2 } from "three";
 import type { AcqDatatake } from "./types";
 
 /**
@@ -40,7 +41,7 @@ const EARTH_CIRC_KM = 2 * Math.PI * 6371;
 /** Maximum along-track arc per row (km) — keeps every chord midpoint above the FILL_R sphere. */
 const MAX_ROW_KM = 100;
 /** Maximum across-track arc per slerp step (km). */
-const MAX_STEP_KM = 500;
+export const MAX_STEP_KM = 500;
 /** Minimum along-track rows; keeps outline and pick area smooth for short datatakes. */
 const MIN_ROWS = 12;
 /** Maximum along-track rows; bounds the vertex count. */
@@ -157,7 +158,7 @@ export const OUTLINE_R = 1.005;
  * Convert [lon, lat] to earth-local XYZ at radius r.
  * Uses the same (lon + 90) longitude offset as the globe's ThreeEarth coordinate system.
  */
-function geoToXyz(lon: number, lat: number, r: number): [number, number, number] {
+export function geoToXyz(lon: number, lat: number, r: number): [number, number, number] {
   const φ = lat * D2R;
   const λ = (lon + 90) * D2R;
   return [Math.cos(φ) * Math.sin(λ) * r, Math.sin(φ) * r, Math.cos(φ) * Math.cos(λ) * r];
@@ -316,9 +317,19 @@ function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): num
  */
 export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
   const { ring } = buildFootprint(prep);
-  const thetas = ring.map(([lo, la]) => geoDistRad(prep.lat, prep.lon, la, lo));
-  const want = GLOBE_FIT_FRAC * Math.min(W, H);
+  return fitZoomForRing(ring, [prep.lon, prep.lat], W, H);
+}
 
+// ── Plan polygon helpers ───────────────────────────────────────────────────────
+
+/**
+ * Zoom for a pre-computed ring with known centre.
+ * Extracted from fitZoom so planned footprints (which have no PreparedDatatake) can use the
+ * same bisection. fitZoom delegates here; existing fitZoom tests remain valid.
+ */
+export function fitZoomForRing(ring: GeoPoint[], centre: GeoPoint, W: number, H: number): number {
+  const thetas = ring.map(([lo, la]) => geoDistRad(centre[1], centre[0], la, lo));
+  const want = GLOBE_FIT_FRAC * Math.min(W, H);
   if (!footprintFits(thetas, want, cameraDistForZoom(HOME_ZOOM, W, H), H)) {
     return HOME_ZOOM;
   }
@@ -332,4 +343,110 @@ export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
     else hi = mid;
   }
   return lo;
+}
+
+/**
+ * Unwrap GeoJSON outer-ring coordinates so no consecutive longitude step exceeds 180°.
+ * Drops the closing duplicate that GeoJSON requires (last point === first point).
+ * Input is in [lon, lat] order (GeoJSON convention).
+ */
+export function unwrapRing(coords: number[][]): GeoPoint[] {
+  if (coords.length === 0) return [];
+  const result: GeoPoint[] = [[coords[0][0], coords[0][1]]];
+  for (let i = 1; i < coords.length; i++) {
+    // Drop the GeoJSON closing duplicate
+    if (
+      i === coords.length - 1 &&
+      Math.abs(coords[i][0] - coords[0][0]) < 1e-9 &&
+      Math.abs(coords[i][1] - coords[0][1]) < 1e-9
+    ) break;
+    const prevLon = result[result.length - 1][0];
+    const diff = ((coords[i][0] - prevLon + 540) % 360) - 180;
+    result.push([prevLon + diff, coords[i][1]]);
+  }
+  return result;
+}
+
+/**
+ * Densify each edge of an open ring by inserting great-circle intermediate points
+ * wherever the edge exceeds maxStepKm. Returns an open ring (no closing duplicate).
+ */
+export function densifyRing(ring: GeoPoint[], maxStepKm = MAX_STEP_KM): GeoPoint[] {
+  if (ring.length < 2) return [...ring];
+  const result: GeoPoint[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i];
+    const q = ring[(i + 1) % ring.length];
+    result.push(p);
+    const distKm = geoDistRad(p[1], p[0], q[1], q[0]) * 6371;
+    if (distKm > maxStepKm) {
+      const n = Math.ceil(distKm / maxStepKm);
+      const b = bearing(p, q);
+      for (let k = 1; k < n; k++) {
+        result.push(dest(p, b, (k / n) * distKm));
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Polygon centroid as the mean of the ring's points as 3D unit vectors, converted back to
+ * lon/lat. Pole- and antimeridian-safe. Returns null when the polygon is absent, not a
+ * "Polygon" type, has fewer than 3 points, or is degenerate (e.g. north + south pole average).
+ */
+export function planPolygonCentre(
+  polygon: { type: string; coordinates: number[][][] } | null | undefined,
+): GeoPoint | null {
+  if (polygon?.type !== "Polygon") return null;
+  const rawRing = polygon.coordinates[0];
+  if (!rawRing || rawRing.length < 3) return null;
+  const pts = unwrapRing(rawRing);
+  if (pts.length < 3) return null;
+  let sx = 0, sy = 0, sz = 0;
+  for (const [lo, la] of pts) {
+    const φ = la * D2R;
+    const λ = lo * D2R;
+    sx += Math.cos(φ) * Math.cos(λ);
+    sy += Math.cos(φ) * Math.sin(λ);
+    sz += Math.sin(φ);
+  }
+  const n = pts.length;
+  const len = Math.sqrt((sx / n) ** 2 + (sy / n) ** 2 + (sz / n) ** 2);
+  if (len < 1e-9) return null;
+  const lat = Math.asin(Math.max(-1, Math.min(1, (sz / n) / len))) * R2D;
+  const lon = Math.atan2(sy / n, sx / n) * R2D;
+  return [lon, lat];
+}
+
+/**
+ * Build an indexed fill mesh for a planned-footprint GeoJSON polygon ring.
+ *
+ * Takes an open, unwrapped, densified ring (no closing duplicate).
+ * Triangulates in lon/lat 2D space using THREE.ShapeUtils.triangulateShape (earcut),
+ * which is correct for the near-convex strips that Sentinel planned footprints produce.
+ * Maps each vertex to earth-local XYZ at FILL_R with the same coordinate convention as
+ * buildFootprintFill (geoToXyz). Returns null for fewer than 3 points or failed triangulation.
+ */
+export function buildPlanRingFill(
+  ring: GeoPoint[],
+): { positions: Float32Array; indices: Uint32Array } | null {
+  if (ring.length < 3) return null;
+  const contour = ring.map(([lo, la]) => new Vector2(lo, la));
+  const triArrays = ShapeUtils.triangulateShape(contour, []);
+  if (!triArrays.length) return null;
+  const positions = new Float32Array(ring.length * 3);
+  for (let i = 0; i < ring.length; i++) {
+    const [x, y, z] = geoToXyz(ring[i][0], ring[i][1], FILL_R);
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+  }
+  const indices = new Uint32Array(triArrays.length * 3);
+  for (let i = 0; i < triArrays.length; i++) {
+    indices[i * 3    ] = triArrays[i][0];
+    indices[i * 3 + 1] = triArrays[i][1];
+    indices[i * 3 + 2] = triArrays[i][2];
+  }
+  return { positions, indices };
 }

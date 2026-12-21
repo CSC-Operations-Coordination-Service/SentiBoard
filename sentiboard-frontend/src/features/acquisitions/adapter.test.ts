@@ -391,7 +391,7 @@ describe("page mappings", () => {
 describe("adaptAcquisitions", () => {
   it("uses the PUB % as completeness, rounded to one decimal", () => {
     const { datatakes } = adaptAcquisitions(
-      { datatakes: [mkRaw({ pubPct: 93.25 })], stations: NO_STATIONS },
+      { datatakes: [mkRaw({ pubPct: 93.25 })], plans: [], stations: NO_STATIONS },
       NOW,
     );
     expect(datatakes[0].comp).toBe(93.3);
@@ -402,7 +402,7 @@ describe("adaptAcquisitions", () => {
   it("falls back to the mean of the products when the PUB % is unknown", () => {
     const levels = [{ level: "L1" as const, products: [{ type: "A", pct: 100 }, { type: "B", pct: 90 }] }];
     const { datatakes } = adaptAcquisitions(
-      { datatakes: [mkRaw({ pubPct: null, levels })], stations: NO_STATIONS },
+      { datatakes: [mkRaw({ pubPct: null, levels })], plans: [], stations: NO_STATIONS },
       NOW,
     );
     expect(datatakes[0].comp).toBe(95);
@@ -417,6 +417,7 @@ describe("adaptAcquisitions", () => {
           mkRaw({ id: "now", startIso: "2026-11-17T12:00:00.000Z" }),
           mkRaw({ id: "future", startIso: "2026-11-17T12:00:01.000Z" }),
         ],
+        plans: [],
         stations: NO_STATIONS,
       },
       NOW,
@@ -426,6 +427,6 @@ describe("adaptAcquisitions", () => {
 
   it("passes stations through unchanged", () => {
     const stations: Station[] = [{ name: "Svalbard", lat: 78.23, lon: 15.4 }];
-    expect(adaptAcquisitions({ datatakes: [], stations }, NOW).stations).toBe(stations);
+    expect(adaptAcquisitions({ datatakes: [], plans: [], stations }, NOW).stations).toBe(stations);
   });
 });

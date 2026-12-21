@@ -234,6 +234,8 @@ function sanitizeUncached(raw: string): string {
 
   // 2. Sanitize: allowlisted tags and attributes only.
   const frag = purify.sanitize(src.body.innerHTML, { ...CONFIG, RETURN_DOM_FRAGMENT: true });
+  // dompurify >= 3.5 types the fragment as nullable: nothing to render if it returns none.
+  if (!frag) return "";
 
   // 3. Tidy: drop empty shells (Word's <p>&nbsp;</p>, Jira's emptied wrappers), deepest first —
   //    an inline one holding a <br> is unwrapped instead, so the line break survives; then trim

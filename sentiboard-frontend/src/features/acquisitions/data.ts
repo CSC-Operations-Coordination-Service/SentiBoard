@@ -9,16 +9,16 @@
 
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { ApiError, apiGet, type ApiErrorKind } from "@/lib/api/client";
+import { ApiError, apiGet, type ApiErrorKind, type GetResponse } from "@/lib/api/client";
 import { fetchAll } from "@/lib/api/paginate";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
-import { buildDatatakes, type ApiAcquisitionPass, type RawAcqDatatake } from "./adapter";
+import { buildDatatakes, type ApiAcquisitionPass, type ApiAcquisitionPlan, type RawAcqDatatake } from "./adapter";
 import { COPERNICUS_STATIONS } from "./stations";
 import type { Station } from "./types";
 
 export type AcquisitionsResult =
-  | { ok: true; datatakes: RawAcqDatatake[]; stations: Station[] }
+  | { ok: true; datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] }
   | { ok: false; kind: ApiErrorKind | "unknown"; message: string };
 
 const log = logger("acquisitions");
@@ -49,17 +49,22 @@ async function loadPasses(from: string, to: string): Promise<ApiAcquisitionPass[
 
 async function loadAcquisitions(
   dayKey: string,
-): Promise<{ datatakes: RawAcqDatatake[]; stations: Station[] }> {
+): Promise<{ datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] }> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("acquisitions");
 
   const { from, to } = acqWindow(dayKey);
   const passTo = new Date(Date.parse(to) + PASS_LOOKAHEAD_MS).toISOString();
-  const [records, passes, orbits] = await Promise.all([
+  const planDateTo = new Date(Date.parse(`${dayKey}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+  const [records, passes, orbits, plans] = await Promise.all([
     fetchAll("/datatake/", { date_from: from, date_to: to }),
     loadPasses(from, passTo),
     apiGet("/orbit/"),
+    fetchAll("/acquisition-plan/", { date_from: dayKey, date_to: planDateTo }).catch((err: unknown) => {
+      log.warn("could not load acquisition plans; planned datatakes are not shown", { err });
+      return [] as ApiAcquisitionPlan[];
+    }),
   ]);
 
   const { datatakes, skipped } = buildDatatakes(records, passes, orbits);
@@ -68,7 +73,7 @@ async function loadAcquisitions(
       skipped: skipped.slice(0, 10),
     });
   }
-  return { datatakes, stations: COPERNICUS_STATIONS };
+  return { datatakes, plans, stations: COPERNICUS_STATIONS };
 }
 
 /** The window's datatakes and the ground stations, or the reason they could not be loaded.
@@ -80,5 +85,24 @@ export async function getAcquisitions(dayKey: string): Promise<AcquisitionsResul
     log.error("could not load acquisitions", { err });
     if (err instanceof ApiError) return { ok: false, kind: err.kind, message: err.message };
     return { ok: false, kind: "unknown", message: "Unexpected error." };
+  }
+}
+
+export type AcquisitionPlanDaysResponse = GetResponse<"/acquisition-plan-days/">;
+
+async function fetchAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 3600 });
+  cacheTag("acquisition-plan-days");
+  return apiGet("/acquisition-plan-days/");
+}
+
+/** Never throws: returns null on any network or HTTP error. The response shape is checked by flattenPlanDays. */
+export async function loadAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse | null> {
+  try {
+    return await fetchAcquisitionPlanDays();
+  } catch (err) {
+    log.warn("could not load acquisition plan days", { err });
+    return null;
   }
 }

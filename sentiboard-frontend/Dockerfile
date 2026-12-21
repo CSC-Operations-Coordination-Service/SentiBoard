@@ -42,6 +42,9 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 
 RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+# The standalone server needs node only. The base image's bundled npm (and its tar, cross-spawn,
+# brace-expansion ...) carries Critical/High findings and is never run here.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 
 COPY --from=build --chown=app:app /app/public ./public
