@@ -880,7 +880,7 @@ export default function Explorer({
           >
             <span className={s.fdropLabel}>Mission</span>
             {isAllSelected(view.missionsOff) && (
-              <span className={s.fdropVal}>All</span>
+              <span className={s.fdropVal}>ALL</span>
             )}
             <ChevDown />
           </button>
@@ -901,7 +901,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {MISSION_ORDER.map((m) => {
                   const isOff = view.missionsOff.has(m);
@@ -948,7 +948,7 @@ export default function Explorer({
           >
             <span className={s.fdropLabel}>Status</span>
             {isAllSelected(view.statusesOff) && (
-              <span className={s.fdropVal}>All</span>
+              <span className={s.fdropVal}>ALL</span>
             )}
             <ChevDown />
           </button>
@@ -969,7 +969,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {STATUS_ORDER.map((st) => {
                   const isOff = view.statusesOff.has(st);
