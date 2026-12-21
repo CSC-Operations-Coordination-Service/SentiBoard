@@ -79,29 +79,10 @@ Code on `develop` since 0002b11 (DECISIONS.md 2026-11-26). Dev cluster done the 
 
 Backend and collector done and deployed on OER (STATE.md). Open:
 
-- **Frontend (not started, frontend owner):** read `GET /acquisition-plan/?date_from&date_to&satellite` for the real planned swaths. Match a plan to its `/datatake/` entry by `id == "<satellite_unit>-<datatake_id>"`. Footprint longitudes may go past ±180. Regenerate `sentiboard-frontend/api/openapi.json` to get the types. Replaces the legacy `/api/acquisitions/acquisition-plans/<mission>/<satellite>/<day>` KML route.
-- **Plan file fields for DEVOCS-221 (on `develop`, not yet deployed on OER):**
-  each plan carries `file_name`, `file_url`, `valid_from`, `valid_to` (from `reportName`) and
-  `ingestion_time`. The file fields are null where `reportName` is still the page URL, i.e. plans
-  collected before the maas-collector `feature/simplehttp-links-report-name` fix reaches OER.
-- **`GET /acquisition-plan-days/` (DEVOCS-301 "covered days", on `develop`, not yet deployed):**
-  `{mission: {satellite: [UTC days with plans]}}` (legacy shape), one aggregation, for the Acquisitions day selector.
-- **maas-collector release:** OER runs `maas-collector:sha-da8ece7` (develop, after `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
-- **History:** a first run collects plan files from 7 days before; older files (~85 locally) need one wider run if wanted.
+- **Frontend (DEVOCS-219 done):** `ported: false` for both routes — flip after real-data check; footprint longitudes may go past ±180.
+- **Plan file fields for DEVOCS-221 (not yet on OER):** `file_name`, `file_url`, `valid_from`, `valid_to`, `ingestion_time` — null for plans before `feature/simplehttp-links-report-name` reaches OER.
+- **maas-collector release:** `sha-da8ece7` on OER (no release tag; latest 3.14.4). Older plan files (~85 locally) need one wider collection run if wanted.
 - Planned datatakes: KML link not shown yet, waiting for Giulia's answer on future-day KML links.
-
-## Acquisitions — backend integration open items (2026-11-17)
-
-Detailed history in HANDOFF-archive.md "Acquisitions — backend routes and real-data wiring". Open:
-
-- **`ported: false`** for both acquisitions routes (noindex, not in sitemap) — flip after the real-data check.
-- **S5 L1B parity:** products have `product_level: "L1_"`, legacy tag is `"L1B"` — S5 L1 is never counted (legacy and port alike). Confirm intended behaviour before changing.
-- **Data Availability payload at production volume:** ~90k datatakes in production (tens of MB). Fine on dev sample (330). Needs compact or server-filtered shape before production.
-- **Celestrak has no SENTINEL-3C** — S3C datatakes would be skipped as "no-orbit".
-- **Globe model limits:** fixed 98.6° inclination, descending branch only; ascending datatakes drawn on wrong track. S1 SAR footprints centred on nadir (right-looking).
-- **Backend outbound HTTPS to celestrak.org** (`CELESTRAK_TLE_URL`) — verify after deploy.
-- **Backend OpenSearch account scroll on ope** — still to do when it gets the account.
-- **`pnpm memory:check` does not exist** (no root `package.json`; repo owner decides layout first).
 
 ## Deployment / BASE_PATH
 
@@ -142,13 +123,6 @@ Before a delivery, check navigation with a BASE_PATH build: `cd sentiboard-front
 - **Payload doubled by Partial Prefetching.** With `partialPrefetching: true`, `/processors` HTML carries data twice (759 KB vs 393 KB raw). Options: keep it off, or load release notes on demand.
 - **Cold-cache latency.** First `/processors` request ~7 s; warm ~45 ms.
 - Backend failures render degraded state with **HTTP 200** — search engines could index degraded pages.
-- `pnpm memory:check` **does not exist** (see above).
-
-## Events — open items (2026-10-23)
-
-- Filter redesign visual check still needed: month-on-own-line when dirty, dropdown z-index (no calendar click-through).
-- **`instant = false` comment outdated** in `app/events/page.tsx:42`.
-- **`events.module.css` dead CSS:** `.inlineSelect`/`.inlineLabel` rules (~675–734) look unused.
 
 ## Events — legacy parity, to do at the end
 

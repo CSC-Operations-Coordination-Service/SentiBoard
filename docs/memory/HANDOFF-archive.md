@@ -4,6 +4,42 @@ Completed history from HANDOFF.md, newest first. Add here when marking items don
 
 ---
 
+## Acquisitions frontend — planned datatakes (DEVOCS-219, 2026-12-21)
+
+Frontend work done: `data.ts` calls `GET /acquisition-plan/` and `GET /acquisition-plan-days/`;
+`adapter.ts` merges planned datatakes (id `"<satellite_unit>-<datatake_id>"`); footprints drawn from
+`plan.footprint` GeoJSON polygon; day selector accepts future plan days via `buildAllowedDays`;
+`openapi.json` refreshed (`0ae22eb`). Remaining open items in HANDOFF.md ESA section: `ported: false`
+flip and footprint ±180.
+
+---
+
+## Acquisitions — backend integration known issues (archived 2026-12-21)
+
+Previously "## Acquisitions — backend integration open items (2026-11-17)". `ported: false` and
+footprint ±180 moved to HANDOFF.md. Detailed backend history: "Acquisitions — backend routes and
+real-data wiring" (this file). Known issues:
+
+- **S5 L1B parity:** `product_level: "L1_"`, legacy tag `"L1B"` — S5 L1 never counted. Confirm before changing.
+- **Data Availability payload at production volume:** ~90k datatakes (tens of MB). Fine on dev (330). Needs compact shape before production.
+- **Celestrak has no SENTINEL-3C** — S3C datatakes skipped as "no-orbit".
+- **Globe model limits:** fixed 98.6° inclination, descending branch only; ascending on wrong track. S1 SAR centred on nadir.
+- **Backend outbound HTTPS** (`CELESTRAK_TLE_URL`) — verify after deploy.
+- **Backend OpenSearch account scroll on ope** — still to do when it gets the account.
+- **`pnpm memory:check` does not exist** — no root `package.json`; repo owner decides layout.
+
+---
+
+## Events — open items (archived 2026-12-21, originally 2026-10-23)
+
+Deferred; no active ticket as of 2026-12-21.
+
+- Filter redesign visual check: month-on-own-line when dirty, dropdown z-index (no calendar click-through). Revisit after DEVOCS-313 deploy.
+- **`instant = false` comment outdated** in `app/events/page.tsx:42`.
+- **`events.module.css` dead CSS:** `.inlineSelect`/`.inlineLabel` rules (~675–734) look unused.
+
+---
+
 ## Legal pages ported (DEVOCS-311, 2026-12-16)
 
 `/terms-conditions` and `/cookie-notice` ported. Both needed the Earth band; ported with it.
