@@ -880,7 +880,7 @@ export default function Explorer({
           >
             <span className={s.fdropLabel}>Mission</span>
             {isAllSelected(view.missionsOff) && (
-              <span className={s.fdropVal}>ALL</span>
+              <span className={s.fdropVal}>All</span>
             )}
             <ChevDown />
           </button>
@@ -948,7 +948,7 @@ export default function Explorer({
           >
             <span className={s.fdropLabel}>Status</span>
             {isAllSelected(view.statusesOff) && (
-              <span className={s.fdropVal}>ALL</span>
+              <span className={s.fdropVal}>All</span>
             )}
             <ChevDown />
           </button>

@@ -963,7 +963,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => setOpenFilter((o) => (o === "type" ? null : "type"))}
               >
                 <span className={s.fdropLabel}>Event type</span>
-                {isAllSelected(view.typesOff) && <span className={s.fdropVal}>ALL</span>}
+                {isAllSelected(view.typesOff) && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
@@ -1019,7 +1019,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => setOpenFilter((o) => (o === "mission" ? null : "mission"))}
               >
                 <span className={s.fdropLabel}>Mission</span>
-                {isAllSelected(view.missionsOff) && <span className={s.fdropVal}>ALL</span>}
+                {isAllSelected(view.missionsOff) && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
@@ -1074,7 +1074,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                 onClick={() => !satelliteDisabled && setOpenFilter((o) => (o === "satellite" ? null : "satellite"))}
               >
                 <span className={s.fdropLabel}>Satellite</span>
-                {satIds === null && <span className={s.fdropVal}>ALL</span>}
+                {satIds === null && <span className={s.fdropVal}>All</span>}
                 <span className={s.fdropChev}><ChevronDown size={12} strokeWidth={1.4} aria-hidden /></span>
               </button>
               <div className={s.fdropBody}>
