@@ -70,8 +70,12 @@ export default function DatatakePanel({
   const orbit = dt.absOrbit ? String(Number(dt.absOrbit)) : "NA";
   const relOrbit = dt.relOrbit ? String(Number(dt.relOrbit)) : "NA";
   const failed = dt.status === "Failed";
-  const acqStatus = `${failed ? "Failed" : "Acquired"} (${(failed ? 0 : 100).toFixed(2)}%)`;
-  const pubStatus = `${failed ? "Not published" : dt.status} (${dt.comp.toFixed(2)}%)`;
+  const acqStatus = dt.planned
+    ? "Planned (0.00%)"
+    : `${failed ? "Failed" : "Acquired"} (${(failed ? 0 : 100).toFixed(2)}%)`;
+  const pubStatus = dt.planned
+    ? "Planned (0.00%)"
+    : `${failed ? "Not published" : dt.status} (${dt.comp.toFixed(2)}%)`;
   const stationLabel =
     dt.matchedPasses.length > 0
       ? dt.matchedPasses
@@ -139,12 +143,12 @@ export default function DatatakePanel({
         <dl className={s.dtkAside}>
           <div>
             <dt>Sensing</dt>
-            <dd>{fmtSeconds(dt.sensingS)}</dd>
+            <dd>{dt.planned ? "—" : fmtSeconds(dt.sensingS)}</dd>
           </div>
           <div>
             <dt>Missing</dt>
-            <dd className={missingSec > 0.5 ? s.gap : ""}>
-              {missingSec > 0.5 ? fmtSeconds(missingSec) : "none"}
+            <dd className={!dt.planned && missingSec > 0.5 ? s.gap : ""}>
+              {dt.planned ? "—" : missingSec > 0.5 ? fmtSeconds(missingSec) : "none"}
             </dd>
           </div>
         </dl>

@@ -4,10 +4,10 @@ import { connection } from "next/server";
 import PageHeader from "@/components/PageHeader";
 import { SITE_NAME, ROUTES } from "@/lib/routes";
 import { fmtDate } from "@/lib/missions";
-import { reader } from "@/lib/url-params";
-import { getAcquisitions } from "@/features/acquisitions/data";
+import { getAcquisitions, loadAcquisitionPlanDays } from "@/features/acquisitions/data";
 import { adaptAcquisitions } from "@/features/acquisitions/adapter";
-import { resolveAcqDay } from "@/features/acquisitions/acq-day-range";
+import { flattenPlanDays, resolveAcqDayWithPlans } from "@/features/acquisitions/acq-day-range";
+import { parseAcqView } from "@/features/acquisitions/url-state";
 import { SEO, ACQ_HERO_IMG, ACQ_TITLE, ACQ_SUBTITLE, AcquisitionsDescription } from "@/features/acquisitions/copy";
 import AcquisitionsGlobe from "@/features/acquisitions/AcquisitionsGlobe";
 import AcquisitionsSkeleton from "@/features/acquisitions/AcquisitionsSkeleton";
@@ -48,7 +48,10 @@ async function AcquisitionsContent({
   const nowMs = now.getTime();
   const todayKey = fmtDate(now);
   const params = await searchParams;
-  const dayKey = resolveAcqDay(reader(params)("day"), todayKey);
+  const view = parseAcqView(params);
+  const rawPlanDays = await loadAcquisitionPlanDays();
+  const planDaysBySat = rawPlanDays !== null ? flattenPlanDays(rawPlanDays) : null;
+  const dayKey = resolveAcqDayWithPlans(view.day, todayKey, planDaysBySat, view.satellite);
   const result = await getAcquisitions(dayKey);
   if (!result.ok) {
     const notice = result.kind === "unreachable"
@@ -62,11 +65,12 @@ async function AcquisitionsContent({
         notice={notice}
         dayKey={dayKey}
         todayKey={todayKey}
+        planDaysBySat={planDaysBySat}
       />
     );
   }
   const data = adaptAcquisitions(result, nowMs);
-  return <AcquisitionsGlobe look="stylized" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} />;
+  return <AcquisitionsGlobe look="stylized" nowMs={nowMs} data={data} dayKey={dayKey} todayKey={todayKey} planDaysBySat={planDaysBySat} />;
 }
 
 export default function Page(props: PageProps<"/acquisitions-globe">) {

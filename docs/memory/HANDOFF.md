@@ -76,6 +76,7 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA
   pages (~85 locally) need one wider run if wanted.
+- Planned datatakes: KML link not shown yet, waiting for Giulia's answer on future-day KML links.
 
 ## Acquisitions — backend routes and real-data wiring (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`)
 
