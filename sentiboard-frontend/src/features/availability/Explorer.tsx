@@ -901,7 +901,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {MISSION_ORDER.map((m) => {
                   const isOff = view.missionsOff.has(m);
@@ -967,7 +967,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {STATUS_ORDER.map((st) => {
                   const isOff = view.statusesOff.has(st);
