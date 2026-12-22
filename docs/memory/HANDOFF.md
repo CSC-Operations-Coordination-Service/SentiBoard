@@ -53,10 +53,6 @@ Detailed history in HANDOFF-archive.md. Open:
 
 ## Legal pages and cookie consent — open items (DEVOCS-311, 2026-12-16)
 
-- **Terms & Conditions text to revise:** it was based on Sentinel Online's Terms page (requested
-  by Salvatore in 2025) and refers to that site. Agreed with Giulia (2026-12-16): integrate now
-  with the current text, revise later. Only
-  `src/features/legal/content/terms-conditions.content.json` will need updating.
 - **Matomo:** Anthony will deploy Matomo (set MATOMO_URL and MATOMO_SITE_ID
   at build time). He is checking with Salvatore whether Matomo stays or a cookieless monitoring option
   is used. Consent behaviour still PENDING (see DECISIONS.md 2026-12-11): the new code only tracks
