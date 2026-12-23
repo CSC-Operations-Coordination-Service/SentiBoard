@@ -9,17 +9,16 @@
 
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { ApiError, apiGet, type ApiErrorKind } from "@/lib/api/client";
+import { ApiError, apiGet, type ApiErrorKind, type GetResponse } from "@/lib/api/client";
 import { fetchAll } from "@/lib/api/paginate";
 import { DAY_MS } from "@/lib/missions";
 import { logger } from "@/lib/log";
-import { buildDatatakes, type ApiAcquisitionPass, type RawAcqDatatake } from "./adapter";
-import { planFilesFromPlans, type PlanFile } from "./plan-filter";
+import { buildDatatakes, type ApiAcquisitionPass, type ApiAcquisitionPlan, type RawAcqDatatake } from "./adapter";
 import { COPERNICUS_STATIONS } from "./stations";
 import type { Station } from "./types";
 
 export type AcquisitionsResult =
-  | { ok: true; datatakes: RawAcqDatatake[]; stations: Station[] }
+  | { ok: true; datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] }
   | { ok: false; kind: ApiErrorKind | "unknown"; message: string };
 
 const log = logger("acquisitions");
@@ -50,17 +49,22 @@ async function loadPasses(from: string, to: string): Promise<ApiAcquisitionPass[
 
 async function loadAcquisitions(
   dayKey: string,
-): Promise<{ datatakes: RawAcqDatatake[]; stations: Station[] }> {
+): Promise<{ datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] }> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("acquisitions");
 
   const { from, to } = acqWindow(dayKey);
   const passTo = new Date(Date.parse(to) + PASS_LOOKAHEAD_MS).toISOString();
-  const [records, passes, orbits] = await Promise.all([
+  const planDateTo = new Date(Date.parse(`${dayKey}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+  const [records, passes, orbits, plans] = await Promise.all([
     fetchAll("/datatake/", { date_from: from, date_to: to }),
     loadPasses(from, passTo),
     apiGet("/orbit/"),
+    fetchAll("/acquisition-plan/", { date_from: dayKey, date_to: planDateTo }).catch((err: unknown) => {
+      log.warn("could not load acquisition plans; planned datatakes are not shown", { err });
+      return [] as ApiAcquisitionPlan[];
+    }),
   ]);
 
   const { datatakes, skipped } = buildDatatakes(records, passes, orbits);
@@ -69,7 +73,7 @@ async function loadAcquisitions(
       skipped: skipped.slice(0, 10),
     });
   }
-  return { datatakes, stations: COPERNICUS_STATIONS };
+  return { datatakes, plans, stations: COPERNICUS_STATIONS };
 }
 
 /** The window's datatakes and the ground stations, or the reason they could not be loaded.
@@ -84,23 +88,21 @@ export async function getAcquisitions(dayKey: string): Promise<AcquisitionsResul
   }
 }
 
-async function loadPlanFiles(dayKey: string): Promise<PlanFile[]> {
-  "use cache";
-  cacheLife({ stale: 1800, revalidate: 1800, expire: 7200 });
-  cacheTag("acquisition-plan");
+export type AcquisitionPlanDaysResponse = GetResponse<"/acquisition-plan-days/">;
 
-  const dayStart = `${dayKey}T00:00:00Z`;
-  const nextDay = new Date(Date.parse(dayStart) + DAY_MS).toISOString();
-  const items = await fetchAll("/acquisition-plan/", { date_from: dayStart, date_to: nextDay });
-  return planFilesFromPlans(items);
+async function fetchAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 3600 });
+  cacheTag("acquisition-plan-days");
+  return apiGet("/acquisition-plan-days/");
 }
 
-/** ESA acquisition plan files for `dayKey`; empty when the call fails. Never throws. */
-export async function getPlanFiles(dayKey: string): Promise<PlanFile[]> {
+/** Never throws: returns null on any network or HTTP error. The response shape is checked by flattenPlanDays. */
+export async function loadAcquisitionPlanDays(): Promise<AcquisitionPlanDaysResponse | null> {
   try {
-    return await loadPlanFiles(dayKey);
+    return await fetchAcquisitionPlanDays();
   } catch (err) {
-    log.warn("could not load plan files", { err });
-    return [];
+    log.warn("could not load acquisition plan days", { err });
+    return null;
   }
 }

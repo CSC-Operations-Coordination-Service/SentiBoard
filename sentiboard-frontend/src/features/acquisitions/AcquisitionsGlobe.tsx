@@ -7,14 +7,14 @@ import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
 import type { AcquisitionsData } from "./types";
-import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
+import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, fitZoomForRing, unwrapRing, densifyRing, planPolygonCentre, buildPlanRingFill, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
 import DatatakePanel from "./DatatakePanel";
 import { parseAcqView, acqViewHref, type AcqView } from "./url-state";
-import { compareDatatakes, pickArrivalView, pickViewForSatellite } from "./defaults";
-import { acqDayRange } from "./acq-day-range";
+import { compareDatatakesByTime, pickArrivalView, pickViewForSatellite } from "./defaults";
+import { buildAllowedDays, monthsOfDays } from "./acq-day-range";
 import { planFilesForDay, newestPerSatellite, sortBySatelliteOrder, planFileLabelDates } from "./plan-filter";
 import type { PlanFile } from "./plan-filter";
 import { DAY_MS, ALL_SATELLITES } from "@/lib/missions";
@@ -79,6 +79,7 @@ const STATUS_HEX: Record<string, number> = {
   warn: 0xf5b544,
   crit: 0xff5c5c,
   none: 0x6b7280,
+  planned: 0x8c90a0,
 };
 
 // Dish SVG path for station icons (documented literal from mock-up)
@@ -186,6 +187,7 @@ export default function AcquisitionsGlobe({
   dayKey,
   todayKey,
   planFiles,
+  planDaysBySat,
 }: {
   look: GlobeLook;
   nowMs: number;
@@ -195,6 +197,9 @@ export default function AcquisitionsGlobe({
   dayKey: string;
   todayKey: string;
   planFiles: PlanFile[];
+  /** Plan days by satellite unit, flattened from the acquisition-plan-days endpoint. Null when
+   *  the endpoint is unavailable; falls back to the 15-day range for calendar navigation. */
+  planDaysBySat: Record<string, string[]> | null;
 }) {
   // Modifier key: "Ctrl" on server and by default; "⌘" on Mac clients (no hydration mismatch).
   const modKey = useSyncExternalStore(
@@ -331,9 +336,14 @@ export default function AcquisitionsGlobe({
   // simTimeRef: seconds into the day at mount (Slice 2 is frozen; Slice 3 will advance it).
   const simTimeRef = useRef((nowMs % 86_400_000) / 1000);
 
-  // Pre-compute orbital constants for each datatake (once per datatakes/nowMs change)
+  // Pre-compute orbital constants for each datatake (once per datatakes/nowMs change).
+  // Planned entries have lat/lon/periodMin=0 and no TLE; exclude them from this map.
   const prepared = useMemo(
-    () => new Map(data.datatakes.map((dt) => [dt.id, prepDatatake(dt, simDayMs)])),
+    () => new Map(
+      data.datatakes
+        .filter((dt) => !dt.planned)
+        .map((dt) => [dt.id, prepDatatake(dt, simDayMs)]),
+    ),
     [data.datatakes, simDayMs],
   );
 
@@ -342,6 +352,7 @@ export default function AcquisitionsGlobe({
     const seen = new Set<string>();
     const result: { unit: string; cls: string; prep: PreparedDatatake }[] = [];
     for (const dt of data.datatakes) {
+      if (dt.planned) continue; // planned entries have no TLE; no satellite dot for them
       if (!seen.has(dt.unit)) {
         seen.add(dt.unit);
         const p = prepared.get(dt.id);
@@ -408,7 +419,7 @@ export default function AcquisitionsGlobe({
     pushDayRef.current = (nextDayKey: string) => {
       setPendingDay(nextDayKey);
       const target: AcqView = {
-        satellite: null,
+        satellite: view.satellite,
         day: nextDayKey === todayKey ? null : nextDayKey,
         datatake: null,
       };
@@ -466,15 +477,17 @@ export default function AcquisitionsGlobe({
     );
   }, [satDayDatatakes, searchQuery]);
 
-  const kpi = useMemo(() => kpiStats(satDayDatatakes), [satDayDatatakes]);
+  const kpi = useMemo(() => kpiStats(satDayDatatakes.filter((dt) => !dt.planned)), [satDayDatatakes]);
   const uniqueSatellites = useMemo(
     () => Array.from(new Set(data.datatakes.map((dt) => dt.unit))).sort(),
     [data.datatakes],
   );
-  const { first: acqRangeFirst, months: acqRangeMonths } = useMemo(
-    () => acqDayRange(todayKey),
-    [todayKey],
+  const allowedDays = useMemo(
+    () => buildAllowedDays(planDaysBySat, view.satellite ?? "", todayKey),
+    [planDaysBySat, view.satellite, todayKey],
   );
+  const allowedSet = useMemo(() => new Set(allowedDays), [allowedDays]);
+  const allowedMonths = useMemo(() => monthsOfDays(allowedDays), [allowedDays]);
 
   // ── Slice 5 effects (all after useMemos so React Compiler sees no "used before declared") ──
 
@@ -568,7 +581,7 @@ export default function AcquisitionsGlobe({
       if (e.key === "[" || e.key === "]") {
         const fds = satDayDatatakesRef.current;
         if (!fds.length) return;
-        const sorted = [...fds].sort(compareDatatakes);
+        const sorted = [...fds].sort(compareDatatakesByTime);
         const curId = urlViewRef.current.datatake;
         const curIdx = sorted.findIndex((dt) => dt.id === curId);
         const delta = e.key === "]" ? 1 : -1;
@@ -602,7 +615,21 @@ export default function AcquisitionsGlobe({
     }
     if (dtId === prevDtkIdRef.current) return; // already at this id; prepared re-fired but nothing to do
     const prep = prepared.get(dtId);
-    if (!prep) return; // data not loaded yet — will re-run when prepared updates
+    if (!prep) {
+      // Planned entries are intentionally absent from prepared; fly to polygon centre if available.
+      const dt = data.datatakes.find((d) => d.id === dtId);
+      if (dt?.planned && dt.planPolygon?.type === "Polygon") {
+        const centre = planPolygonCentre(dt.planPolygon);
+        if (centre) {
+          prevDtkIdRef.current = dtId;
+          const { W, H } = canvasSizeRef.current;
+          const ring = densifyRing(unwrapRing(dt.planPolygon.coordinates[0]));
+          const zoom = fitZoomForRing(ring, centre, W || 800, H || 600);
+          rotateToRef.current(centre[0], centre[1], zoom);
+        }
+      }
+      return; // non-planned: data not loaded yet — will re-run when prepared updates
+    }
     const dt = data.datatakes.find((d) => d.id === dtId);
     if (!dt) return;
     const prev = prevDtkIdRef.current;
@@ -1121,6 +1148,7 @@ export default function AcquisitionsGlobe({
     // ── Footprints ────────────────────────────────────────────────────────────
     footprintMeshesRef.current = [];
     data.datatakes.forEach((dt, idx) => {
+      if (dt.planned) return; // slice 4 will draw planned footprints from planPolygon
       const prep = prepared.get(dt.id);
       if (!prep) return;
       const fp = buildFootprint(prep);
@@ -1145,6 +1173,43 @@ export default function AcquisitionsGlobe({
 
       // Outline at OUTLINE_R — ring already closes (first === last), use THREE.Line
       const outlinePts = fp.ring.map(([lo, la]) => latLonToV3(la, lo, OUTLINE_R));
+      const outlineGeo = new THREE.BufferGeometry().setFromPoints(outlinePts);
+      const outlineMat = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 1.0, depthWrite: false, depthTest: true });
+      const outlineMesh = new THREE.Line(outlineGeo, outlineMat);
+      outlineMesh.renderOrder = 18 + idx;
+      group.add(outlineMesh);
+
+      footprintMeshesRef.current.push({ id: dt.id, fill: fillMesh, outline: outlineMesh, hex });
+    });
+
+    // ── Planned footprints (from ESA polygon geometry) ────────────────────────
+    data.datatakes.forEach((dt, idx) => {
+      if (!dt.planned || dt.planPolygon?.type !== "Polygon") return;
+      const rawRing = dt.planPolygon.coordinates[0];
+      if (!rawRing || rawRing.length < 3) return;
+      const ring = densifyRing(unwrapRing(rawRing));
+      const hex = STATUS_HEX[dt.cls] ?? STATUS_HEX.planned;
+
+      const fillData = buildPlanRingFill(ring);
+      if (!fillData) return;
+
+      const fillGeo = new THREE.BufferGeometry();
+      fillGeo.setAttribute("position", new THREE.BufferAttribute(fillData.positions, 3));
+      fillGeo.setIndex(new THREE.BufferAttribute(fillData.indices, 1));
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+      });
+      const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+      fillMesh.renderOrder = 14 + idx;
+      group.add(fillMesh);
+
+      const closedRing = [...ring, ring[0]];
+      const outlinePts = closedRing.map(([lo, la]) => latLonToV3(la, lo, OUTLINE_R));
       const outlineGeo = new THREE.BufferGeometry().setFromPoints(outlinePts);
       const outlineMat = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 1.0, depthWrite: false, depthTest: true });
       const outlineMesh = new THREE.Line(outlineGeo, outlineMat);
@@ -1398,7 +1463,7 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Previous month"
-                          disabled={!acqRangeMonths.has(
+                          disabled={!allowedMonths.has(
                             new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 7)
                           )}
                           onClick={() => setCalMonth(Date.UTC(year, month - 1, 1))}
@@ -1412,7 +1477,7 @@ export default function AcquisitionsGlobe({
                           type="button"
                           className={s.calNav}
                           aria-label="Next month"
-                          disabled={!acqRangeMonths.has(
+                          disabled={!allowedMonths.has(
                             new Date(Date.UTC(year, month + 1, 1)).toISOString().slice(0, 7)
                           )}
                           onClick={() => setCalMonth(Date.UTC(year, month + 1, 1))}
@@ -1432,7 +1497,7 @@ export default function AcquisitionsGlobe({
                         {Array.from({ length: daysInMonth }, (_, i) => {
                           const dayNum = i + 1;
                           const dateStr = ymd(calMonth + i * DAY_MS);
-                          const inRange = dateStr >= acqRangeFirst && dateStr <= todayKey;
+                          const inRange = allowedSet.has(dateStr);
                           const isOn = view.day === dateStr || (view.day === null && dateStr === dayKey);
                           return inRange ? (
                             <button
@@ -1474,10 +1539,10 @@ export default function AcquisitionsGlobe({
               <div className={s.fdropPad}>
                 <div className={s.fdropScroll} ref={dtkScrollRef}>
                   {[...dropdownDatatakes]
-                    .sort(compareDatatakes)
+                    .sort(compareDatatakesByTime)
                     .map((dt) => {
                       const dotColor =
-                        dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : dt.cls === "crit" ? "#ff5c5c" : "#6b7280";
+                        dt.cls === "ok" ? "#34d399" : dt.cls === "warn" ? "#f5b544" : dt.cls === "crit" ? "#ff5c5c" : dt.cls === "planned" ? "#8c90a0" : "#6b7280";
                       return (
                         <button
                           key={dt.id}

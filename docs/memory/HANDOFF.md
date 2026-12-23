@@ -93,6 +93,7 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   `feature/simplehttp-links` merge); no release tag holds it yet (latest 3.14.4).
 - **History:** a first run collects plan files from 7 days before; the older files still on the ESA
   pages (~85 locally) need one wider run if wanted.
+- Planned datatakes: KML link not shown yet, waiting for Giulia's answer on future-day KML links.
 
 ## Acquisitions — backend routes and real-data wiring (2026-11-17, branch `feature/DEVOCS-219-acquisitions-backend`)
 
@@ -863,10 +864,6 @@ Done on bugfix/DEVOCS-219-frontend-bugs:
 
 ## Legal pages and cookie consent — open points (DEVOCS-311, 2026-12-16)
 
-- **Terms & Conditions text to revise:** it was based on Sentinel Online's Terms page (requested
-  by Salvatore in 2025) and refers to that site. Agreed with Giulia (2026-12-16): integrate now
-  with the current text, revise later. Only
-  `src/features/legal/content/terms-conditions.content.json` will need updating.
 - **Matomo:** Anthony will deploy Matomo (set MATOMO_URL and MATOMO_SITE_ID
   at build time). He is checking with Salvatore whether Matomo stays or a cookieless monitoring option
   is used. Consent behaviour still PENDING (see DECISIONS.md 2026-12-11): the new code only tracks

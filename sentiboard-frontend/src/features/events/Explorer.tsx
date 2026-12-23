@@ -63,7 +63,7 @@ import {
 } from "./event-types";
 import s from "./events.module.css";
 import { withBasePath } from "@/lib/asset";
-import { isAllSelected, selectAll, selectedIds } from "@/lib/filter-logic";
+import { isAllSelected, keepSomeOn, nextOffList, selectAll, selectedIds } from "@/lib/filter-logic";
 
 const SpaceBackdrop = dynamic(() => import("@/components/SpaceBackdrop"), { ssr: false });
 
@@ -979,7 +979,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    All
                   </button>
                   {CATEGORIES.map((c) => {
                     const isOff = view.typesOff.has(c);
@@ -992,8 +992,8 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         style={{ color }}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          const next = new Set(view.typesOff);
-                          if (isOff) next.delete(c); else next.add(c);
+                          const next = nextOffList(CATEGORIES, view.typesOff, c);
+                          if (next === view.typesOff) return;
                           navigate({ ...view, typesOff: next, event: null });
                         }}
                       >
@@ -1035,7 +1035,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    All
                   </button>
                   {MISSION_ORDER.map((m) => {
                     const isOff = view.missionsOff.has(m);
@@ -1046,9 +1046,13 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                         className={`${s.fmisItem} ${isOff ? s.filterItemOff : ""}`}
                         aria-pressed={!isOff}
                         onClick={() => {
-                          const next = new Set(view.missionsOff);
-                          if (isOff) next.delete(m); else next.add(m);
-                          navigate({ ...view, missionsOff: next, event: null });
+                          const nextMissionsOff = nextOffList(MISSION_ORDER, view.missionsOff, m);
+                          if (nextMissionsOff === view.missionsOff) return;
+                          const nextVisibleSats = MISSION_ORDER
+                            .filter((ms) => !nextMissionsOff.has(ms))
+                            .flatMap((ms) => MISSIONS[ms]);
+                          const nextSatellitesOff = keepSomeOn(nextVisibleSats, view.satellitesOff);
+                          navigate({ ...view, missionsOff: nextMissionsOff, satellitesOff: nextSatellitesOff, event: null });
                         }}
                       >
                         {MISSION_DISPLAY[m]}
@@ -1090,7 +1094,7 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                       }
                     }}
                   >
-                    <u>All</u>
+                    ALL
                   </button>
                   <div className={s.fsatRow}>
                     {visibleSats.map((sat) => {
@@ -1102,8 +1106,8 @@ export default function Explorer({ data }: { data: ExplorerData }) {
                           className={`${s.fsatItem} ${isOff ? s.filterItemOff : ""}`}
                           aria-pressed={!isOff}
                           onClick={() => {
-                            const next = new Set(view.satellitesOff);
-                            if (isOff) next.delete(sat); else next.add(sat);
+                            const next = nextOffList(visibleSats, view.satellitesOff, sat);
+                            if (next === view.satellitesOff) return;
                             navigate({ ...view, satellitesOff: next, event: null });
                           }}
                         >

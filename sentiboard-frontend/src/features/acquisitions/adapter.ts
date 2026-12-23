@@ -15,6 +15,7 @@ import type { AcqDatatake, AcqLevel, AcqProductType, AcquisitionsData, Station }
 export type ApiDatatake = components["schemas"]["Datatake"];
 export type ApiAcquisitionPass = components["schemas"]["AcquisitionPass"];
 export type ApiOrbit = components["schemas"]["SatelliteOrbit"];
+export type ApiAcquisitionPlan = components["schemas"]["AcquisitionPlan"];
 
 export type RawAcqDatatake = Omit<AcqDatatake, "comp" | "cls"> & {
   levels: AcqLevel[];
@@ -217,6 +218,62 @@ export function buildDatatakes(
   return { datatakes, skipped };
 }
 
+// ── plan records → planned datatakes ─────────────────────────────────────────────────────────
+
+/** Convert one plan record to a RawAcqDatatake. Returns null when required fields are absent. */
+export function planToDatatake(plan: ApiAcquisitionPlan): RawAcqDatatake | null {
+  if (!plan.satellite_unit || !plan.datatake_id || !plan.observation_time_start || !plan.observation_time_stop) {
+    return null;
+  }
+  const start = Date.parse(plan.observation_time_start);
+  const stop = Date.parse(plan.observation_time_stop);
+  if (!Number.isFinite(start) || !Number.isFinite(stop) || stop < start) return null;
+
+  const footprint = plan.footprint;
+  const planPolygon =
+    footprint && footprint.type === "Polygon" && Array.isArray(footprint.coordinates)
+      ? (footprint as { type: "Polygon"; coordinates: number[][][] })
+      : null;
+
+  return {
+    id: `${plan.satellite_unit}-${plan.datatake_id}`,
+    sat: satelliteName(plan.satellite_unit),
+    unit: plan.satellite_unit,
+    station: "",
+    matchedPasses: [],
+    lat: 0,
+    lon: 0,
+    swathKm: 0,
+    periodMin: 0,
+    startIso: plan.observation_time_start,
+    sensingS: (stop - start) / 1000,
+    status: "Planned",
+    mode: [plan.mode, plan.polarisation].filter(Boolean).join(" · "),
+    absOrbit: plan.absolute_orbit != null ? String(plan.absolute_orbit) : "",
+    relOrbit: plan.relative_orbit != null ? String(plan.relative_orbit) : "",
+    levels: [],
+    pubPct: 0,
+    pubStatus: null,
+    planned: true,
+    planPolygon,
+  };
+}
+
+/** Merge plan records with real datatakes. Real entry wins when both share the same id. */
+export function mergePlansWithDatatakes(
+  plans: ApiAcquisitionPlan[],
+  real: RawAcqDatatake[],
+): RawAcqDatatake[] {
+  const realIds = new Set(real.map((d) => d.id));
+  const planned: RawAcqDatatake[] = [];
+  for (const plan of plans) {
+    const dt = planToDatatake(plan);
+    if (!dt || realIds.has(dt.id)) continue;
+    planned.push(dt);
+  }
+  return [...real, ...planned];
+}
+
 // ── step 2: per request ───────────────────────────────────────────────────────────────────────
 
 /** Dot colour / sort group derived from the raw backend publication status word.
@@ -230,17 +287,19 @@ export function toneOf(pubStatus: string | null | undefined): AcqDatatake["cls"]
 }
 
 export function adaptAcquisitions(
-  raw: { datatakes: RawAcqDatatake[]; stations: Station[] },
+  raw: { datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] },
   nowMs: number,
 ): AcquisitionsData {
+  // Drop real datatakes that have not started yet, then merge plan entries.
+  // Merging after the filter ensures a future-start real entry does not shadow its plan.
+  const startedReal = raw.datatakes.filter((d) => Date.parse(d.startIso) <= nowMs);
+  const merged = mergePlansWithDatatakes(raw.plans, startedReal);
   return {
-    datatakes: raw.datatakes
-      // Not started yet: planned, not acquired. The page shows acquisitions only.
-      .filter((d) => Date.parse(d.startIso) <= nowMs)
-      .map(({ pubPct, pubStatus, ...d }) => {
-        const comp = Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
-        return { ...d, comp, cls: toneOf(pubStatus) };
-      }),
+    datatakes: merged.map(({ pubPct, pubStatus, ...d }) => {
+      // planned entries have pubPct=0; ensure comp is exactly 0, not NaN from an empty average.
+      const comp = d.planned ? 0 : Math.round((pubPct ?? meanCompleteness(d.levels)) * 10) / 10;
+      return { ...d, comp, cls: d.planned ? ("planned" as const) : toneOf(pubStatus) };
+    }),
     stations: raw.stations,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  compareDatatakes,
+  compareDatatakesByTime,
   pickArrivalView,
   pickViewForSatellite,
 } from "./defaults";
@@ -47,65 +47,6 @@ const ONLY_YESTERDAY: AcqDatatake[] = [
   mkDtk({ id: "S1A-00010", unit: "S1A", startIso: `${YESTERDAY}T05:00:00Z` }),
   mkDtk({ id: "S1A-00011", unit: "S1A", startIso: `${YESTERDAY}T18:00:00Z` }),
 ];
-
-// ---------------------------------------------------------------------------
-// compareDatatakes — 4-group colour sort
-// ---------------------------------------------------------------------------
-
-describe("compareDatatakes", () => {
-  it("within same colour group: orders by startIso then id", () => {
-    const a = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
-    const b = mkDtk({ id: "S2A-00001", unit: "S2A", startIso: `${TODAY}T10:00:00Z` });
-    // same cls (ok), same startIso → id tiebreak
-    expect(compareDatatakes(a, b)).toBeLessThan(0);
-    expect(compareDatatakes(b, a)).toBeGreaterThan(0);
-  });
-
-  it("within same colour group: earlier startIso sorts first regardless of id", () => {
-    // b has a lower id but later start
-    const a = mkDtk({ id: "S1A-00002", unit: "S1A", startIso: `${TODAY}T09:00:00Z` });
-    const b = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T12:00:00Z` });
-    expect(compareDatatakes(a, b)).toBeLessThan(0);
-    expect(compareDatatakes(b, a)).toBeGreaterThan(0);
-  });
-
-  it("returns 0 for identical cls, startIso and id", () => {
-    const a = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
-    const b = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
-    expect(compareDatatakes(a, b)).toBe(0);
-  });
-
-  it("within same colour group: id tiebreak when startIso equal", () => {
-    const s1 = mkDtk({ id: "S1A-00001", unit: "S1A", startIso: `${TODAY}T10:00:00Z` });
-    const s2 = mkDtk({ id: "S2A-00001", unit: "S2A", startIso: `${TODAY}T10:00:00Z` });
-    const s3 = mkDtk({ id: "S3A-00001", unit: "S3A", startIso: `${TODAY}T10:00:00Z` });
-    const sorted = [s3, s1, s2].sort(compareDatatakes);
-    expect(sorted.map((d) => d.id)).toEqual(["S1A-00001", "S2A-00001", "S3A-00001"]);
-  });
-
-  it("4 groups: green(ok) < orange(warn) < red(crit) < grey(none)", () => {
-    const green  = mkDtk({ id: "S1A-010", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "ok",   status: "Published" });
-    const orange = mkDtk({ id: "S1A-020", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "warn", status: "Partial" });
-    const red    = mkDtk({ id: "S1A-030", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "crit", status: "Failed" });
-    const grey   = mkDtk({ id: "S1A-040", unit: "S1A", startIso: `${TODAY}T07:00:00Z`, cls: "none", status: "Processing" });
-    // Input shuffled; note grey has the earliest startIso but should still sort last
-    const sorted = [grey, red, orange, green].sort(compareDatatakes);
-    expect(sorted.map((d) => d.cls)).toEqual(["ok", "warn", "crit", "none"]);
-  });
-
-  it("time order within a group: earlier startIso first (later id)", () => {
-    // S1A-002 has earlier start than S1A-001 → should sort first within same group
-    const early = mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "warn", status: "Partial" });
-    const late  = mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" });
-    expect(compareDatatakes(early, late)).toBeLessThan(0);
-  });
-
-  it("id tiebreak with equal startIso within same group", () => {
-    const a = mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" });
-    const b = mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" });
-    expect(compareDatatakes(a, b)).toBeLessThan(0);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // pickArrivalView
@@ -210,8 +151,9 @@ describe("pickArrivalView — datatake deep link", () => {
   });
 });
 
-describe("pickArrivalView — default pick colour priority", () => {
-  it("default datatake = earliest green when greens exist", () => {
+describe("pickArrivalView — default pick is chronologically first (compareDatatakesByTime)", () => {
+  it("default datatake = chronologically first regardless of colour group", () => {
+    // S1A-000 is at 08:00 (crit/red) — earliest by time, picked even though green exists
     const pool: AcqDatatake[] = [
       mkDtk({ id: "S1A-003", unit: "S1A", startIso: `${TODAY}T11:00:00Z`, cls: "none", status: "Processing" }),
       mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
@@ -219,35 +161,36 @@ describe("pickArrivalView — default pick colour priority", () => {
       mkDtk({ id: "S1A-000", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "crit", status: "Failed" }),
     ];
     const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
-    expect(result?.datatake).toBe("S1A-001"); // only green, earliest start
+    expect(result?.datatake).toBe("S1A-000"); // earliest by startIso
   });
 
-  it("no green → default = earliest orange", () => {
+  it("chronologically first wins even when it has a later status group", () => {
+    // S1A-000 at 08:00 is grey (processing); S1A-001 and S1A-002 at 09:00/10:00 are orange
     const pool: AcqDatatake[] = [
       mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
       mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "warn", status: "Partial" }),
       mkDtk({ id: "S1A-000", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "none", status: "Processing" }),
     ];
     const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
-    expect(result?.datatake).toBe("S1A-001"); // earliest orange
+    expect(result?.datatake).toBe("S1A-000"); // earliest by startIso
   });
 
-  it("no green, no orange → default = earliest red", () => {
+  it("two entries of the same group: earliest startIso chosen", () => {
     const pool: AcqDatatake[] = [
       mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "crit", status: "Failed" }),
       mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "crit", status: "Failed" }),
     ];
     const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
-    expect(result?.datatake).toBe("S1A-001"); // earliest red
+    expect(result?.datatake).toBe("S1A-001"); // earliest startIso
   });
 
-  it("all processing (grey) → default = earliest grey", () => {
+  it("all processing (grey) → earliest by startIso", () => {
     const pool: AcqDatatake[] = [
       mkDtk({ id: "S1A-002", unit: "S1A", startIso: `${TODAY}T11:00:00Z`, cls: "none", status: "Processing" }),
       mkDtk({ id: "S1A-001", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "none", status: "Processing" }),
     ];
     const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
-    expect(result?.datatake).toBe("S1A-001"); // earliest grey
+    expect(result?.datatake).toBe("S1A-001"); // earliest startIso
   });
 });
 
@@ -334,9 +277,64 @@ describe("pickViewForSatellite", () => {
     expect(result.datatake).toBe("S1A-00001");
   });
 
-  it("picks first datatake by colour group then startIso then id", () => {
+  it("picks first datatake by startIso then id (chronological)", () => {
     const result = pickViewForSatellite(MIXED, TODAY, "S1A", TODAY);
-    // S1A has S1A-00001 (10:00) and S1A-00002 (12:00); both ok; 10:00 < 12:00 → S1A-00001
+    // S1A has S1A-00001 (10:00) and S1A-00002 (12:00); 10:00 < 12:00 → S1A-00001
     expect(result.datatake).toBe("S1A-00001");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// defaultDatatake — planned-entry preference
+// ---------------------------------------------------------------------------
+
+describe("defaultDatatake — planned entries are deprioritised", () => {
+  it("pool with real + planned (planned sorts first chronologically) → a real entry is chosen, via pickArrivalView", () => {
+    // Planned has earlier startIso → sorts first under compareDatatakesByTime.
+    // Real has later startIso. defaultDatatake must still return the real one.
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published", planned: true }),
+      mkDtk({ id: "S1A-REAL", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    expect(result?.datatake).toBe("S1A-REAL");
+  });
+
+  it("pool with only planned entries → a planned entry is chosen", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN-B", unit: "S1A", startIso: `${TODAY}T12:00:00Z`, cls: "none", status: "Planned", planned: true }),
+      mkDtk({ id: "S1A-PLAN-A", unit: "S1A", startIso: `${TODAY}T09:00:00Z`, cls: "none", status: "Planned", planned: true }),
+    ];
+    const result = pickArrivalView(pool, TODAY, { satellite: null, day: null, datatake: null });
+    // Both planned; compareDatatakesByTime picks earliest startIso → S1A-PLAN-A
+    expect(result?.datatake).toBe("S1A-PLAN-A");
+  });
+
+  it("pickViewForSatellite on a day with real + planned → a real entry is chosen", () => {
+    const pool: AcqDatatake[] = [
+      mkDtk({ id: "S1A-PLAN", unit: "S1A", startIso: `${TODAY}T08:00:00Z`, cls: "ok",   status: "Published", planned: true }),
+      mkDtk({ id: "S1A-REAL", unit: "S1A", startIso: `${TODAY}T10:00:00Z`, cls: "warn", status: "Partial" }),
+    ];
+    const result = pickViewForSatellite(pool, TODAY, "S1A", TODAY);
+    expect(result.datatake).toBe("S1A-REAL");
+  });
+});
+
+describe("compareDatatakesByTime (DEVOCS-312: chronological list)", () => {
+  type Dt = Parameters<typeof compareDatatakesByTime>[0];
+  const dt = (id: string, startIso: string, cls: string) => ({ id, startIso, cls } as unknown as Dt);
+
+  it("orders by start time, ignoring the status colour", () => {
+    const late = dt("S1C-2", "2026-12-01T10:00:00Z", "ok");
+    const early = dt("S1C-1", "2026-12-01T08:00:00Z", "crit");
+    const mid = dt("S1C-3", "2026-12-01T09:00:00Z", "unk");
+    const sorted = [late, early, mid].sort(compareDatatakesByTime);
+    expect(sorted.map((d) => d.id)).toEqual(["S1C-1", "S1C-3", "S1C-2"]);
+  });
+
+  it("breaks ties on equal start time by id", () => {
+    const b = dt("S1C-20", "2026-12-01T08:00:00Z", "ok");
+    const a = dt("S1C-10", "2026-12-01T08:00:00Z", "warn");
+    expect([b, a].sort(compareDatatakesByTime).map((d) => d.id)).toEqual(["S1C-10", "S1C-20"]);
   });
 });

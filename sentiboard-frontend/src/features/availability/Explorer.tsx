@@ -64,9 +64,9 @@ import {
 } from "./url-state";
 import {
   isAllSelected,
+  nextOffList,
   selectAll,
   selectedIds,
-  toggleOption,
 } from "@/lib/filter-logic";
 import { withBasePath } from "@/lib/asset";
 import { useHoverCapable, useMediaQuery } from "@/lib/use-media-query";
@@ -901,7 +901,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {MISSION_ORDER.map((m) => {
                   const isOff = view.missionsOff.has(m);
@@ -912,11 +912,9 @@ export default function Explorer({
                       className={`${s.fitem} ${s.fitemMission} ${isOff ? s.fitemOff : ""}`}
                       aria-pressed={!isOff}
                       onClick={() => {
-                        navigate({
-                          ...view,
-                          missionsOff: toggleOption(view.missionsOff, m),
-                          pick: null,
-                        });
+                        const next = nextOffList(MISSION_ORDER, view.missionsOff, m);
+                        if (next === view.missionsOff) return;
+                        navigate({ ...view, missionsOff: next, pick: null });
                       }}
                     >
                       <u>{MISSION_DISPLAY[m]}</u>
@@ -969,7 +967,7 @@ export default function Explorer({
                     }
                   }}
                 >
-                  <u>All</u>
+                  ALL
                 </button>
                 {STATUS_ORDER.map((st) => {
                   const isOff = view.statusesOff.has(st);
@@ -981,11 +979,9 @@ export default function Explorer({
                       className={`${s.fitem} ${isOff ? s.fitemOff : ""}`}
                       aria-pressed={!isOff}
                       onClick={() => {
-                        navigate({
-                          ...view,
-                          statusesOff: toggleOption(view.statusesOff, st),
-                          pick: null,
-                        });
+                        const next = nextOffList(STATUS_ORDER, view.statusesOff, st);
+                        if (next === view.statusesOff) return;
+                        navigate({ ...view, statusesOff: next, pick: null });
                       }}
                     >
                       <i style={{ background: dot } as CSSProperties} />

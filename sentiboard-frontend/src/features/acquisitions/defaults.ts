@@ -2,16 +2,8 @@ import type { AcqDatatake } from "./types";
 import { ALL_SATELLITES } from "@/lib/missions";
 import type { AcqView } from "./url-state";
 
-const CLS_TIER: Record<AcqDatatake["cls"], number> = { ok: 0, warn: 1, crit: 2, none: 3 };
-
-/** Comparator used in the Datatake dropdown, [ ] key cycle, and default-pick.
- *  Primary: colour group (green < orange < red < grey).
- *  Secondary: observation start ascending (oldest first).
- *  Tertiary: id ascending (stable tie-break).
- *  The list is always per-satellite+day at every call site, so no satellite key is needed. */
-export function compareDatatakes(a: AcqDatatake, b: AcqDatatake): number {
-  const ta = CLS_TIER[a.cls], tb = CLS_TIER[b.cls];
-  if (ta !== tb) return ta - tb;
+/** Chronological order for the datatake list (dropdown and [ ] keys): start time, then id. DEVOCS-312. */
+export function compareDatatakesByTime(a: AcqDatatake, b: AcqDatatake): number {
   if (a.startIso < b.startIso) return -1;
   if (a.startIso > b.startIso) return 1;
   if (a.id < b.id) return -1;
@@ -33,11 +25,13 @@ function defaultDay(datatakes: AcqDatatake[], sat: string, todayKey: string): st
   return days.reduce((a, b) => (a > b ? a : b));
 }
 
-/** First datatake (by compareDatatakes) for the given sat+day pair. */
+/** First datatake (by compareDatatakesByTime) for the given sat+day pair.
+ *  Prefers real (non-planned) entries; falls back to planned when the pool has only planned. */
 function defaultDatatake(datatakes: AcqDatatake[], sat: string, day: string): string | null {
   const pool = datatakes.filter((d) => d.unit === sat && d.startIso.slice(0, 10) === day);
   if (!pool.length) return null;
-  return pool.sort(compareDatatakes)[0].id;
+  const real = pool.filter((d) => !d.planned);
+  return (real.length ? real : pool).sort(compareDatatakesByTime)[0]!.id;
 }
 
 /**
