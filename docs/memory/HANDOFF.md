@@ -66,10 +66,11 @@ Backend and collector done and deployed on OER (STATE.md). Open:
   when the day has no plan files). Helpers in `src/features/acquisitions/plan-filter.ts`
   (`planFilesFromPlans`, `planFilesForDay`, `newestPerSatellite`, `sortBySatelliteOrder`,
   `planFileLabelDates`, with tests).
-  **Data:** `getPlanFiles(dayKey)` in `data.ts` calls `GET /acquisition-plan/` for the selected day,
-  skips plans with `file_name` null, groups by `file_name` (newest = latest `ingestion_time`: when a
-  newer file repeats a datatake, the plan is rewritten with the newer file's name, Conor 2026-12-14),
-  and returns `[]` on error. No mock data. `api/openapi.json` exported from backend `sha-4205213`.
+  **Data:** both `page.tsx` reuse the day's plans already loaded by `getAcquisitions` (`result.plans`,
+  from `GET /acquisition-plan/`, also used for the planned footprints) and turn them into files with
+  `planFilesFromPlans`: skips plans with `file_name` null, groups by `file_name` (newest = latest
+  `ingestion_time`: when a newer file repeats a datatake, the plan is rewritten with the newer file's
+  name, Conor 2026-12-14). No extra backend call; no plans (error) means no KML line. No mock data. `api/openapi.json` exported from backend `sha-4205213`.
   **Verified 2026-12-16** locally against OER (backend `sha-f3d468d`, collector `sha-95e5a31`):
   datetimes end in `Z`, `file_url` downloads the KML, older days have file names too.
   Local dev reaches the OER backend directly with `BACKEND_URL=http://172.28.89.3/sentiboard/backend`
