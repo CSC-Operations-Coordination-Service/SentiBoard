@@ -13,6 +13,46 @@
   flex: 1 1 auto;
   position: relative;
   min-width: 0;
+  overflow: hidden;
+}
+
+/* Satellite badge overlay — same structure as acq-globe.module.css:331-336 */
+.overlayBadges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* acq-globe.module.css:405-434 */
+.sat {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.satDot {
+  position: absolute;
+  left: -3.2px;
+  top: -3.2px;
+  width: 6.4px;
+  height: 6.4px;
+  border-radius: 50%;
+  background: var(--c, #34d399);
+}
+
+.satLbl {
+  position: absolute;
+  left: 7px;
+  bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(205, 217, 236, 0.75);
+  background: rgba(4, 7, 15, 0.45);
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
 }
 
 /* Key Figures panel — right column, translucent over the globe on narrow screens */

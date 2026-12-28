@@ -12,6 +12,16 @@ export interface PositionsResult {
 }
 
 /**
+ * Keep only units present in the allowed set, in the order they appear in `units`.
+ * Removes ended missions (e.g. S1B) and non-SentiBoard units (e.g. S6A, S6B)
+ * that Celestrak may still carry.
+ */
+export function filterConstellationUnits(units: string[], allowedUnits: readonly string[]): string[] {
+  const allowed = new Set(allowedUnits);
+  return units.filter((u) => allowed.has(u));
+}
+
+/**
  * Build satellite positions from a propagation function.
  * Pure: accepts an injected propagator so it can be tested without satellite.js.
  * On the server, the caller passes a closure over `subSatellitePoint`/`periodMinutes`.

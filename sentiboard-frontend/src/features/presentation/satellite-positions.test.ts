@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSatPositions } from "./satellite-positions";
+import { ALL_SATELLITES } from "@/lib/missions";
+import { buildSatPositions, filterConstellationUnits } from "./satellite-positions";
 
 describe("buildSatPositions", () => {
   it("includes units whose propagator returns a position", () => {
@@ -39,5 +40,24 @@ describe("buildSatPositions", () => {
     const units = ["S5P", "S3A", "S1B"];
     const { positions } = buildSatPositions(units, (u) => ({ lat: 0, lon: 0, periodMin: u === "S5P" ? 99 : 100 }));
     expect(positions.map((p) => p.unit)).toEqual(units);
+  });
+});
+
+describe("filterConstellationUnits", () => {
+  it("excludes S1B (mission ended 2022; Celestrak still provides its TLE)", () => {
+    const input = ["S1A", "S1B", "S1C", "S1D"];
+    expect(filterConstellationUnits(input, ALL_SATELLITES)).toEqual(["S1A", "S1C", "S1D"]);
+  });
+
+  it("excludes S6A and S6B (Sentinel-6 is not a SentiBoard mission)", () => {
+    expect(filterConstellationUnits(["S6A", "S6B", "S5P"], ALL_SATELLITES)).toEqual(["S5P"]);
+  });
+
+  it("excludes unknown unit ids", () => {
+    expect(filterConstellationUnits(["S1A", "UNKNOWN", "S2A"], ALL_SATELLITES)).toEqual(["S1A", "S2A"]);
+  });
+
+  it("passes through the full SentiBoard constellation unchanged", () => {
+    expect(filterConstellationUnits([...ALL_SATELLITES], ALL_SATELLITES)).toEqual([...ALL_SATELLITES]);
   });
 });
