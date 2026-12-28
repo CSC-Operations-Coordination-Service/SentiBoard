@@ -8,6 +8,8 @@ import { parsePresentationView } from "./url-state";
 import { formatBytes } from "./mock-data";
 import type { KeyFigures } from "./mock-data";
 import type { SatellitePosition } from "./satellite-positions";
+import { makeOrbitRef, subPointOrb } from "./orbit-interp";
+import type { OrbitRef } from "./orbit-interp";
 import s from "./presentation.module.css";
 
 const ThreeEarth = dynamic(() => import("@/features/acquisitions/ThreeEarth"), { ssr: false });
@@ -16,51 +18,9 @@ const ThreeEarth = dynamic(() => import("@/features/acquisitions/ThreeEarth"), {
 const D = Math.PI / 180;
 const ATMOS_INNER = 0.98;    // AcquisitionsGlobe.tsx:32
 const ATMOS_OUTER = 1.15;    // AcquisitionsGlobe.tsx:33
-const GROUND_R = 1.006;      // AcquisitionsGlobe.tsx:70  — trail height
-const DOT_R = GROUND_R + 0.025; // AcquisitionsGlobe.tsx:988  — dot position height
+const DOT_R = 1.031; // AcquisitionsGlobe.tsx:70+988: GROUND_R(1.006)+0.025 — dot height
 // Nominal satellite colour: COL.ok per acquisitions-prototype-ref.md:241
 const DOT_HEX_STR = "#34d399";
-
-// ── Orbit interpolation ───────────────────────────────────────────────────────
-// Formulae copied from acqGeometry.ts:36-38,86-113.
-// Key difference from prepDatatake (acqGeometry.ts:93): that function always
-// picks uc = π − asin(su) (the descending branch). For satellites on the
-// ascending pass the error in uc causes lon0 to be off by ~160°, placing the
-// trail on the wrong hemisphere. We select the branch with sat.ascending
-// (computed server-side from two subSatellitePoint calls one minute apart).
-const D2R_ORB = Math.PI / 180;
-const R2D_ORB = 180 / Math.PI;
-const INC_ORB = 98.6 * D2R_ORB;  // acqGeometry.ts:36 — shared Sentinel inclination
-const WE_ORB = 360 / 1436.07;     // acqGeometry.ts:38 — Earth rotation, deg/min
-
-interface OrbitRef {
-  uc: number;
-  lon0: number;
-  tc: number;      // reference time, minutes since simDayMs
-  periodMin: number;
-}
-
-function makeOrbitRef(sat: SatellitePosition, tc: number): OrbitRef {
-  const su = Math.sin(sat.lat * D2R_ORB) / Math.sin(INC_ORB);
-  const asinSu = Math.asin(Math.max(-1, Math.min(1, su)));
-  const uc = sat.ascending ? asinSu : Math.PI - asinSu; // acqGeometry.ts:93 (corrected)
-  const lon0 =
-    sat.lon
-    - Math.atan2(Math.cos(INC_ORB) * Math.sin(uc), Math.cos(uc)) * R2D_ORB
-    + WE_ORB * tc;
-  return { uc, lon0, tc, periodMin: sat.periodMin };
-}
-
-// acqGeometry.ts:105-113
-function subPointOrb(orb: OrbitRef, t: number): [lon: number, lat: number] {
-  const u = orb.uc + (2 * Math.PI * (t - orb.tc)) / orb.periodMin;
-  const lat = Math.asin(Math.sin(INC_ORB) * Math.sin(u)) * R2D_ORB;
-  const lon =
-    orb.lon0
-    + Math.atan2(Math.cos(INC_ORB) * Math.sin(u), Math.cos(u)) * R2D_ORB
-    - WE_ORB * t;
-  return [((lon + 540) % 360) - 180, lat];
-}
 
 // ── Atmosphere helpers (copied from AcquisitionsGlobe.tsx:38-66) ─────────────
 function makeAtmosphere(): THREE.Sprite {
@@ -109,8 +69,6 @@ interface PresentationSatObject {
   orb: OrbitRef;
   /** THREE.Object3D position tracker — no geometry, so no perspective size change. */
   dot: THREE.Object3D;
-  trailPts: THREE.Vector3[];
-  trail: THREE.Line;
   worldPos: THREE.Vector3;
 }
 
@@ -174,24 +132,12 @@ export default function PresentationGlobe({
       // Build sat objects — AcquisitionsGlobe.tsx:1209-1242
       const satObjects: PresentationSatObject[] = [];
       for (const [unit, orb] of orbsRef.current) {
-        // THREE.Object3D has no geometry: avoids perspective size variation (Issue 3).
+        // THREE.Object3D has no geometry: avoids perspective size variation.
         // The HTML badge (.satDot, 6.4 px) renders the visible dot at a constant size.
         const dot = new THREE.Object3D();
         satGroup.add(dot);
 
-        // Trail: 31 points, white at 0.28 — AcquisitionsGlobe.tsx:1221-1226
-        const trailPts: THREE.Vector3[] = Array.from({ length: 31 }, () => new THREE.Vector3());
-        const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPts);
-        const trailMat = new THREE.LineBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.28,
-          depthWrite: false,
-        });
-        const trail = new THREE.Line(trailGeo, trailMat);
-        satGroup.add(trail);
-
-        satObjects.push({ unit, orb, dot, trailPts, trail, worldPos: new THREE.Vector3() });
+        satObjects.push({ unit, orb, dot, worldPos: new THREE.Vector3() });
       }
 
       const scratchNDC = new THREE.Vector3();
@@ -217,7 +163,6 @@ export default function PresentationGlobe({
           const so = satObjects[si];
           const visible = allowedUnits === null || allowedUnits.has(so.unit);
           so.dot.visible = visible;
-          so.trail.visible = visible;
 
           const badgeEl = satBadgeRefs.current.get(so.unit);
 
@@ -226,28 +171,24 @@ export default function PresentationGlobe({
             continue;
           }
 
-          // Dot position — AcquisitionsGlobe.tsx:986,988
+          // Dot position
           const [lon, lat] = subPointOrb(so.orb, simTimeMin);
           so.dot.position.copy(latLonToV3(lat, lon, DOT_R));
-
-          // Trail — AcquisitionsGlobe.tsx:994-999
-          for (let k = 0; k < 31; k++) {
-            const [tlo, tla] = subPointOrb(so.orb, simTimeMin - (30 - k) * 0.8);
-            so.trailPts[k].copy(latLonToV3(tla, tlo, GROUND_R));
-          }
-          so.trail.geometry.setFromPoints(so.trailPts);
-          so.trail.geometry.attributes.position.needsUpdate = true;
 
           // Badge — AcquisitionsGlobe.tsx:1001-1016
           if (badgeEl) {
             so.dot.getWorldPosition(so.worldPos);
             scratchNDC.copy(so.worldPos).project(cam);
-            if (scratchNDC.z < 1) {
+            // scratchNDC.z >= 1: satellite is behind the camera frustum
+            // worldPos.dot(cam.position) < 1: satellite is behind the Earth sphere
+            //   (for cam at (0,0,3) and Earth R=1: P·C = 3·Pz < 1 → Pz < 0.333)
+            const occluded = scratchNDC.z >= 1 || so.worldPos.dot(cam.position) < 1.0;
+            if (occluded) {
+              badgeEl.style.display = "none";
+            } else {
               badgeEl.style.left = `${((scratchNDC.x + 1) / 2) * W}px`;
               badgeEl.style.top = `${((1 - scratchNDC.y) / 2) * H}px`;
               badgeEl.style.display = "block";
-            } else {
-              badgeEl.style.display = "none";
             }
           }
         }
@@ -260,10 +201,6 @@ export default function PresentationGlobe({
         (atmosphere.material as THREE.SpriteMaterial).map?.dispose();
         atmosphere.material.dispose();
         satGroup.removeFromParent();
-        for (const so of satObjects) {
-          so.trail.geometry.dispose();
-          (so.trail.material as THREE.LineBasicMaterial).dispose();
-        }
       };
     },
     [],
