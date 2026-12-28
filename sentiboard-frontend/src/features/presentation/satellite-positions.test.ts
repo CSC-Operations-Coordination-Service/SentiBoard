@@ -8,16 +8,17 @@ describe("buildSatPositions", () => {
       lat: unit === "S1A" ? 45 : -30,
       lon: unit === "S1A" ? 10 : 120,
       periodMin: 100.6,
+      ascending: unit === "S1A",
     }));
     expect(positions).toHaveLength(2);
-    expect(positions[0]).toEqual({ unit: "S1A", lat: 45, lon: 10, periodMin: 100.6 });
-    expect(positions[1]).toEqual({ unit: "S2A", lat: -30, lon: 120, periodMin: 100.6 });
+    expect(positions[0]).toEqual({ unit: "S1A", lat: 45, lon: 10, periodMin: 100.6, ascending: true });
+    expect(positions[1]).toEqual({ unit: "S2A", lat: -30, lon: 120, periodMin: 100.6, ascending: false });
     expect(skipped).toHaveLength(0);
   });
 
   it("skips units whose propagator returns null", () => {
     const { positions, skipped } = buildSatPositions(["S1A", "S3C"], (unit) =>
-      unit === "S1A" ? { lat: 45, lon: 10, periodMin: 100.6 } : null,
+      unit === "S1A" ? { lat: 45, lon: 10, periodMin: 100.6, ascending: true } : null,
     );
     expect(positions).toHaveLength(1);
     expect(positions[0].unit).toBe("S1A");
@@ -38,7 +39,12 @@ describe("buildSatPositions", () => {
 
   it("preserves unit order from the input list", () => {
     const units = ["S5P", "S3A", "S1B"];
-    const { positions } = buildSatPositions(units, (u) => ({ lat: 0, lon: 0, periodMin: u === "S5P" ? 99 : 100 }));
+    const { positions } = buildSatPositions(units, (u) => ({
+      lat: 0,
+      lon: 0,
+      periodMin: u === "S5P" ? 99 : 100,
+      ascending: true,
+    }));
     expect(positions.map((p) => p.unit)).toEqual(units);
   });
 });

@@ -35,7 +35,11 @@ export async function getPresentationData(now: Date): Promise<PresentationData> 
     const satrec = satrecs.get(unit)!;
     const point = subSatellitePoint(satrec, now);
     if (!point) return null;
-    return { lat: point.lat, lon: point.lon, periodMin: periodMinutes(satrec) };
+    // Determine ascending/descending so the client can pick the correct uc branch
+    // in the orbit interpolation (acqGeometry.ts:93 always uses descending).
+    const pointPlus1m = subSatellitePoint(satrec, new Date(nowMs + 60_000));
+    const ascending = pointPlus1m ? pointPlus1m.lat > point.lat : point.lat < 0;
+    return { lat: point.lat, lon: point.lon, periodMin: periodMinutes(satrec), ascending };
   });
 
   if (skipped.length > 0) {

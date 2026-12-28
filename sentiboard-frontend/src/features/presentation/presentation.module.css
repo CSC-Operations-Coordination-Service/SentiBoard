@@ -55,19 +55,19 @@
   white-space: nowrap;
 }
 
-/* Key Figures panel — right column, translucent over the globe on narrow screens */
+/* Key Figures panel — flex sibling of .globe so it is never covered by the
+   WebGL canvas. Width chosen so the globe still reads well at 1280 px wide.
+   Approach: side panel (not overlay) — globe shrinks; tiles are always visible. */
 .stats {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: clamp(220px, 22vw, 320px);
+  flex: 0 0 clamp(200px, 20vw, 300px);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 10px;
   padding: 20px 16px;
+  overflow-y: auto;
   pointer-events: none;
-  z-index: 10;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .tile {

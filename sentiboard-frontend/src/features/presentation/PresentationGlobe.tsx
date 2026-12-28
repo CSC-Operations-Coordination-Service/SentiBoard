@@ -4,8 +4,6 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import * as THREE from "three";
-import { prepDatatake, subPoint } from "@/features/acquisitions/acqGeometry";
-import type { PreparedDatatake } from "@/features/acquisitions/acqGeometry";
 import { parsePresentationView } from "./url-state";
 import { formatBytes } from "./mock-data";
 import type { KeyFigures } from "./mock-data";
@@ -14,18 +12,57 @@ import s from "./presentation.module.css";
 
 const ThreeEarth = dynamic(() => import("@/features/acquisitions/ThreeEarth"), { ssr: false });
 
-// ── Constants copied from AcquisitionsGlobe.tsx:30,32-33,70 ─────────────────
+// ── Globe constants (copied from AcquisitionsGlobe.tsx:30,32-33,70) ──────────
 const D = Math.PI / 180;
 const ATMOS_INNER = 0.98;    // AcquisitionsGlobe.tsx:32
 const ATMOS_OUTER = 1.15;    // AcquisitionsGlobe.tsx:33
 const GROUND_R = 1.006;      // AcquisitionsGlobe.tsx:70  — trail height
-const DOT_R = GROUND_R + 0.025; // AcquisitionsGlobe.tsx:988  — dot height
-const DOT_SPHERE_RADIUS = 0.012; // AcquisitionsGlobe.tsx:1215
-// Nominal satellite colour: COL.ok per acquisitions-prototype-ref.md line 241
-const DOT_HEX = 0x34d399;
+const DOT_R = GROUND_R + 0.025; // AcquisitionsGlobe.tsx:988  — dot position height
+// Nominal satellite colour: COL.ok per acquisitions-prototype-ref.md:241
 const DOT_HEX_STR = "#34d399";
 
-// Copied from AcquisitionsGlobe.tsx:38-59
+// ── Orbit interpolation ───────────────────────────────────────────────────────
+// Formulae copied from acqGeometry.ts:36-38,86-113.
+// Key difference from prepDatatake (acqGeometry.ts:93): that function always
+// picks uc = π − asin(su) (the descending branch). For satellites on the
+// ascending pass the error in uc causes lon0 to be off by ~160°, placing the
+// trail on the wrong hemisphere. We select the branch with sat.ascending
+// (computed server-side from two subSatellitePoint calls one minute apart).
+const D2R_ORB = Math.PI / 180;
+const R2D_ORB = 180 / Math.PI;
+const INC_ORB = 98.6 * D2R_ORB;  // acqGeometry.ts:36 — shared Sentinel inclination
+const WE_ORB = 360 / 1436.07;     // acqGeometry.ts:38 — Earth rotation, deg/min
+
+interface OrbitRef {
+  uc: number;
+  lon0: number;
+  tc: number;      // reference time, minutes since simDayMs
+  periodMin: number;
+}
+
+function makeOrbitRef(sat: SatellitePosition, tc: number): OrbitRef {
+  const su = Math.sin(sat.lat * D2R_ORB) / Math.sin(INC_ORB);
+  const asinSu = Math.asin(Math.max(-1, Math.min(1, su)));
+  const uc = sat.ascending ? asinSu : Math.PI - asinSu; // acqGeometry.ts:93 (corrected)
+  const lon0 =
+    sat.lon
+    - Math.atan2(Math.cos(INC_ORB) * Math.sin(uc), Math.cos(uc)) * R2D_ORB
+    + WE_ORB * tc;
+  return { uc, lon0, tc, periodMin: sat.periodMin };
+}
+
+// acqGeometry.ts:105-113
+function subPointOrb(orb: OrbitRef, t: number): [lon: number, lat: number] {
+  const u = orb.uc + (2 * Math.PI * (t - orb.tc)) / orb.periodMin;
+  const lat = Math.asin(Math.sin(INC_ORB) * Math.sin(u)) * R2D_ORB;
+  const lon =
+    orb.lon0
+    + Math.atan2(Math.cos(INC_ORB) * Math.sin(u), Math.cos(u)) * R2D_ORB
+    - WE_ORB * t;
+  return [((lon + 540) % 360) - 180, lat];
+}
+
+// ── Atmosphere helpers (copied from AcquisitionsGlobe.tsx:38-66) ─────────────
 function makeAtmosphere(): THREE.Sprite {
   const size = 512;
   const c = document.createElement("canvas");
@@ -50,7 +87,6 @@ function makeAtmosphere(): THREE.Sprite {
   return sprite;
 }
 
-// Copied from AcquisitionsGlobe.tsx:62-66
 function fitAtmosphere(sprite: THREE.Sprite, camera: THREE.Camera): void {
   const d = Math.max(1.05, camera.position.length());
   const rim = d / Math.sqrt(d * d - 1);
@@ -70,8 +106,9 @@ function latLonToV3(lat: number, lon: number, r: number): THREE.Vector3 {
 
 interface PresentationSatObject {
   unit: string;
-  prep: PreparedDatatake;
-  dot: THREE.Mesh;
+  orb: OrbitRef;
+  /** THREE.Object3D position tracker — no geometry, so no perspective size change. */
+  dot: THREE.Object3D;
   trailPts: THREE.Vector3[];
   trail: THREE.Line;
   worldPos: THREE.Vector3;
@@ -94,44 +131,35 @@ export default function PresentationGlobe({
   const view = parsePresentationView(searchParams);
 
   const simDayMs = Date.parse(`${dayKey}T00:00:00Z`);
-  const nowIso = useMemo(() => new Date(nowMs).toISOString(), [nowMs]);
+  const tc = (nowMs - simDayMs) / 60_000; // minutes from day start
 
-  // Pre-compute orbital constants for each satellite once per mount
-  const preps = useMemo((): Map<string, PreparedDatatake> =>
-    new Map(
-      satellites.map((sat) => [
-        sat.unit,
-        prepDatatake(
-          { lat: sat.lat, lon: sat.lon, periodMin: sat.periodMin, startIso: nowIso, sensingS: 0, swathKm: 0 },
-          simDayMs,
-        ),
-      ]),
-    ),
-  [satellites, simDayMs, nowIso]);
+  const orbs = useMemo(
+    (): Map<string, OrbitRef> =>
+      new Map(satellites.map((sat) => [sat.unit, makeOrbitRef(sat, tc)])),
+    [satellites, tc],
+  );
 
-  // Stable refs for the onReady closure
-  const prepsRef = useRef(preps);
+  const orbsRef = useRef(orbs);
   const viewRef = useRef(view);
-  useLayoutEffect(() => { prepsRef.current = preps; }, [preps]);
+  useLayoutEffect(() => { orbsRef.current = orbs; }, [orbs]);
   useLayoutEffect(() => { viewRef.current = view; }, [view]);
 
   const initSimSec = useRef((nowMs % 86_400_000) / 1000);
 
-  // Badge refs: unit → DOM element
   const satBadgeRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
   const handleReady = useCallback(
     (scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer): (() => void) | void => {
       const cam = camera as THREE.PerspectiveCamera;
 
-      // Transparent canvas — same as AcquisitionsGlobe.tsx:699-703
+      // Transparent canvas — AcquisitionsGlobe.tsx:699-703
       scene.background = null;
       renderer.setClearColor(0x000000, 0);
       renderer.domElement.style.background = "transparent";
       if (renderer.domElement.parentElement)
         renderer.domElement.parentElement.style.background = "transparent";
 
-      // Atmosphere sprite — copied from AcquisitionsGlobe.tsx:708-713
+      // Atmosphere sprite — AcquisitionsGlobe.tsx:708-713
       const atmosphere = makeAtmosphere();
       fitAtmosphere(atmosphere, cam);
       scene.add(atmosphere);
@@ -143,13 +171,12 @@ export default function PresentationGlobe({
       satGroup.name = "PresentationSatGroup";
       earthGroup.add(satGroup);
 
-      // Build sat objects — mirrored from AcquisitionsGlobe.tsx:1209-1242
+      // Build sat objects — AcquisitionsGlobe.tsx:1209-1242
       const satObjects: PresentationSatObject[] = [];
-      for (const [unit, prep] of prepsRef.current) {
-        const dotGeo = new THREE.SphereGeometry(DOT_SPHERE_RADIUS, 8, 8);
-        const dotMat = new THREE.MeshBasicMaterial({ color: DOT_HEX });
-        const dot = new THREE.Mesh(dotGeo, dotMat);
-        dot.renderOrder = 1;
+      for (const [unit, orb] of orbsRef.current) {
+        // THREE.Object3D has no geometry: avoids perspective size variation (Issue 3).
+        // The HTML badge (.satDot, 6.4 px) renders the visible dot at a constant size.
+        const dot = new THREE.Object3D();
         satGroup.add(dot);
 
         // Trail: 31 points, white at 0.28 — AcquisitionsGlobe.tsx:1221-1226
@@ -164,7 +191,7 @@ export default function PresentationGlobe({
         const trail = new THREE.Line(trailGeo, trailMat);
         satGroup.add(trail);
 
-        satObjects.push({ unit, prep, dot, trailPts, trail, worldPos: new THREE.Vector3() });
+        satObjects.push({ unit, orb, dot, trailPts, trail, worldPos: new THREE.Vector3() });
       }
 
       const scratchNDC = new THREE.Vector3();
@@ -200,12 +227,12 @@ export default function PresentationGlobe({
           }
 
           // Dot position — AcquisitionsGlobe.tsx:986,988
-          const [lon, lat] = subPoint(so.prep, simTimeMin);
+          const [lon, lat] = subPointOrb(so.orb, simTimeMin);
           so.dot.position.copy(latLonToV3(lat, lon, DOT_R));
 
           // Trail — AcquisitionsGlobe.tsx:994-999
           for (let k = 0; k < 31; k++) {
-            const [tlo, tla] = subPoint(so.prep, simTimeMin - (30 - k) * 0.8);
+            const [tlo, tla] = subPointOrb(so.orb, simTimeMin - (30 - k) * 0.8);
             so.trailPts[k].copy(latLonToV3(tla, tlo, GROUND_R));
           }
           so.trail.geometry.setFromPoints(so.trailPts);
@@ -234,8 +261,6 @@ export default function PresentationGlobe({
         atmosphere.material.dispose();
         satGroup.removeFromParent();
         for (const so of satObjects) {
-          so.dot.geometry.dispose();
-          (so.dot.material as THREE.MeshBasicMaterial).dispose();
           so.trail.geometry.dispose();
           (so.trail.material as THREE.LineBasicMaterial).dispose();
         }
@@ -252,7 +277,7 @@ export default function PresentationGlobe({
           autoRotate={view.autoRotate}
           onReady={handleReady}
         />
-        {/* Overlay badges — same structure as AcquisitionsGlobe.tsx:1608-1641 */}
+        {/* Overlay badges — AcquisitionsGlobe.tsx:1608-1641 */}
         <div className={s.overlayBadges}>
           {satellites.map((sat) => (
             <div

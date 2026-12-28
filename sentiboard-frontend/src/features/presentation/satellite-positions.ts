@@ -3,6 +3,8 @@ export interface SatellitePosition {
   lat: number;
   lon: number;
   periodMin: number;
+  /** True when latitude is increasing at the reference time (ascending pass). */
+  ascending: boolean;
 }
 
 export interface PositionsResult {
@@ -28,7 +30,7 @@ export function filterConstellationUnits(units: string[], allowedUnits: readonly
  */
 export function buildSatPositions(
   units: string[],
-  propagate: (unit: string) => { lat: number; lon: number; periodMin: number } | null,
+  propagate: (unit: string) => { lat: number; lon: number; periodMin: number; ascending: boolean } | null,
 ): PositionsResult {
   const positions: SatellitePosition[] = [];
   const skipped: string[] = [];
