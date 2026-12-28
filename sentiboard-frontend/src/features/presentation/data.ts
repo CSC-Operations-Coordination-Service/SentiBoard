@@ -1,47 +1,50 @@
 import "server-only";
-import { getAcquisitions } from "@/features/acquisitions/data";
-import { adaptAcquisitions } from "@/features/acquisitions/adapter";
-import { fmtDate, DAY_MS } from "@/lib/missions";
+import { apiGet } from "@/lib/api/client";
+import { fmtDate } from "@/lib/missions";
+import { satrecsByUnit, subSatellitePoint, periodMinutes } from "@/features/acquisitions/orbit";
+import { logger } from "@/lib/log";
 import { getKeyFigures, type KeyFigures } from "./mock-data";
-import type { AcqDatatake } from "@/features/acquisitions/types";
+import { buildSatPositions, type SatellitePosition } from "./satellite-positions";
+
+export type { SatellitePosition };
+
+const log = logger("presentation");
 
 export interface PresentationData {
-  today: AcqDatatake[];
-  yesterday: AcqDatatake[];
+  satellites: SatellitePosition[];
   keyFigures: KeyFigures;
   dayKey: string;
-  prevDayKey: string;
   nowMs: number;
 }
 
 /** Load data needed by the Presentation view.
- *  Datatakes for today and yesterday so pickSatelliteBases can fall back to the previous day.
+ *  Satellite positions come from TLEs via /orbit/ so they are always present
+ *  regardless of whether datatakes exist for the current day.
  *  Key Figures are sampled until DEVOCS-223 wires real sources. */
 export async function getPresentationData(now: Date): Promise<PresentationData> {
   const nowMs = now.getTime();
   const dayKey = fmtDate(now);
-  const prevDate = new Date(now.getTime() - DAY_MS);
-  const prevDayKey = fmtDate(prevDate);
 
-  const [todayResult, yesterdayResult] = await Promise.all([
-    getAcquisitions(dayKey),
-    getAcquisitions(prevDayKey),
-  ]);
+  const orbits = await apiGet("/orbit/");
+  const satrecs = satrecsByUnit(orbits);
+  const units = [...satrecs.keys()];
 
-  const today = todayResult.ok
-    ? adaptAcquisitions(todayResult, nowMs).datatakes
-    : [];
+  const { positions, skipped } = buildSatPositions(units, (unit) => {
+    const satrec = satrecs.get(unit)!;
+    const point = subSatellitePoint(satrec, now);
+    if (!point) return null;
+    return { lat: point.lat, lon: point.lon, periodMin: periodMinutes(satrec) };
+  });
 
-  const yesterday = yesterdayResult.ok
-    ? adaptAcquisitions(yesterdayResult, nowMs).datatakes
-    : [];
+  if (skipped.length > 0) {
+    log.warn(`presentation: SGP4 propagation failed for units: ${skipped.join(", ")}`);
+  }
+  log.info(`presentation: ${positions.length} satellite(s) positioned, ${skipped.length} skipped`);
 
   return {
-    today,
-    yesterday,
+    satellites: positions,
     keyFigures: getKeyFigures(),
     dayKey,
-    prevDayKey,
     nowMs,
   };
 }

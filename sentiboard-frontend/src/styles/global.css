@@ -3721,7 +3721,7 @@ table.data td.mono {
 /* body[data-presentation] hides the chrome. The chat launcher has no stable
    id or data-* attribute (ChatWidget.tsx uses a hashed CSS module class), so
    it cannot be hidden here without modifying that file. */
-body[data-presentation] nav,
+body[data-presentation] header,
 body[data-presentation] footer {
   display: none !important;
 }

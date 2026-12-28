@@ -18,8 +18,7 @@ async function PresentationContent() {
 
   return (
     <PresentationGlobe
-      today={data.today}
-      yesterday={data.yesterday}
+      satellites={data.satellites}
       keyFigures={data.keyFigures}
       dayKey={data.dayKey}
       nowMs={data.nowMs}
