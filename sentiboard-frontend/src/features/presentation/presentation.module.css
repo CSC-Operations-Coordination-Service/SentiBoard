@@ -1,0 +1,75 @@
+/* Full-screen presentation view — no nav, no footer. */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  background: #020409;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+.globe {
+  flex: 1 1 auto;
+  position: relative;
+  min-width: 0;
+}
+
+/* Key Figures panel — right column, translucent over the globe on narrow screens */
+.stats {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(220px, 22vw, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 16px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.tile {
+  background: rgba(2, 4, 9, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.tileLabel {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  margin-bottom: 4px;
+}
+
+.tileValue {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.1;
+}
+
+.tileSub {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.3);
+  margin-top: 2px;
+}
+
+.sampleBadge {
+  display: inline-block;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(239, 68, 68, 0.15);
+  color: rgba(252, 165, 165, 0.8);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 3px;
+  padding: 1px 4px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
