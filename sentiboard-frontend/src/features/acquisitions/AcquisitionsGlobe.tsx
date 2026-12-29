@@ -940,7 +940,7 @@ export default function AcquisitionsGlobe({
       if (scrubEl) {
         const pct = (simTimeRef.current / 86400) * 100;
         scrubEl.style.setProperty("--fill", `${pct.toFixed(2)}%`);
-        if (document.activeElement !== scrubEl) {
+        if (!scrubEl.matches(":active")) {
           scrubEl.value = String(simTimeRef.current);
         }
       }
