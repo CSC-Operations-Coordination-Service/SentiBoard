@@ -1097,7 +1097,7 @@ confirm, given that the legacy app tracked visitors even after "No, thanks!". St
 
 Record the confirmation, or any change, here when it arrives.
 
-## 2026-12-29 — Acquisitions globe: ascending-branch fix and label occlusion (bugfix/acquisitions-globe-orbit)
+## 2026-12-29 — Acquisitions globe: ascending-branch fix and label occlusion (DEVOCS-321, bugfix/DEVOCS-321-acquisitions-globe)
 
 **Context — Bug 2 (ascending branch).** `prepDatatake` in `acqGeometry.ts` always computed
 `uc = π − asin(su)` (the descending argument of latitude). For datatakes acquired on an ascending
@@ -1119,14 +1119,16 @@ whenever the projected NDC z < 1, which only tests that the point is not past th
 Far-side stations (e.g. Svalbard when the view faces Australia) were still shown because they are
 in front of the camera's near plane mathematically even when the Earth is between camera and station.
 
-**Decision — Bug 1.** Added a pure `isVisibleFromCamera(px,py,pz, cx,cy,cz, earthR)` helper to
-`acqGeometry.ts`. Visibility condition: `P·C > earthR²`, the exact formula for a surface point on
-a sphere of radius earthR. Used with `earthR = GROUND_R = 1.006` for both stations (exact) and
-satellites (slightly conservative — a satellite at GROUND_R + 0.025 may be hidden one pixel before
-its true geometric horizon, which is acceptable). The check is zoom-independent because cam.position
-changes in world space as the user zooms.
+**Decision — Bug 1.** Added a pure `isVisibleFromCamera(px,py,pz, cx,cy,cz, R)` helper to
+`acqGeometry.ts`, used with `R = GROUND_R = 1.006` for stations and satellites. A point P is visible
+from the camera C when `P·C > R²` (in front of the horizon), or when the line from C to P misses the
+sphere: `|P × C|² >= R² · |P − C|²`. The second condition is needed for satellites, which are above
+the surface: they can be past the horizon and still visible beside the Earth. A first version used
+only `P·C > R²` and hid satellite labels too early. The check works at any zoom because it uses the
+current camera position.
 
 **Consequences.** `AcqDatatake` gains two new fields (`ascending: boolean`, `inclDeg?: number`).
 `PreparedDatatake` gains `inc: number`. All test fixtures updated. No backend change required.
-Planned entries (`planToDatatake`) set `ascending: false` as a safe default (planned footprints
-use the GeoJSON polygon, not the orbit model).
+Planned entries (`planToDatatake`) also compute `ascending` and `inclDeg` from the TLE. Without a
+matching TLE they fall back to `ascending: false` and no `inclDeg`. Planned footprints are not
+affected (they use the GeoJSON polygon, not the orbit model).
