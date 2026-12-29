@@ -1096,3 +1096,37 @@ cookieless monitoring option is used. He suggested keeping the legacy behaviour 
 confirm, given that the legacy app tracked visitors even after "No, thanks!". Still PENDING.
 
 Record the confirmation, or any change, here when it arrives.
+
+## 2026-12-29 — Acquisitions globe: ascending-branch fix and label occlusion (bugfix/acquisitions-globe-orbit)
+
+**Context — Bug 2 (ascending branch).** `prepDatatake` in `acqGeometry.ts` always computed
+`uc = π − asin(su)` (the descending argument of latitude). For datatakes acquired on an ascending
+pass (S5P orbit, ascending S1/S3 passes) the animated satellite moved in the wrong direction and
+the footprint was mirrored. The error at t+5 min vs SGP4 was 1500–3900 km. `INC` was also a single
+shared constant (98.6°) for all satellites.
+
+**Decision — Bug 2.** `adapter.ts` now computes `ascending: boolean` per datatake by calling
+SGP4 at mid-sensing and mid-sensing+60 s and comparing latitudes (same approach as
+`feature/DEVOCS-224-presentation-mock:orbit-interp.ts`). It also reads `satrec.inclo` and stores
+`inclDeg: number` in each datatake. `prepDatatake` uses the flag to pick the correct branch
+(`uc = ascending ? asin(su) : π − asin(su)`) and the per-satellite inclination (fallback 98.6°).
+`subPoint` uses `d.inc` instead of a module-level constant. The fix is proven by
+`acqGeometry-ascending.test.ts` (all six cases pass, error < 100 km at t+5 for all three
+satellites in both directions).
+
+**Context — Bug 1 (label occlusion).** Station and satellite badge DOM elements were shown
+whenever the projected NDC z < 1, which only tests that the point is not past the far clip plane.
+Far-side stations (e.g. Svalbard when the view faces Australia) were still shown because they are
+in front of the camera's near plane mathematically even when the Earth is between camera and station.
+
+**Decision — Bug 1.** Added a pure `isVisibleFromCamera(px,py,pz, cx,cy,cz, earthR)` helper to
+`acqGeometry.ts`. Visibility condition: `P·C > earthR²`, the exact formula for a surface point on
+a sphere of radius earthR. Used with `earthR = GROUND_R = 1.006` for both stations (exact) and
+satellites (slightly conservative — a satellite at GROUND_R + 0.025 may be hidden one pixel before
+its true geometric horizon, which is acceptable). The check is zoom-independent because cam.position
+changes in world space as the user zooms.
+
+**Consequences.** `AcqDatatake` gains two new fields (`ascending: boolean`, `inclDeg?: number`).
+`PreparedDatatake` gains `inc: number`. All test fixtures updated. No backend change required.
+Planned entries (`planToDatatake`) set `ascending: false` as a safe default (planned footprints
+use the GeoJSON polygon, not the orbit model).

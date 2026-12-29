@@ -28,6 +28,10 @@ export interface AcqDatatake {
   absOrbit: string;
   relOrbit: string;
   levels: AcqLevel[];
+  /** True when the satellite is on its ascending pass (latitude increasing) at the sensing midpoint. */
+  ascending: boolean;
+  /** Orbital inclination in degrees, from the satellite's TLE. Undefined for planned entries. */
+  inclDeg?: number;
   kmlLink?: { url: string; filename: string };
   planned?: true;
   planPolygon?: { type: "Polygon"; coordinates: number[][][] } | null;

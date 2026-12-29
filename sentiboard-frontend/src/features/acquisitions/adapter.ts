@@ -10,6 +10,7 @@
 import type { components } from "@/lib/api/schema";
 import { meanCompleteness } from "./model";
 import { periodMinutes, satrecsByUnit, subSatellitePoint } from "./orbit";
+import type { SatRec } from "./orbit";
 import type { AcqDatatake, AcqLevel, AcqProductType, AcquisitionsData, Station } from "./types";
 
 export type ApiDatatake = components["schemas"]["Datatake"];
@@ -167,7 +168,7 @@ export function buildDatatakes(
   records: ApiDatatake[],
   passes: ApiAcquisitionPass[],
   orbits: ApiOrbit[],
-): { datatakes: RawAcqDatatake[]; skipped: { id: string; reason: SkipReason }[] } {
+): { datatakes: RawAcqDatatake[]; skipped: { id: string; reason: SkipReason }[]; satrecs: Map<string, SatRec> } {
   const satrecs = satrecsByUnit(orbits);
   const passIndex = passesByUnit(passes);
   const datatakes: RawAcqDatatake[] = [];
@@ -187,11 +188,16 @@ export function buildDatatakes(
       continue;
     }
     // The globe's footprint model is centred on the mid-sensing sub-satellite point.
-    const centre = subSatellitePoint(satrec, new Date((start + stop) / 2));
+    const midMs = (start + stop) / 2;
+    const centre = subSatellitePoint(satrec, new Date(midMs));
     if (!centre) {
       skipped.push({ id: r.id, reason: "propagation" });
       continue;
     }
+
+    // Ascending flag: compare latitude at mid+60 s vs mid to determine pass direction.
+    const centreNext = subSatellitePoint(satrec, new Date(midMs + 60_000));
+    const ascending = centreNext !== null && centreNext.lat > centre.lat;
 
     const mp = matchedPasses(passIndex.get(unit), r.absolute_orbit ?? "", start, stop);
     datatakes.push({
@@ -213,15 +219,17 @@ export function buildDatatakes(
       levels: groupLevels(r.products),
       pubPct: r.completeness_status?.publication.percentage ?? null,
       pubStatus: r.completeness_status?.publication.status ?? null,
+      ascending,
+      inclDeg: satrec.inclo * (180 / Math.PI),
     });
   }
-  return { datatakes, skipped };
+  return { datatakes, skipped, satrecs };
 }
 
 // ── plan records → planned datatakes ─────────────────────────────────────────────────────────
 
 /** Convert one plan record to a RawAcqDatatake. Returns null when required fields are absent. */
-export function planToDatatake(plan: ApiAcquisitionPlan): RawAcqDatatake | null {
+export function planToDatatake(plan: ApiAcquisitionPlan, satrecs?: Map<string, SatRec>): RawAcqDatatake | null {
   if (!plan.satellite_unit || !plan.datatake_id || !plan.observation_time_start || !plan.observation_time_stop) {
     return null;
   }
@@ -254,20 +262,46 @@ export function planToDatatake(plan: ApiAcquisitionPlan): RawAcqDatatake | null 
     levels: [],
     pubPct: 0,
     pubStatus: null,
+    ...computePlanOrbit(plan, satrecs),
     planned: true,
     planPolygon,
   };
+}
+
+/** Compute ascending/inclDeg for a plan entry from two SGP4 positions at sensing midpoint.
+ *  Returns fallback values when no TLE exists for the satellite. */
+function computePlanOrbit(
+  plan: ApiAcquisitionPlan,
+  satrecs: Map<string, SatRec> | undefined,
+): { ascending: boolean; inclDeg?: number } {
+  const unit = plan.satellite_unit;
+  const start = plan.observation_time_start ? Date.parse(plan.observation_time_start) : NaN;
+  const stop = plan.observation_time_stop ? Date.parse(plan.observation_time_stop) : NaN;
+  const satrec = unit && satrecs ? satrecs.get(unit) : undefined;
+  if (!satrec || !Number.isFinite(start) || !Number.isFinite(stop)) {
+    if (unit && satrecs && !satrecs.get(unit)) {
+      // Log at the same level as buildDatatakes' no-orbit skips.
+      console.warn(`[acquisitions] plan ${unit}: no TLE available, ascending defaults to false`);
+    }
+    return { ascending: false };
+  }
+  const midMs = (start + stop) / 2;
+  const centre = subSatellitePoint(satrec, new Date(midMs));
+  const centreNext = subSatellitePoint(satrec, new Date(midMs + 60_000));
+  const ascending = centre !== null && centreNext !== null && centreNext.lat > centre.lat;
+  return { ascending, inclDeg: satrec.inclo * (180 / Math.PI) };
 }
 
 /** Merge plan records with real datatakes. Real entry wins when both share the same id. */
 export function mergePlansWithDatatakes(
   plans: ApiAcquisitionPlan[],
   real: RawAcqDatatake[],
+  satrecs?: Map<string, SatRec>,
 ): RawAcqDatatake[] {
   const realIds = new Set(real.map((d) => d.id));
   const planned: RawAcqDatatake[] = [];
   for (const plan of plans) {
-    const dt = planToDatatake(plan);
+    const dt = planToDatatake(plan, satrecs);
     if (!dt || realIds.has(dt.id)) continue;
     planned.push(dt);
   }
@@ -287,13 +321,13 @@ export function toneOf(pubStatus: string | null | undefined): AcqDatatake["cls"]
 }
 
 export function adaptAcquisitions(
-  raw: { datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[] },
+  raw: { datatakes: RawAcqDatatake[]; plans: ApiAcquisitionPlan[]; stations: Station[]; satrecs?: Map<string, SatRec> },
   nowMs: number,
 ): AcquisitionsData {
   // Drop real datatakes that have not started yet, then merge plan entries.
   // Merging after the filter ensures a future-start real entry does not shadow its plan.
   const startedReal = raw.datatakes.filter((d) => Date.parse(d.startIso) <= nowMs);
-  const merged = mergePlansWithDatatakes(raw.plans, startedReal);
+  const merged = mergePlansWithDatatakes(raw.plans, startedReal, raw.satrecs);
   return {
     datatakes: merged.map(({ pubPct, pubStatus, ...d }) => {
       // planned entries have pubPct=0; ensure comp is exactly 0, not NaN from an empty average.

@@ -12,6 +12,7 @@ import {
   twoline2satrec,
   type SatRec,
 } from "satellite.js";
+export type { SatRec };
 
 export interface Tle {
   satellite_unit?: string | null;

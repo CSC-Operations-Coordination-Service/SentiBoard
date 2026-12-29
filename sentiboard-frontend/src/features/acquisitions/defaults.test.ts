@@ -27,6 +27,7 @@ function mkDtk(overrides: Partial<AcqDatatake> & { id: string; unit: string; sta
     absOrbit: "00001",
     relOrbit: "",
     levels: [],
+    ascending: false,
     ...overrides,
   };
 }

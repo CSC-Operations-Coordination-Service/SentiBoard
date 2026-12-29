@@ -8,6 +8,7 @@ import {
   bearing,
   buildFootprint,
   buildFootprintFill,
+  isVisibleFromCamera,
   FILL_R,
   pointerToNdc,
   simSecondsForDatatake,
@@ -33,6 +34,7 @@ const DT_BASE = {
   periodMin: 101.3,
   startIso: "2024-06-15T10:00:00Z",
   sensingS: 60,
+  ascending: false as const,
 };
 
 describe("minutesFromMidnight", () => {
@@ -773,5 +775,139 @@ describe("fitZoomForRing", () => {
     const { ring } = buildFootprint(prep);
     const centre: GeoPoint = [prep.lon, prep.lat];
     expect(fitZoomForRing(ring, centre, 1920, 1080)).toBeCloseTo(fitZoom(prep, 1920, 1080), 10);
+  });
+});
+
+// ── isVisibleFromCamera ───────────────────────────────────────────────────────
+
+describe("isVisibleFromCamera", () => {
+  // Camera at (0, 0, 3.25) — a typical zoom=1 position (≈3.25 Earth radii along +Z).
+  // Earth surface radius R = 1.006 (GROUND_R).
+  const R = 1.006;
+  const cx = 0, cy = 0, cz = 3.25;
+
+  it("front-facing surface point is visible", () => {
+    // Point on the front of the globe, directly facing the camera
+    expect(isVisibleFromCamera(0, 0, R, cx, cy, cz, R)).toBe(true);
+  });
+
+  it("back-facing surface point is hidden", () => {
+    // Point on the far side of the globe, opposite the camera
+    expect(isVisibleFromCamera(0, 0, -R, cx, cy, cz, R)).toBe(false);
+  });
+
+  it("equatorial point at 90 deg from camera is hidden (past horizon)", () => {
+    // A surface point exactly at the equator on the side, perpendicular to the camera direction.
+    // P·C = R * 0 * 3.25 = 0, which is not > R² = 1.012, so hidden.
+    expect(isVisibleFromCamera(R, 0, 0, cx, cy, cz, R)).toBe(false);
+  });
+
+  it("near-edge point just inside the visible cap is visible", () => {
+    // horizon angle = arccos(R/d) = arccos(1.006/3.25) ≈ 71.9°
+    // A point at 70° from the camera direction: cos(70°)·R * 3.25 = 0.342 * 1.006 * 3.25 ≈ 1.12 > R² ≈ 1.012
+    const angle70 = 70 * (Math.PI / 180);
+    const px = Math.sin(angle70) * R;
+    const pz = Math.cos(angle70) * R;
+    expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(true);
+  });
+
+  it("near-edge point just outside the visible cap is hidden", () => {
+    // A point at 75° from the camera direction: cos(75°)·R * 3.25 ≈ 0.259 * 1.006 * 3.25 ≈ 0.849 < R² ≈ 1.012
+    const angle75 = 75 * (Math.PI / 180);
+    const px = Math.sin(angle75) * R;
+    const pz = Math.cos(angle75) * R;
+    expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(false);
+  });
+
+  it("satellite above the limb is conservatively hidden when dot product test says so", () => {
+    // Satellite at GROUND_R + 0.025 ≈ 1.031, same 75° angle from camera — still hidden
+    const rs = 1.031;
+    const angle75 = 75 * (Math.PI / 180);
+    const px = Math.sin(angle75) * rs;
+    const pz = Math.cos(angle75) * rs;
+    // P·C = px*0 + 0*0 + pz*3.25 ≈ 0.267*3.25 ≈ 0.868 < R² = 1.012 → hidden
+    expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(false);
+  });
+
+  it("result is correct at a closer camera distance (high zoom)", () => {
+    // Camera at distance 1.5 (high zoom): horizon angle ≈ arccos(1.006/1.5) ≈ 47.8°
+    const czClose = 1.5;
+    // Point at 45° from camera: cos(45°) * R * 1.5 ≈ 0.707 * 1.006 * 1.5 ≈ 1.067 > R² ≈ 1.012 → visible
+    const angle45 = 45 * (Math.PI / 180);
+    const pxA = Math.sin(angle45) * R;
+    const pzA = Math.cos(angle45) * R;
+    expect(isVisibleFromCamera(pxA, 0, pzA, 0, 0, czClose, R)).toBe(true);
+    // Point at 50° from camera: cos(50°) * R * 1.5 ≈ 0.643 * 1.006 * 1.5 ≈ 0.970 < R² → hidden
+    const angle50 = 50 * (Math.PI / 180);
+    const pxB = Math.sin(angle50) * R;
+    const pzB = Math.cos(angle50) * R;
+    expect(isVisibleFromCamera(pxB, 0, pzB, 0, 0, czClose, R)).toBe(false);
+  });
+});
+
+// ── prepDatatake ascending/descending branch ──────────────────────────────────
+
+describe("prepDatatake ascending vs descending branch", () => {
+  it("descending branch: uc ≈ π − asin(su) for a northern-hemisphere datatake", () => {
+    const p = prepDatatake({ ...DT_BASE, ascending: false }, TODAY_MS);
+    const inc = (98.6 * Math.PI) / 180;
+    const su = Math.sin(45 * Math.PI / 180) / Math.sin(inc);
+    const expectedUc = Math.PI - Math.asin(su);
+    expect(p.uc).toBeCloseTo(expectedUc, 6);
+  });
+
+  it("ascending branch: uc ≈ asin(su) for the same position", () => {
+    const p = prepDatatake({ ...DT_BASE, ascending: true }, TODAY_MS);
+    const inc = (98.6 * Math.PI) / 180;
+    const su = Math.sin(45 * Math.PI / 180) / Math.sin(inc);
+    const expectedUc = Math.asin(su);
+    expect(p.uc).toBeCloseTo(expectedUc, 6);
+  });
+
+  it("per-satellite inclination is used instead of the 98.6° default", () => {
+    const pDefault = prepDatatake({ ...DT_BASE, ascending: false }, TODAY_MS);
+    const pCustom = prepDatatake({ ...DT_BASE, ascending: false, inclDeg: 98.18 }, TODAY_MS);
+    // Different inclination → different uc and lon0
+    expect(pCustom.uc).not.toBeCloseTo(pDefault.uc, 4);
+  });
+
+  it("stores inc in the PreparedDatatake for use by subPoint", () => {
+    const inclDeg = 98.18;
+    const p = prepDatatake({ ...DT_BASE, ascending: false, inclDeg }, TODAY_MS);
+    expect(p.inc).toBeCloseTo(inclDeg * Math.PI / 180, 8);
+  });
+});
+
+// ── footprint direction (ascending vs descending) ─────────────────────────────
+
+describe("buildFootprint direction for ascending vs descending", () => {
+  // For an ascending datatake starting at a southern latitude (-30°), the
+  // sub-satellite point should move northward (latitude increasing) over time.
+  // For descending the opposite.
+
+  it("ascending footprint: first row latitude < last row latitude (south-to-north)", () => {
+    const dt = {
+      ...DT_BASE,
+      lat: -30,
+      lon: 20,
+      sensingS: 600,   // 10 min — enough track to see direction clearly
+      ascending: true as const,
+    };
+    const prep = prepDatatake(dt, TODAY_MS);
+    const { left } = buildFootprint(prep);
+    expect(left[0][1]).toBeLessThan(left[left.length - 1][1]);
+  });
+
+  it("descending footprint: first row latitude > last row latitude (north-to-south)", () => {
+    const dt = {
+      ...DT_BASE,
+      lat: 30,
+      lon: 20,
+      sensingS: 600,
+      ascending: false as const,
+    };
+    const prep = prepDatatake(dt, TODAY_MS);
+    const { left } = buildFootprint(prep);
+    expect(left[0][1]).toBeGreaterThan(left[left.length - 1][1]);
   });
 });

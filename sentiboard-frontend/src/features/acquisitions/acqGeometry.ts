@@ -32,8 +32,8 @@ const R2D = 180 / Math.PI;
 const TAN_HALF_FOV = Math.tan((GLOBE_FOV_DEG / 2) * D2R);
 const GLOBE_FIT_FRAC = 0.3;
 
-/** All Sentinel missions are near-polar; prototype uses one shared inclination. */
-const INC = 98.6 * D2R;
+/** Fallback inclination (degrees) used when no per-satellite value is available (e.g. mock data). */
+const INC_DEFAULT_DEG = 98.6;
 /** Earth rotation, degrees per sidereal minute. */
 const WE = 360 / 1436.07;
 /** Earth circumference (km), used to compute along-track distance from sensing duration. */
@@ -61,6 +61,7 @@ export interface PreparedDatatake {
   tc: number;         // time of sub-point crossing the centre latitude
   uc: number;         // argument of latitude at tc
   lon0: number;       // longitude reference
+  inc: number;        // orbital inclination, radians
 }
 
 /** Left/right edge points and closed ring describing the swept footprint. */
@@ -83,19 +84,21 @@ export function minutesFromMidnight(startIso: string, todayMs: number): number {
  * One call per datatake per page load.
  */
 export function prepDatatake(
-  dt: Pick<AcqDatatake, "lat" | "lon" | "swathKm" | "periodMin" | "startIso" | "sensingS">,
+  dt: Pick<AcqDatatake, "lat" | "lon" | "swathKm" | "periodMin" | "startIso" | "sensingS" | "ascending"> & { inclDeg?: number },
   todayMs: number,
 ): PreparedDatatake {
   const t = minutesFromMidnight(dt.startIso, todayMs);
   const dur = dt.sensingS;
   const tc = t + dur / 120;
-  const su = Math.sin(dt.lat * D2R) / Math.sin(INC);
-  const uc = Math.PI - Math.asin(Math.max(-1, Math.min(1, su)));
+  const inc = (dt.inclDeg ?? INC_DEFAULT_DEG) * D2R;
+  const su = Math.sin(dt.lat * D2R) / Math.sin(inc);
+  const asinSu = Math.asin(Math.max(-1, Math.min(1, su)));
+  const uc = dt.ascending ? asinSu : Math.PI - asinSu;
   const lon0 =
     dt.lon -
-    Math.atan2(Math.cos(INC) * Math.sin(uc), Math.cos(uc)) * R2D +
+    Math.atan2(Math.cos(inc) * Math.sin(uc), Math.cos(uc)) * R2D +
     WE * tc;
-  return { t, dur, lat: dt.lat, lon: dt.lon, swathKm: dt.swathKm, periodMin: dt.periodMin, tc, uc, lon0 };
+  return { t, dur, lat: dt.lat, lon: dt.lon, swathKm: dt.swathKm, periodMin: dt.periodMin, tc, uc, lon0, inc };
 }
 
 /**
@@ -104,10 +107,10 @@ export function prepDatatake(
  */
 export function subPoint(d: PreparedDatatake, t: number): GeoPoint {
   const u = d.uc + (2 * Math.PI * (t - d.tc)) / d.periodMin;
-  const lat = Math.asin(Math.sin(INC) * Math.sin(u)) * R2D;
+  const lat = Math.asin(Math.sin(d.inc) * Math.sin(u)) * R2D;
   const lon =
     d.lon0 +
-    Math.atan2(Math.cos(INC) * Math.sin(u), Math.cos(u)) * R2D -
+    Math.atan2(Math.cos(d.inc) * Math.sin(u), Math.cos(u)) * R2D -
     WE * t;
   return [((lon + 540) % 360) - 180, lat];
 }
@@ -318,6 +321,31 @@ function geoDistRad(lat1: number, lon1: number, lat2: number, lon2: number): num
 export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
   const { ring } = buildFootprint(prep);
   return fitZoomForRing(ring, [prep.lon, prep.lat], W, H);
+}
+
+// ── Camera visibility ─────────────────────────────────────────────────────────
+
+/**
+ * Returns true when a world-space point P (px, py, pz) is on the visible cap of
+ * a sphere of radius earthR centred at the origin, as seen from camera at C (cx, cy, cz).
+ *
+ * Derivation: the horizon half-angle from C is arccos(earthR / |C|).
+ * A surface point P (|P| = earthR) is visible when the angle between P and C
+ * (from the origin) is less than that horizon angle, i.e. P·C / (earthR · |C|) > earthR / |C|,
+ * which simplifies to P·C > earthR².
+ *
+ * This is also slightly conservative for points above the surface (|P| > earthR, e.g. satellites):
+ * they are hidden a little earlier than the exact ray-sphere test would, which is acceptable.
+ *
+ * The test is zoom-independent: cam.position changes in world space as the camera moves, and
+ * the dot product reflects the new distance automatically.
+ */
+export function isVisibleFromCamera(
+  px: number, py: number, pz: number,
+  cx: number, cy: number, cz: number,
+  earthR: number,
+): boolean {
+  return px * cx + py * cy + pz * cz > earthR * earthR;
 }
 
 // ── Plan polygon helpers ───────────────────────────────────────────────────────

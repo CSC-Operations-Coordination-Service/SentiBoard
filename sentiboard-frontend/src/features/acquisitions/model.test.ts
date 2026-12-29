@@ -38,6 +38,7 @@ function mkAcq(overrides: Partial<AcqDatatake> = {}): AcqDatatake {
         ],
       },
     ],
+    ascending: false,
     ...overrides,
   };
 }

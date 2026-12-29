@@ -18,6 +18,7 @@ import {
   type RawAcqDatatake,
 } from "./adapter";
 import { downlinkTimeRange } from "./DatatakePanel";
+import { prepDatatake, subPoint } from "./acqGeometry";
 import { satrecsByUnit, subSatellitePoint } from "./orbit";
 import type { Station } from "./types";
 
@@ -94,6 +95,7 @@ function mkRaw(over: Partial<RawAcqDatatake> = {}): RawAcqDatatake {
     levels: [{ level: "L1", products: [{ type: "MSI_L1C_TC", pct: 100 }] }],
     pubPct: 100,
     pubStatus: "PUBLISHED",
+    ascending: false,
     ...over,
   };
 }
@@ -139,6 +141,45 @@ describe("buildDatatakes", () => {
     // matchedPasses: the fixture pass (SGS 06:30-06:40) matches by time (no orbit on the pass fixture)
     expect(d.matchedPasses).toHaveLength(1);
     expect(d.matchedPasses[0].station).toBe("Svalbard");
+  });
+
+  it("computes ascending flag and inclDeg from the TLE", () => {
+    const satrec = satrecsByUnit([S1A_TLE]).get("S1A")!;
+    const midMs = Date.parse("2026-11-17T06:01:00Z");
+    const p0 = subSatellitePoint(satrec, new Date(midMs))!;
+    const p1 = subSatellitePoint(satrec, new Date(midMs + 60_000))!;
+    const expectedAscending = p1.lat > p0.lat;
+
+    const [d] = buildDatatakes([record()], [], [S1A_TLE]).datatakes;
+    expect(d.ascending).toBe(expectedAscending);
+    // TLE line 2: inclination = 98.1586° → inclo ≈ 1.7139 rad
+    expect(d.inclDeg).toBeCloseTo(98.16, 1);
+  });
+
+  // Regression: ascending formula must produce a northward subPoint track when ascending=true.
+  // Uses the Nov-17 TLE epoch day so the position is accurate (no propagation error).
+  it("ascending pass over North America produces northward subPoint track", () => {
+    // S1A is ascending over British Columbia at 01:02–01:09 UTC on the TLE epoch day.
+    const rec = record({
+      id: "S1A-regression",
+      observation_time_start: "2026-11-17T01:02:00Z",
+      observation_time_stop: "2026-11-17T01:09:00Z",
+    });
+    const [d] = buildDatatakes([rec], [], [S1A_TLE]).datatakes;
+
+    // Position: mid-sensing sub-point should be over western Canada.
+    expect(d.ascending).toBe(true);
+    expect(d.lat).toBeGreaterThan(50);
+    expect(d.lat).toBeLessThan(80);
+    expect(d.lon).toBeGreaterThan(-150);
+    expect(d.lon).toBeLessThan(-50);
+
+    // subPoint track: end lat > start lat (northward).
+    const todayMs = Date.parse("2026-11-17T00:00:00Z");
+    const prepped = prepDatatake(d, todayMs);
+    const startPt = subPoint(prepped, prepped.t);
+    const endPt = subPoint(prepped, prepped.t + d.sensingS / 60);
+    expect(endPt[1]).toBeGreaterThan(startPt[1]);
   });
 
   it("skips records it cannot place, with the reason", () => {

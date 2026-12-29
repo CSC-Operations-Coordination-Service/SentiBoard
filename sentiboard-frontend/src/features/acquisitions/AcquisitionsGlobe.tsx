@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { applyDayNightEarth, type DayNightEarth } from "./dayNightEarth";
 import { applyStylizedEarth, type StylizedEarth } from "./stylizedEarth";
 import type { AcquisitionsData } from "./types";
-import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, fitZoomForRing, unwrapRing, densifyRing, planPolygonCentre, buildPlanRingFill, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
+import { prepDatatake, subPoint, buildFootprint, buildFootprintFill, OUTLINE_R, pointerToNdc, simSecondsForDatatake, fitZoom, fitZoomForRing, unwrapRing, densifyRing, planPolygonCentre, buildPlanRingFill, isVisibleFromCamera, HOME_ZOOM, GLOBE_RADIUS_FRAC } from "./acqGeometry";
 import type { PreparedDatatake } from "./acqGeometry";
 import { kpiStats } from "./model";
 import type { AcqDatatake } from "./types";
@@ -1004,7 +1004,14 @@ export default function AcquisitionsGlobe({
             scratchNDC.copy(so.worldPos).project(cam);
             const badgeEl = satBadgeRefs.current[si];
             if (badgeEl) {
-              if (scratchNDC.z < 1) {
+              if (
+                scratchNDC.z < 1 &&
+                isVisibleFromCamera(
+                  so.worldPos.x, so.worldPos.y, so.worldPos.z,
+                  cam.position.x, cam.position.y, cam.position.z,
+                  GROUND_R,
+                )
+              ) {
                 const { W, H } = canvasSizeRef.current;
                 badgeEl.style.left = `${((scratchNDC.x + 1) / 2) * W}px`;
                 badgeEl.style.top = `${((1 - scratchNDC.y) / 2) * H}px`;
@@ -1083,7 +1090,14 @@ export default function AcquisitionsGlobe({
               scratchWorld.copy(fx.localPos);
               if (eg) scratchWorld.applyMatrix4(eg.matrixWorld);
               scratchNDC.copy(scratchWorld).project(cam);
-              if (scratchNDC.z < 1) {
+              if (
+                scratchNDC.z < 1 &&
+                isVisibleFromCamera(
+                  scratchWorld.x, scratchWorld.y, scratchWorld.z,
+                  cam.position.x, cam.position.y, cam.position.z,
+                  GROUND_R,
+                )
+              ) {
                 const { W, H } = canvasSizeRef.current;
                 badgeEl.style.left = `${((scratchNDC.x + 1) / 2) * W}px`;
                 badgeEl.style.top = `${((1 - scratchNDC.y) / 2) * H}px`;
