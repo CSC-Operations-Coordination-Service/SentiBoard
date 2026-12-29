@@ -3718,10 +3718,10 @@ table.data td.mono {
 }
 
 /* ── Presentation mode ──────────────────────────────────────────────────── */
-/* body[data-presentation] hides the chrome. The chat launcher has no stable
-   id or data-* attribute (ChatWidget.tsx uses a hashed CSS module class), so
-   it cannot be hidden here without modifying that file. */
-body[data-presentation] header,
+/* body[data-presentation] shows the nav bar (logo + partner logos) but hides
+   the menu links, burger button, and footer. */
+body[data-presentation] .nav-links,
+body[data-presentation] .nav-burger,
 body[data-presentation] footer {
   display: none !important;
 }

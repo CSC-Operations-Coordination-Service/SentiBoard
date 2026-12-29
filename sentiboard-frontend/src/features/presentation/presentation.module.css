@@ -1,8 +1,9 @@
-/* Full-screen presentation view — no nav, no footer. */
+/* Full-screen presentation view — nav header visible (logo + partners), no footer. */
 
 .stage {
   position: fixed;
   inset: 0;
+  top: var(--nav-h); /* slide below the visible nav bar */
   background: #020409;
   overflow: hidden;
   display: flex;
