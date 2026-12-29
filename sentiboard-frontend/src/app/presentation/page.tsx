@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getPresentationData } from "@/features/presentation/data";
 import PresentationGlobe from "@/features/presentation/PresentationGlobe";
-import PresentationMount from "@/features/presentation/PresentationMount";
 
 /* Not in sitemap; not ported (mock only on this branch). */
 export const metadata: Metadata = {
@@ -28,11 +27,8 @@ async function PresentationContent() {
 
 export default function PresentationPage() {
   return (
-    <>
-      <PresentationMount />
-      <Suspense>
-        <PresentationContent />
-      </Suspense>
-    </>
+    <Suspense>
+      <PresentationContent />
+    </Suspense>
   );
 }

@@ -1,13 +1,12 @@
-/* Full-screen presentation view — nav header visible (logo + partners), no footer. */
+/* Presentation view — sits in the normal page flow between the nav and footer.
+   Fills the visible viewport below the header; the footer scrolls into view below. */
 
 .stage {
-  position: fixed;
-  inset: 0;
-  top: var(--nav-h); /* slide below the visible nav bar */
-  background: #020409;
-  overflow: hidden;
   display: flex;
   align-items: stretch;
+  height: calc(100vh - var(--nav-h));
+  background: #020409;
+  overflow: hidden;
 }
 
 .globe {

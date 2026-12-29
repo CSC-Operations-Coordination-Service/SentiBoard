@@ -3716,12 +3716,3 @@ table.data td.mono {
   font-size: 13.5px;
   line-height: 1.7;
 }
-
-/* ── Presentation mode ──────────────────────────────────────────────────── */
-/* body[data-presentation] shows the nav bar (logo + partner logos) but hides
-   the menu links, burger button, and footer. */
-body[data-presentation] .nav-links,
-body[data-presentation] .nav-burger,
-body[data-presentation] footer {
-  display: none !important;
-}
