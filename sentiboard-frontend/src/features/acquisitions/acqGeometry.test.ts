@@ -819,14 +819,15 @@ describe("isVisibleFromCamera", () => {
     expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(false);
   });
 
-  it("satellite above the limb is conservatively hidden when dot product test says so", () => {
-    // Satellite at GROUND_R + 0.025 ≈ 1.031, same 75° angle from camera — still hidden
+  it("satellite just past the horizon but beside the Earth is visible", () => {
+    // Satellite at GROUND_R + 0.025 ≈ 1.031, same 75° angle from camera
     const rs = 1.031;
     const angle75 = 75 * (Math.PI / 180);
     const px = Math.sin(angle75) * rs;
     const pz = Math.cos(angle75) * rs;
-    // P·C = px*0 + 0*0 + pz*3.25 ≈ 0.267*3.25 ≈ 0.868 < R² = 1.012 → hidden
-    expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(false);
+    // P·C ≈ 0.867 < R² ≈ 1.012 → past the horizon,
+    // but the line camera → P passes ≈ 1.029 from the centre, more than R = 1.006 → visible
+    expect(isVisibleFromCamera(px, 0, pz, cx, cy, cz, R)).toBe(true);
   });
 
   it("result is correct at a closer camera distance (high zoom)", () => {
@@ -842,6 +843,19 @@ describe("isVisibleFromCamera", () => {
     const pxB = Math.sin(angle50) * R;
     const pzB = Math.cos(angle50) * R;
     expect(isVisibleFromCamera(pxB, 0, pzB, 0, 0, czClose, R)).toBe(false);
+  });
+
+  it("keeps a higher satellite visible past the horizon while it is beside the Earth", () => {
+    // Earth radius 1, camera at distance 3, satellite at 1.11 (about 700 km up)
+    const z = 0.2;
+    const x = Math.sqrt(1.11 * 1.11 - z * z);
+    expect(isVisibleFromCamera(x, 0, z, 0, 0, 3, 1)).toBe(true);
+  });
+
+  it("hides a satellite once the Earth covers it", () => {
+    const z = -0.6;
+    const x = Math.sqrt(1.11 * 1.11 - z * z);
+    expect(isVisibleFromCamera(x, 0, z, 0, 0, 3, 1)).toBe(false);
   });
 });
 

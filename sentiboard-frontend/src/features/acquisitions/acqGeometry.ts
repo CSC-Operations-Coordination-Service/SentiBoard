@@ -326,26 +326,39 @@ export function fitZoom(prep: PreparedDatatake, W: number, H: number): number {
 // ── Camera visibility ─────────────────────────────────────────────────────────
 
 /**
- * Returns true when a world-space point P (px, py, pz) is on the visible cap of
- * a sphere of radius earthR centred at the origin, as seen from camera at C (cx, cy, cz).
+ * Returns true when a world-space point P (px, py, pz) is not hidden by a sphere of
+ * radius R centred at the origin, as seen from the camera at C (cx, cy, cz).
  *
- * Derivation: the horizon half-angle from C is arccos(earthR / |C|).
- * A surface point P (|P| = earthR) is visible when the angle between P and C
- * (from the origin) is less than that horizon angle, i.e. P·C / (earthR · |C|) > earthR / |C|,
- * which simplifies to P·C > earthR².
+ * 1. P·C > R²: P is in front of the horizon plane, so it is always visible.
+ * 2. Otherwise P is beyond the horizon. It is visible only if the line C → P misses the
+ *    sphere, i.e. its distance from the centre, |P × C| / |P − C|, is at least R.
  *
- * This is also slightly conservative for points above the surface (|P| > earthR, e.g. satellites):
- * they are hidden a little earlier than the exact ray-sphere test would, which is acceptable.
- *
- * The test is zoom-independent: cam.position changes in world space as the camera moves, and
- * the dot product reflects the new distance automatically.
+ * Exact for points on the surface (ground stations) and above it (satellites, which can be
+ * past the horizon but still visible beside the Earth). Works at any zoom, because it uses
+ * the current camera position.
  */
 export function isVisibleFromCamera(
   px: number, py: number, pz: number,
   cx: number, cy: number, cz: number,
-  earthR: number,
+  R: number,
 ): boolean {
-  return px * cx + py * cy + pz * cz > earthR * earthR;
+  const r2 = R * R;
+
+  // In front of the horizon: always visible
+  if (px * cx + py * cy + pz * cz > r2) return true;
+
+  // Beyond the horizon: visible only if the line camera -> point misses the Earth
+  const crossX = py * cz - pz * cy;
+  const crossY = pz * cx - px * cz;
+  const crossZ = px * cy - py * cx;
+  const cross2 = crossX * crossX + crossY * crossY + crossZ * crossZ;
+
+  const dx = px - cx;
+  const dy = py - cy;
+  const dz = pz - cz;
+  const dist2 = dx * dx + dy * dy + dz * dz;
+
+  return cross2 >= r2 * dist2;
 }
 
 // ── Plan polygon helpers ───────────────────────────────────────────────────────
