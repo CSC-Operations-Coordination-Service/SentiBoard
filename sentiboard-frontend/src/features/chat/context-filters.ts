@@ -1,5 +1,5 @@
 /* Builds context.filters in the new SERCO contract vocabulary: positive lists, same keys as
-   buildPageLink attrs. Not wired into the widget yet — wired once SERCO's new API is live.
+   buildPageLink attrs. Used by buildChatContext (build-request.ts), which the chat widget calls.
 
    Differences from buildPageContext's filters:
    - Uses positive lists (missions, statuses, categories) not *_off sets.
